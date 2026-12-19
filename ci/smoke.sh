@@ -1,0 +1,24 @@
+#!/bin/sh
+# CI test for the public repo: the aum/ folder works as an installed skill, and the license is in place.
+# Run from the repo root: sh ci/smoke.sh. Exit 0 = all ok, 1 = a check failed.
+set -u
+root=$(pwd)
+fail=0
+ok() { echo "ok   $1"; }
+bad() { echo "FAIL $1"; fail=1; }
+
+[ -f "$root/aum/SKILL.md" ] && [ -f "$root/aum/aum.py" ] && ok "aum/ folder" || bad "aum/ folder missing"
+[ -f "$root/LICENSE" ] && cmp -s "$root/LICENSE" "$root/aum/LICENSE" && ok "LICENSE" || bad "LICENSE missing or not the same as aum/LICENSE"
+case "$(tr -d ' \n' < "$root/VERSION" 2>/dev/null)" in [0-9]*.[0-9]*.[0-9]*) ok "VERSION" ;; *) bad "VERSION" ;; esac
+PYTHONPYCACHEPREFIX=$(mktemp -d) python3 -m py_compile "$root"/aum/*.py && ok "py_compile" || bad "py_compile"
+
+home=$(mktemp -d); cwd=$(mktemp -d)
+mkdir -p "$home/.claude/skills"
+cp -R "$root/aum" "$home/.claude/skills/aum"
+for words in "SKILL" "def DWIM" "summary"; do
+  # shellcheck disable=SC2086
+  first=$(cd "$cwd" && env -u AUM_ROOT -u CHATSH_ROOT -u CHATSH_HISTORY HOME="$home" python3 -I "$home/.claude/skills/aum/aum.py" $words 2>&1 | head -1)
+  case "$first" in "OK · "*) ok "aum $words · $first" ;; *) bad "aum $words · $first" ;; esac
+done
+rm -rf "$home" "$cwd"
+exit $fail

@@ -1,0 +1,48 @@
+# Release: runs only on the owner's press: a pushed/published tag v*, or a merge (push) into `release`.
+# It tests the aum/ folder, zips it and creates (or updates) the GitHub release.
+# The website (index.html) is not touched: GitHub Pages serves it from main.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+    branches: [release]
+  release:
+    types: [published]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: test
+        run: sh ci/smoke.sh
+      - name: build aum-skill.zip
+        run: zip -r -X aum-skill.zip aum -x '*/__pycache__/*' '*.pyc'
+      - name: tag
+        id: tag
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then tag="${GITHUB_REF_NAME}"; else tag="v$(tr -d ' \n' < VERSION)"; fi
+          case "$tag" in v[0-9]*) ;; *) echo "bad tag: $tag"; exit 1 ;; esac
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" aum-skill.zip --clobber
+          else
+            gh release create "$TAG" aum-skill.zip --target "$GITHUB_SHA" --title "AUM skill $TAG" --generate-notes
+          fi

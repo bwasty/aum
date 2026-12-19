@@ -1,0 +1,8 @@
+#!/bin/sh
+# aum: the AUM shell (aum.py). Works through a symlink (e.g. ~/bin/aum).
+p=$0
+while [ -L "$p" ]; do
+  l=$(readlink "$p")
+  case $l in /*) p=$l ;; *) p=$(dirname "$p")/$l ;; esac
+done
+exec python3 -B "$(dirname "$p")/aum.py" "$@"

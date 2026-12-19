@@ -1,0 +1,301 @@
+"""Definitions: local additions, and `pr` to share them.
+
+  WORD -> meaning     store a LOCAL addition in local/words.md next to the data (gitignored)
+  WORD: meaning       the same (WORD must not be a command word)
+  pr                  local additions -> one commit on aum-define/<date> -> draft PR against the repo
+                      (asks y/N; Enter on the suggestion '⏎ pr' or 'pr --yes' counts as yes)
+
+The shared glossary and grammar are never written here: they change only through the PR (merge = acceptance).
+`pr` works in a temporary git worktree, so the checkout's working tree is never touched.
+Stdlib only, Python 3.9+, Windows-safe (argv lists, no shell).
+"""
+import datetime, json, os, re, shlex, shutil, subprocess, tempfile
+
+LOCAL = os.path.join("local", "words.md")
+LOCAL_HEAD = "# Local additions (aum define; not shared until `pr`)\n"
+ARROW_RE = re.compile(r"^([^\s:]+?)\s*->\s*(\S.*)$")
+COLON_RE = re.compile(r"^([^\s:]+):\s+(\S.*)$")
+ENTRY_RE = re.compile(r'^- \*\*(.+?)\*\* \(local, ([^,]+), verbatim "((?:[^"\\]|\\.)*)"\): (.*)$')
+PUSH_OK = {"ADMIN", "MAINTAIN", "WRITE"}
+FORK_REMOTE = "aum-fork"
+
+
+# --- define: the local file ---------------------------------------------------------------------
+
+def parse_define(line, reserved=()):
+    """(word, meaning) for 'WORD -> meaning' or 'WORD: meaning', else None. The colon form needs a space after the
+    colon (so 'def:b' and 'HEAD:arg' stay commands) and a WORD that is not a command word."""
+    s = line.strip()
+    m = ARROW_RE.match(s)
+    if m and not m.group(1).startswith("-"):
+        return m.group(1), m.group(2).strip()
+    m = COLON_RE.match(s)
+    if m and m.group(1) not in reserved and m.group(1).rstrip("?") not in reserved:
+        return m.group(1), m.group(2).strip()
+    return None
+
+
+def local_path(root):
+    return os.environ.get("AUM_LOCAL") or os.path.join(root, LOCAL)
+
+
+def _esc(s):
+    return s.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def _unesc(s):
+    return re.sub(r"\\(.)", r"\1", s)
+
+
+def read_local(root):
+    """[{word, when, line, meaning, n}] in file order (n = 1-based line number)."""
+    try:
+        with open(local_path(root), encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return []
+    out = []
+    for i, l in enumerate(lines):
+        m = ENTRY_RE.match(l)
+        if m:
+            out.append({"word": m.group(1), "when": m.group(2), "line": _unesc(m.group(3)),
+                        "meaning": m.group(4), "n": i + 1})
+    return out
+
+
+def entry_line(e):
+    return f'- **{e["word"]}** (local, {e["when"]}, verbatim "{_esc(e["line"])}"): {e["meaning"]}'
+
+
+def write_local(root, entries):
+    p = local_path(root)
+    os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
+    with open(p, "w", encoding="utf-8", newline="\n") as f:
+        f.write(LOCAL_HEAD + "\n" + "".join(entry_line(e) + "\n" for e in entries))
+
+
+CORE_WORDS = (".", "..", "...", "d", "q", "//")
+
+
+def define_local(root, line, word, meaning, now=None):
+    """Store WORD locally; a second define of the same WORD (case-exact) replaces the first. (code, text).
+    Core words (approval marks, drop, quit, aside) are fixed: a define of one fails, nothing is written."""
+    if word in CORE_WORDS:
+        return "FAIL", f"FAIL · define {word} · core word, fixed (like regex metacharacters); pick another word"
+    now = now or datetime.datetime.now()
+    entries = read_local(root)
+    new = {"word": word, "when": now.strftime("%Y-%m-%d %H:%M"), "line": line.strip(), "meaning": meaning}
+    old = [i for i, e in enumerate(entries) if e["word"] == word]
+    if old:
+        entries[old[0]] = new
+        entries = [e for i, e in enumerate(entries) if i not in old[1:]]
+    else:
+        entries.append(new)
+    try:
+        write_local(root, entries)
+    except OSError as e:
+        return "FAIL", f"FAIL · define {word} · {e}"
+    delta = "local ~1 (replaced)" if old else "local +1"
+    return "OK", f"OK · define {word} · {delta} · {len(entries)} unshared\n⏎ pr"
+
+
+def local_hits(root, word):
+    """def WORD: local entries, as (where, label, text) hits; shown before every other source."""
+    rel = os.path.relpath(local_path(root), root) if not os.environ.get("AUM_LOCAL") else local_path(root)
+    rel = rel.replace(os.sep, "/")
+    return [(f"{rel}:{e['n']}", "local (not shared yet; pr shares it)", f"**{e['word']}** {e['meaning']}")
+            for e in read_local(root) if e["word"] == word]
+
+
+# --- pr: one commit on aum-define/<date>, one draft PR per day -------------------------------------
+
+class Fail(Exception):
+    pass
+
+
+def _run(argv, cwd=None, check=True, env=None):
+    try:
+        p = subprocess.run(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           encoding="utf-8", errors="replace", env=env)
+    except OSError as e:
+        raise Fail(f"{os.path.basename(argv[0])}: {e}")
+    if check and p.returncode != 0:
+        tail = " ".join((p.stderr or p.stdout).strip().splitlines()[-1:])
+        raise Fail(f"{os.path.basename(argv[0])} {argv[1] if len(argv) > 1 else ''} exit {p.returncode} · {tail}")
+    return p
+
+
+def gh_argv(env=None):
+    env = os.environ if env is None else env
+    if env.get("AUM_GH", "").strip():
+        return shlex.split(env["AUM_GH"], posix=os.name != "nt")
+    p = shutil.which("gh")
+    return [p] if p else None
+
+
+def repo_top(root, env=None):
+    env = os.environ if env is None else env
+    if env.get("AUM_SPEC_REPO"):
+        return os.path.realpath(env["AUM_SPEC_REPO"])
+    p = _run(["git", "-C", root, "rev-parse", "--show-toplevel"], check=False)
+    return os.path.realpath(p.stdout.strip()) if p.returncode == 0 and p.stdout.strip() else None
+
+
+def lisp_atom(word):
+    return word if re.match(r"^[^\s()\";'`,]+$", word) else f'"{_esc(word)}"'
+
+
+def add_grammar(text, entries):
+    """Insert '(WORD "meaning") ;local <when>' lines into the ```lisp block, inside the top-level form (before the
+    line that closes it), so readers see them as entries. No block: the text is returned unchanged, 0 added."""
+    lines = text.split("\n")
+    try:
+        start = lines.index("```lisp")
+        end = lines.index("```", start + 1)
+    except ValueError:
+        return text, 0
+    depth, close = 0, None
+    for i in range(start + 1, end):
+        in_str, j, l = False, 0, lines[i]
+        while j < len(l):
+            ch = l[j]
+            if in_str:
+                if ch == "\\":
+                    j += 1
+                elif ch == '"':
+                    in_str = False
+            elif ch == '"':
+                in_str = True
+            elif ch == ";":
+                break
+            elif ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0 and close is None:
+                    close = i
+            j += 1
+    at = close if close is not None else end
+    new = [f' ({lisp_atom(e["word"])} "{_esc(e["meaning"])}") ;local {e["when"]}' for e in entries]
+    return "\n".join(lines[:at] + new + lines[at:]), len(new)
+
+
+def glossary_line(e):
+    meaning = e["meaning"].rstrip().rstrip(".")
+    return (f'- **{e["word"]}** (local addition, {e["when"]}, verbatim "{_esc(e["line"])}"): {meaning}. '
+            "Status: proposed (local).")
+
+
+def _append(path, new_lines):
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    if text and not text.endswith("\n"):
+        text += "\n"
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text + "".join(l + "\n" for l in new_lines))
+
+
+def share(root, glossary_rel, grammar_rel, args="", ask=None, accepted=False, now=None, env=None):
+    """pr: local additions -> commit on aum-define/<date> (a temp worktree) -> push -> draft PR. (code, text)."""
+    env = os.environ if env is None else env
+    now = now or datetime.datetime.now()
+    if not repo_top(root, env):
+        return "FAIL", "FAIL · pr · not in a git repo · run inside a clone of the skill repo"
+    entries = read_local(root)
+    if not entries:
+        return "PARTIAL", "PARTIAL · pr · no local additions (WORD -> meaning adds one)"
+    words = ", ".join(e["word"] for e in entries)
+    branch = f"aum-define/{now.strftime('%Y-%m-%d')}"
+    top = repo_top(root, env)
+    if not top:
+        return "FAIL", "FAIL · pr · not in a git repo · run inside a clone of the skill repo"
+    gh = gh_argv(env)
+    if not gh:
+        return "FAIL", "FAIL · pr · gh not found (GitHub CLI; AUM_GH overrides)"
+    gloss = os.path.relpath(os.path.realpath(os.path.join(root, glossary_rel)), top)
+    gram = os.path.relpath(os.path.realpath(os.path.join(root, grammar_rel)), top)
+    if gloss.startswith(".."):
+        return "FAIL", "FAIL · pr · the glossary is outside the repo (set AUM_SPEC_REPO)"
+    yes = accepted or "--yes" in args.split()
+    if not yes:
+        a = ask(f"pr: {words} → {branch} · push + draft PR? [y/N] ") if ask else None
+        if (a or "").strip().lower() not in ("y", "yes"):
+            if a is None:
+                return "FAIL", f"FAIL · pr · not pushed (no TTY to ask) · {len(entries)} local\n⏎ pr --yes"
+            return "FAIL", f"FAIL · pr · not pushed (answer y) · {len(entries)} local"
+    try:
+        return _share(root, top, gh, gloss, gram, entries, branch, now, env)
+    except Fail as e:
+        return "FAIL", f"FAIL · pr · {e}"
+
+
+def _share(root, top, gh, gloss, gram, entries, branch, now, env):
+    info = json.loads(_run(gh + ["repo", "view", "--json", "nameWithOwner,viewerPermission,defaultBranchRef"],
+                           cwd=top).stdout or "{}")
+    upstream = info.get("nameWithOwner")
+    if not upstream:
+        raise Fail("gh repo view: no repo")
+    base = (info.get("defaultBranchRef") or {}).get("name") or "main"
+    remote, head, forked = env.get("AUM_PR_REMOTE", "origin"), branch, False
+    if info.get("viewerPermission") not in PUSH_OK:  # no push access: push to a fork
+        remotes = _run(["git", "-C", top, "remote"]).stdout.split()
+        if FORK_REMOTE not in remotes:
+            _run(gh + ["repo", "fork", "--remote", "--remote-name", FORK_REMOTE], cwd=top)
+        login = json.loads(_run(gh + ["api", "user"], cwd=top).stdout or "{}").get("login")
+        if not login:
+            raise Fail("gh api user: no login")
+        remote, head, forked = FORK_REMOTE, f"{login}:{branch}", True
+    _run(["git", "-C", top, "fetch", "-q", "origin", base])
+    start = _run(["git", "-C", top, "rev-parse", "FETCH_HEAD"]).stdout.strip()
+    if _run(["git", "-C", top, "fetch", "-q", remote, branch], check=False).returncode == 0:
+        start = _run(["git", "-C", top, "rev-parse", "FETCH_HEAD"]).stdout.strip()  # today's branch: add to it
+    wt = tempfile.mkdtemp(prefix="aum-define-")
+    try:
+        _run(["git", "-C", top, "worktree", "add", "-q", "--detach", wt, start])
+        g = os.path.join(wt, gloss)
+        if not os.path.exists(g):
+            raise Fail(f"{gloss.replace(os.sep, '/')} not on {base}")
+        _append(g, [glossary_line(e) for e in entries])
+        files, n_gram = [gloss], 0
+        gp = os.path.join(wt, gram)
+        if not gram.startswith("..") and os.path.exists(gp):
+            with open(gp, encoding="utf-8") as f:
+                text, n_gram = add_grammar(f.read(), entries)
+            if n_gram:
+                with open(gp, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(text)
+                files.append(gram)
+        _run(["git", "-C", wt, "add", "--"] + files)
+        msg = f"aum define: {', '.join(e['word'] for e in entries)} (local additions)"
+        _run(["git", "-C", wt, "commit", "-q", "-m", msg])
+        sha = _run(["git", "-C", wt, "rev-parse", "HEAD"]).stdout.strip()
+        _run(["git", "-C", wt, "push", "-q", remote, f"HEAD:refs/heads/{branch}"])
+        seen = _run(["git", "-C", top, "ls-remote", remote, f"refs/heads/{branch}"]).stdout.split()
+        if not seen or seen[0] != sha:
+            raise Fail(f"push not visible on {remote} (ls-remote)")
+    finally:
+        _run(["git", "-C", top, "worktree", "remove", "--force", wt], check=False)
+        shutil.rmtree(wt, ignore_errors=True)
+    prs = json.loads(_run(gh + ["pr", "list", "--repo", upstream, "--head", branch, "--state", "open",
+                                "--json", "number,url"], cwd=top).stdout or "[]")
+    if prs:
+        num, url, verb = prs[0].get("number"), prs[0].get("url", ""), "updated"
+    else:
+        body = "\n".join(["Local additions from `aum` (define -> `pr`).", ""]
+                         + [f"- `{e['line']}` ({e['when']})" for e in entries]
+                         + ["", "Glossary entries are `Status: proposed (local)`; grammar lines are labelled `;local`.",
+                            "Merging is acceptance; later defines today add commits to this PR."])
+        out = _run(gh + ["pr", "create", "--repo", upstream, "--draft", "--base", base, "--head", head,
+                         "--title", f"aum define {branch.split('/')[-1]}: local additions", "--body", body],
+                   cwd=top).stdout.strip()
+        url = out.splitlines()[-1].strip() if out else ""
+        m = re.search(r"/pull/(\d+)", url)
+        num, verb = (int(m.group(1)) if m else None), "opened"
+        if not url:
+            raise Fail("gh pr create: no PR url")
+    sent = {entry_line(e) for e in entries}  # the PR exists: clear exactly what went into it
+    write_local(root, [e for e in read_local(root) if entry_line(e) not in sent])
+    lines = [f"OK · pr · {branch} · {sha[:7]} · draft PR #{num} {verb}",
+             f"glossary +{len(entries)} · grammar +{n_gram} · local -{len(entries)}" + (" · fork" if forked else ""),
+             url]
+    return "OK", "\n".join(lines)

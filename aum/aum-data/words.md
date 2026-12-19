@@ -1,0 +1,22 @@
+# AUM words (your definitions)
+
+Your own words, verbatim. Resolve step 1: these beat every other source.
+One entry per line: `- **TERM**: definition.` Alternative names go in one bold span, split by ` / `.
+An entry that contains `(proposal)` is an agent's reading, not yet confirmed: it resolves at step 4.
+An entry with `Status: proposed` resolves as a proposal too; `standard term` marks a loanword.
+Case carries meaning: `MORE` and `more` are different entries.
+
+- **`.`**: single approval of the immediately preceding item. Only when the mark is the whole message.
+- **`..`**: double approval of the immediately preceding item. Only when the mark is the whole message.
+- **`...`**: triple approval of the immediately preceding item. Only when the mark is the whole message.
+- **Public / public**: anything public or irreversible (release, push to a shared main, mail, post, payment, deletion) needs a confirmation in words: "Public: please confirm in words." No mark, register or UPPERCASE replaces it.
+- **case**: case carries meaning. Preserve it verbatim, never normalise it; UPPER and lower are separate entries. UPPERCASE grants no privilege.
+- **`:` cascade**: a run of `:` marks the time two competing readings take to settle. Length = settling time. The word after the cascade is the one that counts.
+- **DWIM**: a message of 1–3 AUM words is executed as intent: the most plausible reversible reading, named in one line, no counter-question. Public or irreversible steps still need words.
+- **TOP PER PAGE**: one top item per displayed page; the rest only on request, with `MORE`.
+- **MORE**: show the next item that TOP PER PAGE held back.
+- **d**: Factor `drop ( x -- )`. The stack is the user's words in order; `d` pops the top item and undoes exactly that item's effect, reversibly, named in one line.
+- **WIP**: work in progress. Standard meaning only.
+- **LGTM**: looks good to me. Standard meaning only.
+- **q**: quit.
+- **ACK**: (proposal) as a whole message: received, nothing else implied.

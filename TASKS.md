@@ -28,4 +28,12 @@ case-insensitive (#2), and either define `st` → `git st` or leave it out.
 
 # 7 [note] Works as expected (2026-12-25)
 `cat`, `head` (suggests `head README.md +11`), `tail`, `find` (suggests `cat` on the hit), `du` (sorted, suggests next
-dir), `DF`, `git st` / `git status`, `MORE`, `help`, `TOP`, `summary`, `def`.
+dir), `DF`, `git st` / `git status`, `MORE`, `help`, `summary`, `def`.
+
+# 8 [open] `TOP` means two different things depending on the last output
+Found 2026-12-25. Right after `summary` (whose output has a `TOP no open TOP PRIO task` line), `TOP` bound to that
+label: "OK · TOP · last output: PRIO none". Later, with no such line in the last output, both `TOP` and `top` gave
+load and memory ("OK · TOP / 0.02 0.07 0.04 / Mem: 16002 total · 974 used · …", from `chatsh.py`). So the same word
+switches between the TOP PRIO task and Unix `top` with no visible cue, and uppercase vs lowercase makes no difference.
+`help` lists "TOP  top per page: show one, the rest via MORE", which matches neither. Expected: `TOP` always shows the
+TOP PRIO task (as in `summary`), lowercase `top` stays load and memory (man-page tier), and `help` says so.

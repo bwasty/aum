@@ -1,21 +1,21 @@
-"""Definitions: local additions, and `pr` to share them.
+"""Definitions: your private vocabulary, and `pr` to share words from it (vocabularies.md).
 
-  WORD -> meaning     store a LOCAL addition in local/words.md next to the data (gitignored)
+  WORD -> meaning     store a private word in <home>/words.md (home: $AUM_HOME, else ~/.config/aum)
   WORD: meaning       the same (WORD must not be a command word)
-  pr                  local additions -> one commit on aum-define/<date> -> draft PR against the repo
+  pr                  private words -> one commit on aum-define/<date> -> draft PR against the repo
                       (asks y/N; Enter on the suggestion '⏎ pr' or 'pr --yes' counts as yes)
 
-The shared glossary and grammar are never written here: they change only through the PR (merge = acceptance).
+The public glossary and grammar are never written here: they change only through the PR (merge = acceptance).
 `pr` works in a temporary git worktree, so the checkout's working tree is never touched.
 Stdlib only, Python 3.9+, Windows-safe (argv lists, no shell).
 """
 import datetime, json, os, re, shlex, shutil, subprocess, tempfile
 
-LOCAL = os.path.join("local", "words.md")
-LOCAL_HEAD = "# Local additions (aum define; not shared until `pr`)\n"
+LEGACY = os.path.join("local", "words.md")  # before the private home: next to the data; moved on the first run
+LOCAL_HEAD = "# Your private words (aum; every agent and the CLI read them; `pr WORD` shares one)\n"
 ARROW_RE = re.compile(r"^([^\s:]+?)\s*->\s*(\S.*)$")
 COLON_RE = re.compile(r"^([^\s:]+):\s+(\S.*)$")
-ENTRY_RE = re.compile(r'^- \*\*(.+?)\*\* \(local, ([^,]+), verbatim "((?:[^"\\]|\\.)*)"\): (.*)$')
+ENTRY_RE = re.compile(r'^- \*\*(.+?)\*\* \((?:local|private), ([^,]+), verbatim "((?:[^"\\]|\\.)*)"\): (.*)$')
 PUSH_OK = {"ADMIN", "MAINTAIN", "WRITE"}
 FORK_REMOTE = "aum-fork"
 
@@ -35,8 +35,54 @@ def parse_define(line, reserved=()):
     return None
 
 
+def aum_home(env=None):
+    """The private vocabulary's folder: $AUM_HOME, else %APPDATA%\\aum on Windows, else $XDG_CONFIG_HOME/aum,
+    else ~/.config/aum. One per person, shared by every agent and the CLI."""
+    env = os.environ if env is None else env
+    if env.get("AUM_HOME"):
+        return os.path.abspath(os.path.expanduser(env["AUM_HOME"]))
+    if os.name == "nt" and env.get("APPDATA"):
+        return os.path.join(env["APPDATA"], "aum")
+    if env.get("XDG_CONFIG_HOME"):
+        return os.path.join(env["XDG_CONFIG_HOME"], "aum")
+    return os.path.join(os.path.expanduser("~"), ".config", "aum")
+
+
+def home_file(name):
+    return os.path.join(aum_home(), name)
+
+
 def local_path(root):
-    return os.environ.get("AUM_LOCAL") or os.path.join(root, LOCAL)
+    """The private words.md ($AUM_LOCAL overrides the file itself)."""
+    return os.environ.get("AUM_LOCAL") or home_file("words.md")
+
+
+def show_path(p):
+    """A path for output: the home directory as ~, '/' as separator."""
+    h = os.path.expanduser("~")
+    if h and h != "~" and (p == h or p.startswith(h + os.sep)):
+        p = "~" + p[len(h):]
+    return p.replace(os.sep, "/")
+
+
+def migrate(root):
+    """First run: move <root>/local/words.md to the private words.md, once (only if that doesn't exist yet).
+    The one notice line, or None."""
+    if os.environ.get("AUM_LOCAL"):
+        return None
+    old, new = os.path.join(root, LEGACY), local_path(root)
+    if not os.path.isfile(old) or os.path.exists(new):
+        return None
+    try:
+        os.makedirs(os.path.dirname(new), exist_ok=True)
+        shutil.move(old, new)
+    except OSError as e:
+        return f"aum · not moved {show_path(old)} → {show_path(new)} · {e}"
+    try:
+        os.rmdir(os.path.dirname(old))  # only when empty (local/aliases stays)
+    except OSError:
+        pass
+    return f"aum · moved your words {show_path(old)} → {show_path(new)} (private vocabulary)"
 
 
 def _esc(s):
@@ -64,7 +110,7 @@ def read_local(root):
 
 
 def entry_line(e):
-    return f'- **{e["word"]}** (local, {e["when"]}, verbatim "{_esc(e["line"])}"): {e["meaning"]}'
+    return f'- **{e["word"]}** (private, {e["when"]}, verbatim "{_esc(e["line"])}"): {e["meaning"]}'
 
 
 def write_local(root, entries):
@@ -95,15 +141,14 @@ def define_local(root, line, word, meaning, now=None):
         write_local(root, entries)
     except OSError as e:
         return "FAIL", f"FAIL · define {word} · {e}"
-    delta = "local ~1 (replaced)" if old else "local +1"
+    delta = "private ~1 (replaced)" if old else "private +1"
     return "OK", f"OK · define {word} · {delta} · {len(entries)} unshared\n⏎ pr"
 
 
 def local_hits(root, word):
-    """def WORD: local entries, as (where, label, text) hits; shown before every other source."""
-    rel = os.path.relpath(local_path(root), root) if not os.environ.get("AUM_LOCAL") else local_path(root)
-    rel = rel.replace(os.sep, "/")
-    return [(f"{rel}:{e['n']}", "local (not shared yet; pr shares it)", f"**{e['word']}** {e['meaning']}")
+    """def WORD: private entries, as (where, label, text) hits; shown before every other source but core."""
+    rel = show_path(local_path(root))
+    return [(f"{rel}:{e['n']}", "private (yours; pr shares it)", f"**{e['word']}** {e['meaning']}")
             for e in read_local(root) if e["word"] == word]
 
 

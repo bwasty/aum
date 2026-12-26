@@ -12,7 +12,11 @@ bad() { echo "FAIL $1"; fail=1; }
 case "$(tr -d ' \n' < "$root/VERSION" 2>/dev/null)" in [0-9]*.[0-9]*.[0-9]*) ok "VERSION" ;; *) bad "VERSION" ;; esac
 PYTHONPYCACHEPREFIX=$(mktemp -d) python3 -m py_compile "$root"/aum/*.py && ok "py_compile" || bad "py_compile"
 
+# The two vocabularies (private home, proposals, <PRIVATE, pr, core): temp homes only, no GitHub
+PYTHONPYCACHEPREFIX=$(mktemp -d) python3 -I "$root/ci/test_vocab.py" 2>&1 | tail -1 | grep -q '^OK' && ok "vocabularies (ci/test_vocab.py)" || bad "vocabularies (python3 -I ci/test_vocab.py)"
+
 home=$(mktemp -d); cwd=$(mktemp -d)
+export AUM_HOME="$home/.config/aum"  # never the real private vocabulary
 mkdir -p "$home/.claude/skills"
 cp -R "$root/aum" "$home/.claude/skills/aum"
 for words in "SKILL" "def DWIM" "summary" "am prims" "am cheat" "am expand ;s"; do

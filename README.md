@@ -38,13 +38,13 @@ OK · STATUS
  M README.md
 
 $ aum "SHIP -> merge, then deploy"
-OK · define SHIP · local +1 · 1 unshared
-⏎ pr
+OK · define SHIP · private +1 · 1 shareable
+⏎ pr SHIP
 
 $ aum def SHIP
-OK · def SHIP · 1 hit (local 1 · words.md 0 · grammar.md 0 · dictionary 0)
+OK · def SHIP · 1 hit (private 1 · words.md 0 · grammar.md 0 · dictionary 0)
 
-local/words.md:3 · local (not shared yet; pr shares it)
+~/.config/aum/words.md:3 · private (yours; pr shares it) · resolve 2
 **SHIP** merge, then deploy
 ```
 
@@ -68,11 +68,14 @@ A few public words are marked **core** and can't be redefined, not even privatel
   words.md       your definitions, verbatim        written by you (or `WORD -> meaning`)
   proposals.md   an agent's readings of your words  written by agents, always labelled
   accepted.md    proposals you approved, with date  written by agents when you approve
+  shared.md      what pr already sent               written by pr
 ```
 
+The folder is `$AUM_HOME` if set, else `$XDG_CONFIG_HOME/aum`, else `~/.config/aum` (`%APPDATA%\aum` on Windows).
+
 - **You define:** `aum "SHIP -> merge, then deploy"` adds SHIP to `words.md`. You can also edit the file by hand.
-- **An agent proposes:** when an agent meets a word you haven't defined, it writes its reading to `proposals.md` and says so in one line. A proposal is never treated as a rule.
-- **You approve:** `.` on a proposal moves it to `words.md`, and `accepted.md` records when. `d` drops it.
+- **An agent proposes:** when an agent meets a word you haven't defined, it runs `aum "propose WORD: reading"`, which appends to `proposals.md`, and says so in one line. A proposal is never treated as a rule.
+- **You approve:** `aum accept WORD` (or `.` right after the proposal is shown) moves it to `words.md`, and `accepted.md` records when. `aum reject WORD` drops it.
 - **Keep it private:** words between `<PRIVATE` and `PRIVATE>` in `words.md` never leave your machine, not even with `pr`. Use this for names, work terms, anything personal.
 
 ### Sharing a word
@@ -81,9 +84,7 @@ A few public words are marked **core** and can't be redefined, not even privatel
 $ aum pr SHIP
 ```
 
-`pr` copies the chosen words from your private `words.md` into a draft pull request against the public vocabulary. Before anything is sent it shows the diff and asks y/N, and it refuses words inside `<PRIVATE … PRIVATE>`. Proposals can't be shared directly: approve them first, so only words you confirmed can go public. Once the PR is merged, the word is public for everyone.
-
-> **Status: planned.** This describes the design in [vocabularies.md](aum/aum-data/vocabularies.md). Until it is implemented, `WORD -> meaning` still writes to `aum-data/local/words.md` and `pr` shares all local words.
+`pr` copies the chosen words from your private `words.md` into a draft pull request against the public vocabulary (`pr` alone: every shareable word not sent yet). Before anything is sent it shows the diff and asks y/N (`pr SHIP --dry-run` only shows it), and it refuses words inside `<PRIVATE … PRIVATE>`. Proposals can't be shared directly: approve them first, so only words you confirmed can go public. Your private entry stays; once the PR is merged, the word is public for everyone.
 
 ## More
 
@@ -92,7 +93,8 @@ $ aum pr SHIP
 - [Releases](https://github.com/bwasty/aum/releases)
 
 Updating replaces the files in `aum-data/`. If you edited `words.md` there, save a copy first. Words you defined with
-`WORD -> meaning` are in `aum-data/local/` and stay.
+`WORD -> meaning` are in your private home (`~/.config/aum/`) and stay. An older `aum-data/local/words.md` is moved
+there on the first run.
 
 ## License
 

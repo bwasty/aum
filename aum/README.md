@@ -10,8 +10,8 @@ This folder is one drop-in Agent Skill (works in Codex and Claude Code):
 - `LICENSE`: 0BSD
 - `aum.py` with `chatsh.py`, `aum_define.py`, `aum_unix.py`, `aum_alias.py`: the AUM shell, Python 3.9+, stdlib only
 - `aum` / `aum.cmd`: launchers (POSIX shell / Windows)
-- `aum-data/`: starter data: `spec.md`, `grammar.md` (Lisp form), `words.md` (your definitions),
-  `resolution.md`, `dictionary.md`, `TASKS.md`
+- `aum-data/`: the public vocabulary: `spec.md`, `grammar.md` (Lisp form), `words.md` (shared words),
+  `resolution.md`, `vocabularies.md`, `dictionary.md`, `TASKS.md`
 
 ## Install (copy the folder)
 
@@ -22,8 +22,11 @@ This folder is one drop-in Agent Skill (works in Codex and Claude Code):
 
 Windows (PowerShell): `Copy-Item -Recurse aum $HOME\.claude\skills\` (or `$HOME\.codex\skills\`).
 
-Then type `aum` (or `AUM SKILL`) to the agent. Your own words go in `aum-data/words.md`;
-`$AUM_ROOT` points the shell at another data folder.
+Then type `aum` (or `AUM SKILL`) to the agent. Your own words go in your private vocabulary,
+`~/.config/aum/words.md` (`$AUM_HOME`, else `$XDG_CONFIG_HOME/aum`; `%APPDATA%\aum` on Windows):
+`aum "WORD -> meaning"` writes it, `aum pr WORD` shares it as a draft PR. Agents write only
+`proposals.md` there (`propose WORD: reading`); `accept WORD` / `reject WORD` decide. See
+[vocabularies.md](aum-data/vocabularies.md). `$AUM_ROOT` points the shell at another data folder.
 
 **Optional global install** (symlink into your PATH):
 

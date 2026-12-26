@@ -126,10 +126,12 @@ One top-level form per rule. Add your own forms; `;his` after a form marks it as
   (case both UPPER lower))
 
  (resolve first-hit
-  (user-glossary verbatim)
+  (core fixed)
+  (private-words verbatim)
+  (public-words verbatim grammar)
   (man-page (words 2-4))
   (loanword verbatim)
-  (proposal labelled)
+  (proposal labelled (private public))
   (last-accepted optional)
   (override user-plain-sentence))
 

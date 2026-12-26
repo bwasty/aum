@@ -1142,7 +1142,7 @@ class Shell:
         return self.done(r[0], r[1], s)
 
     def share(self, args):
-        """pr: local additions -> draft PR (aum_define.share). Enter on the suggestion or --yes = the y."""
+        """pr [WORD...]: private words -> draft PR (aum_define.share). Enter on the suggestion or --yes = the y."""
         code, text = aum_define.share(ROOT, GLOSSARY, GRAMMAR, args, ask=self.ask, accepted=self.accepted)
         m = re.search(r"^⏎ (.+)$", text, re.M)
         self.cmd_next = m.group(1).strip() if m else None

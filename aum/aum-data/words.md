@@ -1,8 +1,9 @@
-# AUM words (your definitions)
+# AUM words (the public vocabulary)
 
-Your own words, verbatim. Resolve step 1: these beat every other source.
+Shared words, verbatim; they change only through a merged PR. Resolve step 3: after the core words and your private
+words (`~/.config/aum/words.md`, see `vocabularies.md`). `.` `..` `...` `d` `q`, `Public` and `case` are core: fixed.
 One entry per line: `- **TERM**: definition.` Alternative names go in one bold span, split by ` / `.
-An entry that contains `(proposal)` is an agent's reading, not yet confirmed: it resolves at step 4.
+An entry that contains `(proposal)` is an agent's reading, not yet confirmed: it resolves at step 6.
 An entry with `Status: proposed` resolves as a proposal too; `standard term` marks a loanword.
 Case carries meaning: `MORE` and `more` are different entries.
 

@@ -8,14 +8,14 @@ to an existing AU/M word. Learnability over terseness: `am expand` always shows 
 
 ## Design
 
-1. **Entry**: A line starting with `;` is interpreted as am (dense mode). The semicolon is K's traditional
-   comment character, here repurposed as a mode switch.
+1. **Entry**: A line starting with `;` is interpreted as am (dense mode). In K the semicolon separates
+   statements (K's comment starts with `/`); here it switches a line into dense mode.
 
 2. **Primitives**: Single ASCII characters. Each maps one-to-one to an AU/M word. The mapping is hand-picked
    for mnemonic value but validated at load time against grammar.md, words.md, chatsh.py, and aum.py —
    if a target word disappears, `am validate` fails loudly.
 
-3. **Monadic/dyadic**: Like K, most primitives have two forms:
+3. **Monadic/dyadic**: Like K, a primitive can have two forms. Seven of the 19 do (`?` `!` `+` `l` `g` `d` `@`):
    - **Monadic** (no argument): `;s` → `STATUS`
    - **Dyadic** (with argument): `;?foo` → `def foo`
 

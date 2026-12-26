@@ -111,6 +111,7 @@ class Vocab(unittest.TestCase):
         rc, out, _ = self.aum(".")
         self.assertEqual(rc, 0, out)
         self.assertTrue(out.startswith("OK · accept ZAP"), out)
+        self.assertTrue(out.rstrip().endswith("⏎ pr ZAP --dry-run"), out)  # a second . only shows the diff
 
     def test_reject(self):
         self.aum("propose ZAP: one")

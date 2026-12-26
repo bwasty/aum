@@ -276,7 +276,7 @@ def accept(root, word, now=None):
     except OSError as e:
         return "FAIL", f"FAIL · accept {word} · {e}"
     return "OK", (f"OK · accept {word} · words.md +1 · accepted.md +1 · proposals -{n}\n"
-                   f"**{word}** {reading} (accepted {day})\n⏎ pr {word}")
+                   f"**{word}** {reading} (accepted {day})\n⏎ pr {word} --dry-run")  # never . . from a proposal to a PR
 
 
 def reject(word):

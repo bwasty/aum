@@ -9,7 +9,7 @@ The public glossary and grammar are never written here: they change only through
 `pr` works in a temporary git worktree, so the checkout's working tree is never touched.
 Stdlib only, Python 3.9+, Windows-safe (argv lists, no shell).
 """
-import datetime, json, os, re, shlex, shutil, subprocess, tempfile
+import datetime, difflib, json, os, re, shlex, shutil, subprocess, tempfile
 
 LEGACY = os.path.join("local", "words.md")  # before the private home: next to the data; moved on the first run
 LOCAL_HEAD = "# Your private words (aum; every agent and the CLI read them; `pr WORD` shares one)\n"
@@ -141,18 +141,6 @@ def set_entry(root, word, new_line):
     return bool(at)
 
 
-def _raw_line(root, e):
-    lines = _lines(local_path(root)) or []
-    return lines[e["n"] - 1] if 0 < e["n"] <= len(lines) else None
-
-
-def remove_entries(root, sent):
-    """Drop exactly the entry lines in SENT (a set of lines); everything else stays."""
-    p = local_path(root)
-    lines = _lines(p) or []
-    _write_lines(p, [l for l in lines if l not in sent])
-
-
 CORE_WORDS = (".", "..", "...", "d", "q", "//")
 
 
@@ -172,7 +160,7 @@ def define_local(root, line, word, meaning, now=None):
     delta = "private ~1 (replaced)" if old else "private +1"
     if hidden:
         return "OK", f"OK · define {word} · {delta} · inside <PRIVATE (never shared)"
-    return "OK", f"OK · define {word} · {delta} · {sum(1 for e in entries if not e['private'])} shareable\n⏎ pr"
+    return "OK", f"OK · define {word} · {delta} · {sum(1 for e in entries if not e['private'])} shareable\n⏎ pr {word}"
 
 
 def local_hits(root, word):
@@ -396,15 +384,77 @@ def _append(path, new_lines):
         f.write(text + "".join(l + "\n" for l in new_lines))
 
 
+SHARED_HEAD = "# Shared: private words already sent by pr (one line each); pr skips an entry that is here unchanged\n"
+SHARED_RE = re.compile(r"^- \*\*(.+?)\*\* \(shared ([^,]+), (\S*)\): (.*)$")
+
+
+def shared_keys():
+    """{(word, meaning)} already sent by pr (<home>/shared.md)."""
+    out = set()
+    for l in _lines(home_file("shared.md")) or []:
+        m = SHARED_RE.match(l)
+        if m:
+            out.add((m.group(1), m.group(4)))
+    return out
+
+
+def pick(root, names):
+    """(entries, refused) for pr: NAMES (case-exact), or with none every shareable private word not yet shared.
+    Never: words inside <PRIVATE, proposals (proposals.md or a '(proposal)' entry), words that aren't yours."""
+    mine, done = read_local(root), shared_keys()
+    is_prop = lambda e: "(proposal)" in e["meaning"][:20]  # noqa: E731
+    if not names:
+        return [e for e in mine if not e["private"] and not is_prop(e) and (e["word"], e["meaning"]) not in done], []
+    entries, refused = [], []
+    for w in dict.fromkeys(names):
+        e = next((e for e in mine if e["word"] == w), None)
+        if e is None:
+            prop = any(p["word"] == w for p in read_proposals())
+            refused.append(f"{w} ({'a proposal: accept ' + w + ' first' if prop else 'not in your private words'})")
+        elif e["private"]:
+            refused.append(f"{w} (inside <PRIVATE: never shared)")
+        elif is_prop(e):
+            refused.append(f"{w} (a proposal: accept it first)")
+        elif (e["word"], e["meaning"]) in done:
+            refused.append(f"{w} (already shared, unchanged)")
+        else:
+            entries.append(e)
+    return entries, refused
+
+
+def pr_diff(root, glossary_rel, grammar_rel, entries):
+    """The unified diff pr would commit, against the public files next to the data (the PR's base may differ)."""
+    out = []
+    for rel, change in ((glossary_rel, lambda t: t + ("" if not t or t.endswith("\n") else "\n")
+                         + "".join(glossary_line(e) + "\n" for e in entries)),
+                        (grammar_rel, lambda t: add_grammar(t, entries)[0])):
+        try:
+            with open(os.path.join(root, rel), encoding="utf-8") as f:
+                text = f.read()
+        except OSError:
+            continue
+        out += [l.rstrip("\n") for l in difflib.unified_diff(text.splitlines(True), change(text).splitlines(True),
+                                                             f"a/{rel}", f"b/{rel}", n=1)]
+    return out
+
+
 def share(root, glossary_rel, grammar_rel, args="", ask=None, accepted=False, now=None, env=None):
-    """pr: local additions -> commit on aum-define/<date> (a temp worktree) -> push -> draft PR. (code, text)."""
+    """pr [WORD...] [--yes] [--dry-run]: the named private words (none named: every shareable one) -> one commit on
+    aum-define/<date> (a temp worktree) -> push -> draft PR. Shows the diff before it asks. (code, text)."""
     env = os.environ if env is None else env
     now = now or datetime.datetime.now()
-    entries = [e for e in read_local(root) if not e["private"]]  # <PRIVATE ... PRIVATE> never leaves
+    toks = args.split()
+    names = [t for t in toks if not t.startswith("--")]
+    entries, refused = pick(root, names)
+    if refused:
+        return "FAIL", f"FAIL · pr · {'; '.join(refused)} · nothing sent"
     if not entries:
         return "PARTIAL", "PARTIAL · pr · no shareable private words (WORD -> meaning adds one)"
     words = ", ".join(e["word"] for e in entries)
+    diff = pr_diff(root, glossary_rel, grammar_rel, entries)
     branch = f"aum-define/{now.strftime('%Y-%m-%d')}"
+    if "--dry-run" in toks:
+        return "OK", "\n".join([f"OK · pr --dry-run · {words} → {branch} · nothing sent"] + diff)
     top = repo_top(root, env)
     if not top:
         return "FAIL", "FAIL · pr · not in a git repo · run inside a clone of the skill repo"
@@ -415,17 +465,18 @@ def share(root, glossary_rel, grammar_rel, args="", ask=None, accepted=False, no
     gram = os.path.relpath(os.path.realpath(os.path.join(root, grammar_rel)), top)
     if gloss.startswith(".."):
         return "FAIL", "FAIL · pr · the glossary is outside the repo (set AUM_SPEC_REPO)"
-    yes = accepted or "--yes" in args.split()
-    if not yes:
-        a = ask(f"pr: {words} → {branch} · push + draft PR? [y/N] ") if ask else None
+    again = " ".join(["pr"] + names + ["--yes"])
+    if not (accepted or "--yes" in toks):
+        a = ask("\n".join(diff + [f"pr: {words} → {branch} · push + draft PR? [y/N] "])) if ask else None
         if (a or "").strip().lower() not in ("y", "yes"):
             if a is None:
-                return "FAIL", f"FAIL · pr · not pushed (no TTY to ask) · {len(entries)} local\n⏎ pr --yes"
-            return "FAIL", f"FAIL · pr · not pushed (answer y) · {len(entries)} local"
+                return "FAIL", "\n".join([f"FAIL · pr · not pushed (no TTY to ask) · {words}"] + diff + [f"⏎ {again}"])
+            return "FAIL", f"FAIL · pr · not pushed (answer y) · {words}"
     try:
-        return _share(root, top, gh, gloss, gram, entries, branch, now, env)
+        code, text = _share(root, top, gh, gloss, gram, entries, branch, now, env)
     except Fail as e:
         return "FAIL", f"FAIL · pr · {e}"
+    return code, "\n".join([text] + (diff if accepted else []))  # Enter on ⏎ pr: the diff is shown after
 
 
 def _share(root, top, gh, gloss, gram, entries, branch, now, env):
@@ -454,6 +505,11 @@ def _share(root, top, gh, gloss, gram, entries, branch, now, env):
         g = os.path.join(wt, gloss)
         if not os.path.exists(g):
             raise Fail(f"{gloss.replace(os.sep, '/')} not on {base}")
+        with open(g, encoding="utf-8") as f:
+            have = set(f.read().splitlines())
+        entries = [e for e in entries if glossary_line(e) not in have]  # already on today's branch: not twice
+        if not entries:
+            raise Fail("already on " + branch + " (nothing new)")
         _append(g, [glossary_line(e) for e in entries])
         files, n_gram = [gloss], 0
         gp = os.path.join(wt, gram)
@@ -480,8 +536,8 @@ def _share(root, top, gh, gloss, gram, entries, branch, now, env):
     if prs:
         num, url, verb = prs[0].get("number"), prs[0].get("url", ""), "updated"
     else:
-        body = "\n".join(["Local additions from `aum` (define -> `pr`).", ""]
-                         + [f"- `{e['line']}` ({e['when']})" for e in entries]
+        body = "\n".join(["Private words shared from `aum` (define -> `pr`).", ""]
+                         + [f"- `{e['line'] or e['word']}` ({e['when'] or 'typed into words.md'})" for e in entries]
                          + ["", "Glossary entries are `Status: proposed (local)`; grammar lines are labelled `;local`.",
                             "Merging is acceptance; later defines today add commits to this PR."])
         out = _run(gh + ["pr", "create", "--repo", upstream, "--draft", "--base", base, "--head", head,
@@ -492,8 +548,11 @@ def _share(root, top, gh, gloss, gram, entries, branch, now, env):
         num, verb = (int(m.group(1)) if m else None), "opened"
         if not url:
             raise Fail("gh pr create: no PR url")
-    remove_entries(root, {l for e in entries for l in [_raw_line(root, e)] if l})  # the PR exists: clear what went in
+    for e in entries:  # the PR exists: your words stay (yours still win locally); shared.md stops a resend
+        _append_line(home_file("shared.md"), SHARED_HEAD,
+                     f"- **{e['word']}** (shared {now.strftime('%Y-%m-%d %H:%M')}, {url}): {e['meaning']}")
     lines = [f"OK · pr · {branch} · {sha[:7]} · draft PR #{num} {verb}",
-             f"glossary +{len(entries)} · grammar +{n_gram} · local -{len(entries)}" + (" · fork" if forked else ""),
+             f"glossary +{len(entries)} · grammar +{n_gram} · {', '.join(e['word'] for e in entries)}"
+             + (" · fork" if forked else ""),
              url]
     return "OK", "\n".join(lines)

@@ -558,7 +558,7 @@ def skill_lines():
             "q       quit",
             "//      aside: the line is for the agent, not for aum",
             "define  WORD -> meaning: a private word in ~/.config/aum/words.md; def shows it first",
-            "pr      share local additions as a draft PR (in a clone of the skill repo; asks y/N)",
+            "pr      pr WORD: share a private word as a draft PR (shows the diff, asks y/N; never <PRIVATE)",
             "tiers   core (fixed: . .. ... d q //) · user (words.md) · local · public (dictionary)",
             "RESTART recover handoff and current state after a break; check usage; resume next authorized action when available; no paid extra usage",
             "agent   other lines (2+ words): $AUM_AGENT / claude -p / codex exec, one turn",
@@ -596,8 +596,9 @@ AUM_HELP.update(WORKFLOW_HELP)
 AUM_HELP["DERIVE?"] = "simulate one AU/M derivation and propose a spec patch without applying it"
 AUM_HELP["ADOPT"] = "adopt the previous simulation as a local refinement through the agent"
 AUM_HELP["RESTART"] = "recover current work after a usage-window break and resume the next authorized action when available"
-AUM_HELP["pr"] = ("pr [--yes]: local additions (WORD -> meaning) as one commit on aum-define/<date> and a draft PR "
-                  "against the repo (fork if no push access); asks y/N, Enter on the suggestion = yes")
+AUM_HELP["pr"] = ("pr [WORD...] [--yes] [--dry-run]: the named private words (none: every shareable one not yet "
+                  "shared) as one commit on aum-define/<date> and a draft PR against the repo (fork if no push "
+                  "access); never <PRIVATE words or proposals; shows the diff, asks y/N, Enter on the suggestion = yes")
 AUM_HELP.update({"git": "git st (status; dirty: ⏎ git diff) · git diff", "find": "find NAME: first hit, ⏎ cat HIT",
                  "du": "du [DIR]: 5 biggest subdirectories, ⏎ du BIGGEST",
                  "bashrc": "prints bash functions ast, afind wrapping aum; print only, writes nothing",
@@ -1056,7 +1057,8 @@ class Shell:
         d = aum_define.parse_define(s, command_words() | {"aum", "AUM"})
         if d:
             code, text = aum_define.define_local(ROOT, s, *d)
-            self.cmd_next = "pr" if code == "OK" else None
+            m = re.search(r"^⏎ (.+)$", text, re.M)
+            self.cmd_next = m.group(1).strip() if m else None  # ⏎ pr WORD (none inside <PRIVATE)
             return self.done(code, text, s)
         if s.split()[0] == "pr":
             return self.share(s[2:].strip())

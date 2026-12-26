@@ -155,6 +155,91 @@ class Vocab(unittest.TestCase):
         self.assertEqual(rc, 1, out)
         self.assertIn("no shareable private words", out)
 
+    # ticket 4: pr WORD..., the diff first, never <PRIVATE or proposals
+
+    def test_pr_dry_run_selection(self):
+        self.write_private("- **OPEN**: shared by hand\n<PRIVATE\n- **BOSS**: my manager's name\nPRIVATE>\n")
+        self.aum("SHIP -> merge, then deploy")
+        self.aum("propose ZAP: delete the scratch branch")
+        rc, out, _ = self.aum("pr", "SHIP", "--dry-run")
+        self.assertEqual(rc, 0, out)
+        self.assertTrue(out.startswith("OK · pr --dry-run · SHIP →"), out)
+        self.assertIn("+- **SHIP** (local addition, ", out)
+        self.assertIn('+ (SHIP "merge, then deploy") ;local', out)
+        self.assertNotIn("OPEN", out)
+        rc, out, _ = self.aum("pr", "--dry-run")  # no words: every shareable one
+        self.assertIn("OPEN, SHIP", out.splitlines()[0])
+        self.assertNotIn("BOSS", out)
+        self.assertNotIn("ZAP", out)
+        for word, why in (("BOSS", "never shared"), ("ZAP", "a proposal"), ("NOPE", "not in your private words")):
+            rc, out, _ = self.aum("pr", word, "--dry-run")
+            self.assertEqual(rc, 2, out)
+            self.assertIn(why, out)
+            self.assertIn("nothing sent", out)
+
+    def test_pr_diff_before_prompt_no_tty(self):
+        self.aum("SHIP -> merge, then deploy")
+        self.env.update(AUM_SPEC_REPO=self.tmp, AUM_GH=sys.executable + " -c pass")  # stops before any push
+        rc, out, _ = self.aum("pr", "SHIP", stdin="")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("not pushed (no TTY to ask)", out)
+        self.assertIn("+- **SHIP**", out)
+        self.assertIn("⏎ pr SHIP --yes", out)
+
+    def test_pr_with_fake_gh(self):
+        """The whole pr path against a local bare remote; gh is a stub, nothing reaches GitHub."""
+        import datetime, aum_define as d
+        repo, remote, tools = (os.path.join(self.tmp, n) for n in ("repo", "remote.git", "tools"))
+        os.makedirs(tools)
+        shutil.copytree(self.root, os.path.join(repo, "aum-data"))
+        gitenv = dict(self.env, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+                      GIT_COMMITTER_EMAIL="t@t", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+        git = lambda *a, cwd=repo: subprocess.run(["git"] + list(a), cwd=cwd, env=gitenv, check=True,  # noqa: E731
+                                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
+        git("init", "-q", "--bare", remote, cwd=self.tmp)
+        git("init", "-q")
+        git("checkout", "-q", "-b", "main")
+        git("add", "-A")
+        git("commit", "-q", "-m", "base")
+        git("remote", "add", "origin", remote)
+        git("push", "-q", "origin", "main")
+        fake = os.path.join(tools, "fake_gh.py")
+        with open(fake, "w", encoding="utf-8") as f:
+            f.write("import json, sys\na = sys.argv[1:]\n"
+                    "if a[:2] == ['repo', 'view']: print(json.dumps({'nameWithOwner': 't/aum', "
+                    "'viewerPermission': 'ADMIN', 'defaultBranchRef': {'name': 'main'}}))\n"
+                    "elif a[:2] == ['pr', 'list']: print('[]')\n"
+                    "elif a[:2] == ['pr', 'create']: print('https://github.invalid/t/aum/pull/7')\n"
+                    "else: sys.exit(3)\n")
+        self.write_private("<PRIVATE\n- **BOSS**: my manager's name\nPRIVATE>\n")
+        saved = dict(os.environ)
+        try:
+            os.environ.clear()
+            os.environ.update(gitenv)
+            env = dict(gitenv, AUM_SPEC_REPO=repo, AUM_GH=f"{sys.executable} -I {fake}")
+            root = os.path.join(repo, "aum-data")
+            now = datetime.datetime(2026, 12, 26, 21, 0)
+            d.define_local(root, "SHIP -> merge, then deploy", "SHIP", "merge, then deploy", now)
+            d.define_local(root, "OTHER -> not this one", "OTHER", "not this one", now)
+            code, text = d.share(root, "words.md", "grammar.md", "SHIP --yes", now=now, env=env)
+            self.assertEqual(code, "OK", text)
+            self.assertIn("draft PR #7 opened", text)
+            show = git("show", "aum-define/2026-12-26:aum-data/words.md", cwd=remote).stdout
+            self.assertIn("**SHIP** (local addition", show)
+            self.assertNotIn("OTHER", show)
+            self.assertNotIn("BOSS", show)
+            self.assertIn("**SHIP** (private", self.private())  # kept: yours still wins locally
+            self.assertIn("**SHIP** (shared 2026-12-26 21:00, https://github.invalid/t/aum/pull/7)",
+                          self.private("shared.md"))
+            code, text = d.share(root, "words.md", "grammar.md", "SHIP --yes", now=now, env=env)
+            self.assertEqual(code, "FAIL", text)
+            self.assertIn("already shared", text)
+            code, text = d.share(root, "words.md", "grammar.md", "--dry-run", now=now, env=env)
+            self.assertTrue(text.startswith("OK · pr --dry-run · OTHER →"), text)
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

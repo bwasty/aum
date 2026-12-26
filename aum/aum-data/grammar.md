@@ -1,7 +1,7 @@
 # AUM grammar, Lisp form
 
-Version: 1.1.0
-Status: starter
+Version: 1.2.0-draft
+Status: starter · draft 2026-12-26 (first-sight block)
 
 One top-level form per rule. Add your own forms; `;his` after a form marks it as yours (the glossary owner's), `;mine` as an agent's proposal.
 `aum summary` counts the top-level forms; `aum def WORD` finds WORD in them (case-exact).
@@ -9,19 +9,66 @@ One top-level form per rule. Add your own forms; `;his` after a form marks it as
 ```lisp
 (aum
  (name "ASCII Ursprache")
- (outside
-  (public-or-irreversible (needs words)))   ; marks never replace words
 
- (case carries-meaning
-  (preserve verbatim)
-  (UPPER lower separate-entries)
+ ;; ---- first sight: the five ideas everything else hangs on ----
+
+ (case is-register                          ; lowercase = the literal tool, UPPERCASE = the LLM layer
+  (shell  real-terminal)                    ; e.g. `top` runs top(1) if a terminal is in context
+  (SHELL  virtual-llm-shell)                ; otherwise the agent plays the shell
+  (SHELL ultimate-abstraction)              ; every session starts at SHELL and descends
   (UPPERCASE grants-no-privilege))
+
+ (TOP                                       ; the one view to start from
+  (top    (if terminal) top-1)              ; process table
+  (TOP    (else) tasks-view)                ; implicit TASKS list, one item per page
+  (s TOP)                                   ; shortcut
+  (MORE next-page))
+
+ (NEXT                                      ; working pointers into TASKS
+  (n NEXT)                                  ; take the next open item, no question asked
+  (^ PICK)                                  ; pick the item above: keep it, make it current
+  (stronger-than "." )                      ; "." approves, "^" selects
+  (d drop-last-item reversible))
 
  (approve
   ("." 1) (".." 2) ("..." 3)               ; single / double / triple approval
   (of preceding-item)
   (whole-message only)                      ; "done." is a sentence, not a mark
   (never-replaces words))
+
+ (outside
+  (public-or-irreversible (needs words)))   ; marks never replace words
+
+ ;; ---- writing ----
+
+ (// comment)                               ; rest of the line is an aside, not content
+ (heads                                     ; "Word:" at line start sets the mode of what follows
+  (prelim: provisional-assessment)          ; how it looks now; revised later, never edited
+  (stance: standing-position)               ; holds until replaced
+  (scientific-mode: claims-labelled))       ;proposal: evidence level named per claim
+ (colon                                     ;proposal: meaning still open
+  (":" field-separator)                     ; verb:term:value, like PATH or /etc/passwd
+  ("." space-inside-field))                 ; current.sprint = "current sprint"
+
+ ;; ---- working verbs ----
+
+ (refine X new-part)                        ; X updated by new-part, original kept (append-only)
+ (derive X)                                 ; work X out from what is already defined, label it as derived
+ (SPEC
+  (source md) (views pdf ascii)             ; one source, generated views
+  (VERSION each-spec)                       ; the global spec holds the only hand-set number
+  (DIFF before-stop)                        ; show what changed before any loop stops
+  (respec re-derive-from-source))
+ (LOOP
+  (loop   until-done-or-cap)                ; lowercase: a literal repeat
+  (LOOP   agent-iterates)                   ; UPPERCASE: the agent keeps going, SPEC DIFF at the end
+  (cap time))
+ (MONITOR rate (like "watch -n <s>"))       ; manual only, refreshes at the given rate
+ (/estimate story-points (1 2 3 5 8 13))    ; Scrum sense: relative effort, not hours
+ (STATUS-BAR                                ; meta: ask any LLM env to keep a status line
+  (lines max 5) (edit-in-place) (on-each-reply))
+
+ ;; ---- reading ----
 
  (colon-cascade
   (settle 2 reads)                          ; ":::" = two readings settling

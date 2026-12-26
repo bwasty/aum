@@ -25,6 +25,13 @@ Windows (PowerShell): `Copy-Item -Recurse aum $HOME\.claude\skills\` (or `$HOME\
 Then type `aum` (or `AUM SKILL`) to the agent. Your own words go in `aum-data/words.md`;
 `$AUM_ROOT` points the shell at another data folder.
 
+**Optional global install** (symlink into your PATH):
+
+```sh
+ln -s ~/.claude/skills/aum/aum ~/.local/bin/aum
+ln -s ~/.claude/skills/aum/am  ~/.local/bin/am
+```
+
 ## Try it
 
 ```
@@ -35,6 +42,16 @@ python3 aum/aum.py             # interactive shell: HUD line, Tab completion, q 
 ```
 
 Exit codes: 0 OK · 1 PARTIAL · 2 FAIL.
+
+## Try am (dense mode)
+
+```
+am            # REPL: every line is dense (no ; prefix), q quits, \cmd escapes to AUM
+am prims      # list all primitives
+am cheat      # cheat sheet
+```
+
+Example session: `s` → STATUS, `?DWIM` → def DWIM, `*n` → TOP NEXT.
 
 ## License
 

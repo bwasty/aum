@@ -247,8 +247,8 @@ Shell      l LS   g RG   s STATUS        AUM     # summary   @ HUD
 Git        d DIFF                        Exit    q quit
 Time/load  t TIME   p PS   f DF
 
-Entry: ;LINE runs LINE in dense mode
-Expand: am expand LINE shows the AU/M form without running it
+REPL: am (no args) starts dense mode, every line is am, \\cmd escapes to AUM
+One-shot: am expand LINE | am prims | am cheat | am validate | am test
 """
 
 
@@ -304,7 +304,7 @@ def run_command(args):
     Returns (code, text) like aum commands.
     """
     if not args:
-        return "FAIL", "FAIL · am · needs a subcommand: am expand LINE | am prims | am cheat | am validate | am test"
+        return None, None  # signal to start REPL
     
     cmd = args[0].lower()
     rest = ' '.join(args[1:]) if len(args) > 1 else ''
@@ -340,8 +340,114 @@ def run_command(args):
     return "FAIL", f"FAIL · am {cmd} · unknown subcommand (expand | prims | cheat | validate | test | help)"
 
 
+PROMPT = "am> "
+HISTFILE = os.path.expanduser(os.environ.get("AM_HISTFILE", "~/.am_history"))
+
+
+def setup_readline():
+    """Set up readline for history and completion."""
+    try:
+        import readline
+    except ImportError:
+        return None
+    try:
+        readline.read_history_file(HISTFILE)
+    except (FileNotFoundError, OSError):
+        pass
+    readline.set_history_length(1000)
+    
+    def complete(text, state):
+        if state == 0:
+            matches = [p for p in AM_PRIMS if p.startswith(text)]
+            return matches[0] if matches else None
+        return None
+    readline.set_completer(complete)
+    if "libedit" in (readline.__doc__ or ""):
+        readline.parse_and_bind("bind ^I rl_complete")
+    else:
+        readline.parse_and_bind("tab: complete")
+    
+    import atexit
+    def save():
+        try:
+            readline.write_history_file(HISTFILE)
+        except OSError:
+            pass
+    atexit.register(save)
+    return readline
+
+
+def repl():
+    """Interactive am REPL. Every line is dense mode (no ; prefix needed).
+    
+    Escape: lines starting with \\ are passed to aum as plain AUM commands.
+    q quits.
+    """
+    import sys
+    sys.path.insert(0, HERE)
+    try:
+        import aum
+    except ImportError:
+        print("FAIL · am REPL requires aum.py in the same directory", file=sys.stderr)
+        return 2
+    
+    tty = sys.stdin.isatty()
+    shell = aum.make_shell(show_hud=tty and sys.stdout.isatty(), color=tty and not os.environ.get("NO_COLOR"))
+    setup_readline()
+    
+    if shell.hud:
+        aum.hud_redisplay(shell)
+    
+    while True:
+        try:
+            line = input(PROMPT) if tty else sys.stdin.readline()
+        except EOFError:
+            print()
+            break
+        except KeyboardInterrupt:
+            print("^C")
+            continue
+        
+        if not tty and not line:
+            break
+        
+        line = line.rstrip('\n')
+        s = line.strip()
+        
+        if not s:
+            continue
+        
+        if s == 'q':
+            break
+        
+        if s.startswith('\\'):
+            result = shell.command(s[1:], print)
+        else:
+            ok, expanded = expand(';' + s)
+            if not ok:
+                print(f"FAIL · am · {expanded}")
+                continue
+            print(f"→ {expanded}")
+            result = shell.command(expanded, print)
+        
+        if result and result[0] == 'EXIT':
+            break
+    
+    return 0
+
+
+def main(argv):
+    """Main entry point. REPL if no args, else run subcommand."""
+    if len(argv) <= 1:
+        return repl()
+    
+    code, text = run_command(argv[1:])
+    if code is None:
+        return repl()
+    print(text)
+    return 0 if code == "OK" else 2
+
+
 if __name__ == "__main__":
     import sys
-    code, text = run_command(sys.argv[1:])
-    print(text)
-    sys.exit(0 if code == "OK" else 2)
+    sys.exit(main(sys.argv))

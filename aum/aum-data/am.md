@@ -54,11 +54,22 @@ to an existing AU/M word. Learnability over terseness: `am expand` always shows 
 
 ## Commands
 
+- `am` — start the REPL (every line is dense, no `;` prefix needed)
 - `am expand LINE` — show the AU/M expansion of a dense line (without running it)
 - `am prims` — print the primitive table with sources
 - `am validate` — check that all expansion targets exist in their sources
 - `am test` — run all documented examples and report pass/fail
-- `;LINE` — run LINE in dense mode (expand, then execute)
+- `;LINE` — (in aum shell) run LINE in dense mode
+
+## REPL
+
+Running `am` with no arguments starts a dense REPL:
+- **Prompt**: `am> `
+- **Every line is dense**: type `s` not `;s`
+- **Escape**: prefix with `\` for plain AUM commands (`\summary`)
+- **Quit**: `q`
+- **History**: `~/.am_history`
+- Same HUD as the aum shell
 
 ## Examples
 

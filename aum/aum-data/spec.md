@@ -6,7 +6,9 @@ Status: starter
 AUM (ASCII Ursprache) is a terse command language for talking to coding agents and to the `aum` shell.
 
 1. **Words.** A message of 1–3 words is a command. Case is exact: `MORE` and `more` are different words.
-   Capitalising a word marks command intent ("unquoting"); it grants no privilege.
+   Capitalising a word marks command intent ("unquoting"); it grants no privilege. Case is register: lowercase `cat`
+   means the actual shell command (or its closest analog); UPPERCASE `CAT` is a higher register that may live entirely
+   in the agent's own reading.
 2. **Resolve order**, first hit wins: your words (`words.md`, verbatim) > man page (2–4-letter words) >
    loanword > proposal (labelled) > last accepted reading (`accepted.md`, optional). A plain sentence beats every rule.
 3. **DWIM.** 1–3 AUM words run as intent: the most plausible reversible reading, named in one line, no counter-question.

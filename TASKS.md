@@ -8,13 +8,18 @@ Found 2026-12-25, run from a clone of this repo (spec 1.0.0). `LS`, `ls` and `LS
 (TASKS.md, dictionary.md, …). `ls aum` fails with "ls: cannot access 'aum'" although `./aum` exists, so paths seem to
 resolve against the data root instead of the cwd. Expected: list the cwd, and take paths relative to it.
 
-# 2 [open] Uppercase words with an argument fall through to the agent
+# 2 [revised] Uppercase words with an argument fall through to the agent
 `CAT README.md`, `HEAD README.md`, `TAIL README.md`, `FIND aum.py`, `GIT ST` and `CD aum` all end in
 "FAIL · agent · none (set AUM_AGENT, or claude / codex on PATH)", while the lowercase forms work (`cat`, `head`,
 `tail`, `find`, `git st`). Expected: case-insensitive, like `LS`/`ls` and `help`/`HELP`.
+Revised 2026-12-26: falling through to the agent is by design, since UPPERCASE is the LLM register (see spec item 1).
+Expected is NOT case-insensitive. Remaining bug: the message should say plainly that no agent is configured and how to
+set one (AUM_AGENT).
 
 # 3 [open] `CAT README.md` resolves to SHOW and fails
 "FAIL · SHOW / readme: no such spec". Uppercase CAT seems to map to SHOW (spec lookup) instead of the file. Related to #2.
+Revised 2026-12-26: reading `CAT README.md` as SHOW is a legitimate higher-register reading. It only failed because
+SHOW looks in the wrong place (#4).
 
 # 4 [open] `CAT spec` fails: notes/spec.txt missing
 "FAIL · SHOW / notes/spec.txt missing (render loop)". The spec is at `aum-data/spec.md`; SHOW looks in the wrong place.
@@ -37,6 +42,8 @@ load and memory ("OK · TOP / 0.02 0.07 0.04 / Mem: 16002 total · 974 used · �
 switches between the TOP PRIO task and Unix `top` with no visible cue, and uppercase vs lowercase makes no difference.
 `help` lists "TOP  top per page: show one, the rest via MORE", which matches neither. Expected: `TOP` always shows the
 TOP PRIO task (as in `summary`), lowercase `top` stays load and memory (man-page tier), and `help` says so.
+Revised 2026-12-26: `TOP` (UPPERCASE, LLM register) may depend on context. Remaining bug: lowercase `top` must always
+be Unix `top` (load and memory), and `help` should describe both registers.
 
 # 9 [idea] Hebrew transliteration as an AUM layer beyond PIE
 Seen 2026-12-26 on worship-song subtitles. One line shows five layers: Hebrew script `אני כל כך אוהב אותך`, a Cyrillic

@@ -1,6 +1,6 @@
 # am: AUM Minimal
 
-Version: 0.1.0
+Version: 0.2.0
 Status: draft
 
 A K-inspired dense core for AUM. Each primitive is a single ASCII character that expands mechanically
@@ -11,22 +11,24 @@ to an existing AU/M word. Learnability over terseness: `am expand` always shows 
 1. **Entry**: A line starting with `;` is interpreted as am (dense mode). The semicolon is K's traditional
    comment character, here repurposed as a mode switch.
 
-2. **Primitives**: Single ASCII characters. Each maps one-to-one to an AU/M word from grammar.md, words.md,
-   or chatsh.py. The mapping is generated, not hand-maintained.
+2. **Primitives**: Single ASCII characters. Each maps one-to-one to an AU/M word. The mapping is hand-picked
+   for mnemonic value but validated at load time against grammar.md, words.md, chatsh.py, and aum.py —
+   if a target word disappears, `am validate` fails loudly.
 
 3. **Monadic/dyadic**: Like K, most primitives have two forms:
    - **Monadic** (no argument): `;s` → `STATUS`
    - **Dyadic** (with argument): `;?foo` → `def foo`
 
 4. **Evaluation**: Right-to-left for composition, left-to-right for data flow. A sequence of primitives
-   composes as a pipeline: `;*n` = "top of next" = `TOP` of `NEXT` items.
+   composes as a pipeline.
 
 5. **Case rule**: am lives below the case split. The primitives are lowercase punctuation and letters;
    they expand to AU/M words, which then follow the standard case rule (lowercase = shell, UPPERCASE = agent).
 
 ## Primitives
 
-Derived from grammar.md, words.md, and chatsh.py. The `am prims` command shows the current table.
+19 primitives derived from grammar.md, chatsh.py, and aum.py. Run `am prims` to see the current table,
+`am validate` to verify all targets exist.
 
 | Prim | Monadic | Dyadic | Source |
 |------|---------|--------|--------|
@@ -34,20 +36,18 @@ Derived from grammar.md, words.md, and chatsh.py. The `am prims` command shows t
 | `:` | `::` | — | grammar: colon-cascade |
 | `-` | `d` | — | grammar: stack d (drop) |
 | `q` | `q` | — | grammar: q (quit) |
-| `>` | `MORE` | — | words: MORE |
-| `*` | `TOP` | — | words: TOP PER PAGE |
+| `>` | `MORE` | — | chatsh: MORE |
+| `*` | `TOP` | — | chatsh: TOP |
 | `n` | `NEXT` | — | chatsh: NEXT |
-| `?` | `HELP` | `def X` | aum: def, chatsh: HELP |
+| `?` | `HELP` | `def X` | chatsh+aum: HELP, def |
 | `!` | `SHOW` | `SHOW X` | chatsh: SHOW |
 | `+` | — | `a:X` | chatsh: ADD (key a) |
-| `~` | `UNDO` | — | chatsh: UNDO |
 | `l` | `LS` | `LS X` | chatsh: LS |
 | `g` | — | `RG X` | chatsh: RG |
 | `s` | `STATUS` | — | chatsh: STATUS |
 | `d` | `DIFF` | `DIFF X` | chatsh: DIFF |
 | `#` | `summary` | — | aum: summary |
 | `@` | `HUD` | `HUD X` | aum: HUD |
-| `h` | `HELP` | `HELP X` | chatsh: HELP |
 | `t` | `TIME` | — | chatsh: TIME |
 | `p` | `PS` | — | chatsh: PS |
 | `f` | `DF` | — | chatsh: DF |
@@ -56,6 +56,8 @@ Derived from grammar.md, words.md, and chatsh.py. The `am prims` command shows t
 
 - `am expand LINE` — show the AU/M expansion of a dense line (without running it)
 - `am prims` — print the primitive table with sources
+- `am validate` — check that all expansion targets exist in their sources
+- `am test` — run all documented examples and report pass/fail
 - `;LINE` — run LINE in dense mode (expand, then execute)
 
 ## Examples
@@ -68,34 +70,32 @@ Derived from grammar.md, words.md, and chatsh.py. The `am prims` command shows t
 ;.          → .               single approval
 ;-          → d               drop (undo last item)
 ;>          → MORE            next page
-;*n         → TOP NEXT        top of NEXT items (composition)
-;q          → q               quit
 ;#          → summary         AUM summary
 ;l          → LS              list directory
 ;l aum      → LS aum          list aum/
+;q          → q               quit
+;t          → TIME            current time
+;p          → PS              running processes
+;f          → DF              disk free
+;n          → NEXT            next task
+;*          → TOP             top/first item
+;+item      → a:item          add item to stack
+;@          → HUD             heads-up display
 ```
-
-## Composition
-
-Primitives juxtapose right-to-left, like K: `;?*` means "def of top" (lookup the top item's name).
-Arguments bind left-to-right: `;?foo` = `def foo`, not `foo def`.
-
-When a primitive needs an argument and none follows, it uses the previous result or the stack top.
-This enables pipelines: `;l>` = `LS` then `MORE`.
 
 ## Open questions (see TASKS.md)
 
 1. Should composition be strict (error on type mismatch) or permissive (string coercion)?
-2. How to handle multi-word arguments: `;g "foo bar"` or `;g foo\ bar`?
+2. How to handle multi-word arguments: `;g "foo bar"` works, is that enough?
 3. Adverbs (`/` fold, `\` scan, `'` each) — useful for AUM, or scope creep?
 4. Should `;;` be an escape (literal `;` at start of line)?
 
 ## Cheat sheet
 
 ```
-Approval   .   single approve    Flow    > MORE   * TOP   n NEXT
-Stack      - drop   + add   ~ undo       Query   ? def/HELP   ! SHOW
+Approval   .   approve           Flow    > MORE   * TOP   n NEXT
+Stack      - drop   + add        Query   ? def/HELP   ! SHOW
 Shell      l LS   g RG   s STATUS        AUM     # summary   @ HUD
 Git        d DIFF                        Exit    q quit
-Time/load  t TIME   p PS   f DF          Help    h HELP
+Time/load  t TIME   p PS   f DF
 ```

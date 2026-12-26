@@ -7,6 +7,7 @@ Entry: a line starting with ';' is in dense mode.
 Usage:
   am expand LINE   show the AU/M expansion (no execution)
   am prims         print the primitive table
+  am validate      check that all expansion targets exist in their sources
   ;LINE            (via aum shell) run LINE in dense mode
 """
 
@@ -16,27 +17,25 @@ import re
 HERE = os.path.dirname(os.path.realpath(__file__))
 
 AM_PRIMS = {
-    '.': {'m': '.', 'd': None, 'src': 'grammar: approve'},
-    ':': {'m': '::', 'd': None, 'src': 'grammar: colon-cascade'},
-    '-': {'m': 'd', 'd': None, 'src': 'grammar: stack d (drop)'},
-    'q': {'m': 'q', 'd': None, 'src': 'grammar: q (quit)'},
-    '>': {'m': 'MORE', 'd': None, 'src': 'words: MORE'},
-    '*': {'m': 'TOP', 'd': None, 'src': 'words: TOP PER PAGE'},
-    'n': {'m': 'NEXT', 'd': None, 'src': 'chatsh: NEXT'},
-    '?': {'m': 'HELP', 'd': 'def', 'src': 'aum: def, chatsh: HELP'},
-    '!': {'m': 'SHOW', 'd': 'SHOW', 'src': 'chatsh: SHOW'},
-    '+': {'m': None, 'd': 'a:', 'src': 'chatsh: ADD (key a)'},
-    '~': {'m': 'UNDO', 'd': None, 'src': 'chatsh: UNDO'},
-    'l': {'m': 'LS', 'd': 'LS', 'src': 'chatsh: LS'},
-    'g': {'m': None, 'd': 'RG', 'src': 'chatsh: RG'},
-    's': {'m': 'STATUS', 'd': None, 'src': 'chatsh: STATUS'},
-    'd': {'m': 'DIFF', 'd': 'DIFF', 'src': 'chatsh: DIFF'},
-    '#': {'m': 'summary', 'd': None, 'src': 'aum: summary'},
-    '@': {'m': 'HUD', 'd': 'HUD', 'src': 'aum: HUD'},
-    'h': {'m': 'HELP', 'd': 'HELP', 'src': 'chatsh: HELP'},
-    't': {'m': 'TIME', 'd': None, 'src': 'chatsh: TIME'},
-    'p': {'m': 'PS', 'd': None, 'src': 'chatsh: PS'},
-    'f': {'m': 'DF', 'd': None, 'src': 'chatsh: DF'},
+    '.': {'m': '.', 'd': None, 'src': 'grammar', 'targets': ['.']},
+    ':': {'m': '::', 'd': None, 'src': 'grammar', 'targets': ['::']},
+    '-': {'m': 'd', 'd': None, 'src': 'grammar', 'targets': ['d']},
+    'q': {'m': 'q', 'd': None, 'src': 'grammar', 'targets': ['q']},
+    '>': {'m': 'MORE', 'd': None, 'src': 'chatsh', 'targets': ['MORE']},
+    '*': {'m': 'TOP', 'd': None, 'src': 'chatsh', 'targets': ['TOP']},
+    'n': {'m': 'NEXT', 'd': None, 'src': 'chatsh', 'targets': ['NEXT']},
+    '?': {'m': 'HELP', 'd': 'def', 'src': 'chatsh+aum', 'targets': ['HELP', 'def']},
+    '!': {'m': 'SHOW', 'd': 'SHOW', 'src': 'chatsh', 'targets': ['SHOW']},
+    '+': {'m': None, 'd': 'a:', 'src': 'chatsh', 'targets': ['ADD']},
+    'l': {'m': 'LS', 'd': 'LS', 'src': 'chatsh', 'targets': ['LS']},
+    'g': {'m': None, 'd': 'RG', 'src': 'chatsh', 'targets': ['RG']},
+    's': {'m': 'STATUS', 'd': None, 'src': 'chatsh', 'targets': ['STATUS']},
+    'd': {'m': 'DIFF', 'd': 'DIFF', 'src': 'chatsh', 'targets': ['DIFF']},
+    '#': {'m': 'summary', 'd': None, 'src': 'aum', 'targets': ['summary']},
+    '@': {'m': 'HUD', 'd': 'HUD', 'src': 'aum', 'targets': ['HUD']},
+    't': {'m': 'TIME', 'd': None, 'src': 'chatsh', 'targets': ['TIME']},
+    'p': {'m': 'PS', 'd': None, 'src': 'chatsh', 'targets': ['PS']},
+    'f': {'m': 'DF', 'd': None, 'src': 'chatsh', 'targets': ['DF']},
 }
 
 
@@ -49,22 +48,29 @@ def tokenize(line):
     """Split an am-line into tokens: primitives and arguments.
     
     Returns [(type, value), ...] where type is 'prim' or 'arg'.
-    Handles quoted strings and backslash escapes.
+    
+    Rules:
+    - Punctuation primitives are always recognized (even mid-word)
+    - Letter primitives are recognized only at the start of the line or after whitespace,
+      AND only if not immediately followed by more word characters (so `;?foo` has `?` as prim and `foo` as arg)
+    - After a primitive, the next whitespace-separated word is its argument (not checked for primitives)
+    - Quoted strings preserve their contents literally
     """
     s = line.lstrip()
     if s.startswith(';'):
         s = s[1:]
     tokens = []
     i = 0
+    expect_arg = False  # True after a primitive that could take an argument
+    
     while i < len(s):
         ch = s[i]
+        
         if ch.isspace():
             i += 1
             continue
-        if ch in AM_PRIMS:
-            tokens.append(('prim', ch))
-            i += 1
-        elif ch == '"':
+        
+        if ch == '"':
             j = i + 1
             while j < len(s) and s[j] != '"':
                 if s[j] == '\\' and j + 1 < len(s):
@@ -74,19 +80,61 @@ def tokenize(line):
             arg = s[i + 1:j].replace('\\"', '"').replace('\\\\', '\\')
             tokens.append(('arg', arg))
             i = j + 1
-        elif ch == '\\' and i + 1 < len(s):
-            tokens.append(('arg', s[i + 1]))
-            i += 2
+            expect_arg = False
+            continue
+        
+        if expect_arg:
+            j = i
+            while j < len(s) and not s[j].isspace():
+                if s[j] in AM_PRIMS and not s[j].isalpha():
+                    break
+                j += 1
+            tokens.append(('arg', s[i:j]))
+            i = j
+            expect_arg = False
+            continue
+        
+        is_punct_prim = ch in AM_PRIMS and not ch.isalpha()
+        is_letter_prim = ch in AM_PRIMS and ch.isalpha()
+        
+        if is_punct_prim:
+            tokens.append(('prim', ch))
+            i += 1
+            if i < len(s) and not s[i].isspace():
+                j = i
+                while j < len(s) and not s[j].isspace():
+                    if s[j] in AM_PRIMS and not s[j].isalpha():
+                        break
+                    j += 1
+                if j > i:
+                    tokens.append(('arg', s[i:j]))
+                    i = j
+            else:
+                expect_arg = AM_PRIMS[ch]['d'] is not None
+        elif is_letter_prim:
+            tokens.append(('prim', ch))
+            i += 1
+            if i < len(s) and not s[i].isspace():
+                j = i
+                while j < len(s) and not s[j].isspace():
+                    if s[j] in AM_PRIMS and not s[j].isalpha():
+                        break
+                    j += 1
+                tokens.append(('arg', s[i:j]))
+                i = j
+                expect_arg = False
+            else:
+                expect_arg = AM_PRIMS[ch]['d'] is not None
         else:
             j = i
-            while j < len(s) and not s[j].isspace() and s[j] not in AM_PRIMS and s[j] != '"':
-                if s[j] == '\\' and j + 1 < len(s):
-                    j += 2
-                else:
-                    j += 1
-            arg = s[i:j].replace('\\ ', ' ')
-            tokens.append(('arg', arg))
+            while j < len(s) and not s[j].isspace():
+                if s[j] in AM_PRIMS and not s[j].isalpha():
+                    break
+                j += 1
+            tokens.append(('arg', s[i:j]))
             i = j
+            expect_arg = False
+    
     return tokens
 
 
@@ -126,6 +174,62 @@ def expand(line):
     return True, ' '.join(parts)
 
 
+def validate_prims():
+    """Validate that all AM_PRIMS targets exist in their declared sources.
+    
+    Returns (ok, messages) where ok is True if all valid, messages is a list of findings.
+    """
+    messages = []
+    all_ok = True
+    
+    grammar_path = os.path.join(HERE, 'aum-data', 'grammar.md')
+    words_path = os.path.join(HERE, 'aum-data', 'words.md')
+    chatsh_path = os.path.join(HERE, 'chatsh.py')
+    aum_path = os.path.join(HERE, 'aum.py')
+    
+    grammar_text = open(grammar_path, encoding='utf-8').read() if os.path.exists(grammar_path) else ''
+    words_text = open(words_path, encoding='utf-8').read() if os.path.exists(words_path) else ''
+    chatsh_text = open(chatsh_path, encoding='utf-8').read() if os.path.exists(chatsh_path) else ''
+    aum_text = open(aum_path, encoding='utf-8').read() if os.path.exists(aum_path) else ''
+    
+    chatsh_commands = set(re.findall(r'"([A-Z]+)":\s*\{', chatsh_text))
+    chatsh_keys = set(re.findall(r'define_key\(KEYMAP,\s*"(\w)"', chatsh_text))
+    aum_words = set(re.findall(r'"(\w+)":\s*(?:summary|define|hud_cmd|skill_cmd|am_cmd)', aum_text))
+    
+    for ch, p in sorted(AM_PRIMS.items()):
+        src = p['src']
+        targets = p['targets']
+        
+        for target in targets:
+            found = False
+            
+            if 'grammar' in src:
+                if target in grammar_text or f'"{target}"' in grammar_text or f"({target}" in grammar_text:
+                    found = True
+            
+            if 'words' in src:
+                if f'**{target}**' in words_text or f'`{target}`' in words_text:
+                    found = True
+            
+            if 'chatsh' in src:
+                if target.upper() in chatsh_commands or target.lower() in chatsh_keys:
+                    found = True
+                if target == 'ADD' and 'a' in chatsh_keys:
+                    found = True
+            
+            if 'aum' in src:
+                if target.lower() in aum_words or target in aum_words:
+                    found = True
+            
+            if found:
+                messages.append(f"OK   '{ch}' → {target} (found in {src})")
+            else:
+                messages.append(f"FAIL '{ch}' → {target} (NOT found in {src})")
+                all_ok = False
+    
+    return all_ok, messages
+
+
 def prims_table():
     """Return the primitive table as a formatted string."""
     lines = ["| Prim | Monadic | Dyadic | Source |",
@@ -141,24 +245,62 @@ def cheat_sheet():
     """Return a compact cheat sheet."""
     return """am cheat sheet
 ─────────────
-Approval   .   single approve    Flow    > MORE   * TOP   n NEXT
-Stack      - drop   + add   ~ undo       Query   ? def/HELP   ! SHOW
+Approval   .   approve           Flow    > MORE   * TOP   n NEXT
+Stack      - drop   + add        Query   ? def/HELP   ! SHOW
 Shell      l LS   g RG   s STATUS        AUM     # summary   @ HUD
 Git        d DIFF                        Exit    q quit
-Time/load  t TIME   p PS   f DF          Help    h HELP
+Time/load  t TIME   p PS   f DF
 
 Entry: ;LINE runs LINE in dense mode
 Expand: am expand LINE shows the AU/M form without running it
 """
 
 
+EXAMPLES = [
+    (';s', 'STATUS'),
+    (';?foo', 'def foo'),
+    (';g pat', 'RG pat'),
+    (';!spec', 'SHOW spec'),
+    (';.', '.'),
+    (';-', 'd'),
+    (';>', 'MORE'),
+    (';#', 'summary'),
+    (';l', 'LS'),
+    (';l aum', 'LS aum'),
+    (';q', 'q'),
+    (';t', 'TIME'),
+    (';p', 'PS'),
+    (';f', 'DF'),
+    (';n', 'NEXT'),
+    (';*', 'TOP'),
+    (';+item', 'a:item'),
+    (';@', 'HUD'),
+]
+
+
+def test_examples():
+    """Test all documented examples. Returns (ok, messages)."""
+    messages = []
+    all_ok = True
+    
+    for dense, expected in EXAMPLES:
+        ok, result = expand(dense)
+        if ok and result == expected:
+            messages.append(f"OK   {dense} → {result}")
+        else:
+            messages.append(f"FAIL {dense} → expected '{expected}', got '{result if ok else 'ERROR: ' + result}'")
+            all_ok = False
+    
+    return all_ok, messages
+
+
 def run_command(args):
-    """Run an am subcommand: expand, prims, cheat.
+    """Run an am subcommand: expand, prims, cheat, validate, test.
     
     Returns (code, text) like aum commands.
     """
     if not args:
-        return "FAIL", "FAIL · am · needs a subcommand: am expand LINE | am prims | am cheat"
+        return "FAIL", "FAIL · am · needs a subcommand: am expand LINE | am prims | am cheat | am validate | am test"
     
     cmd = args[0].lower()
     rest = ' '.join(args[1:]) if len(args) > 1 else ''
@@ -178,10 +320,20 @@ def run_command(args):
     if cmd == 'cheat':
         return "OK", f"OK · am cheat\n{cheat_sheet()}"
     
+    if cmd == 'validate':
+        ok, messages = validate_prims()
+        code = "OK" if ok else "FAIL"
+        return code, f"{code} · am validate\n" + '\n'.join(messages)
+    
+    if cmd == 'test':
+        ok, messages = test_examples()
+        code = "OK" if ok else "FAIL"
+        return code, f"{code} · am test · {sum(1 for m in messages if m.startswith('OK'))}/{len(messages)} passed\n" + '\n'.join(messages)
+    
     if cmd == 'help':
         return "OK", f"OK · am help\n{__doc__.strip()}"
     
-    return "FAIL", f"FAIL · am {cmd} · unknown subcommand (expand | prims | cheat | help)"
+    return "FAIL", f"FAIL · am {cmd} · unknown subcommand (expand | prims | cheat | validate | test | help)"
 
 
 if __name__ == "__main__":

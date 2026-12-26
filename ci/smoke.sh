@@ -20,5 +20,13 @@ for words in "SKILL" "def DWIM" "summary" "am prims" "am cheat" "am expand ;s"; 
   first=$(cd "$cwd" && env -u AUM_ROOT -u CHATSH_ROOT -u CHATSH_HISTORY HOME="$home" python3 -I "$home/.claude/skills/aum/aum.py" $words 2>&1 | head -1)
   case "$first" in "OK · "*|"am · "* ) ok "aum $words · $first" ;; *) bad "aum $words · $first" ;; esac
 done
+
+# Test am validate (all primitives exist in sources)
+result=$(cd "$cwd" && env -u AUM_ROOT -u CHATSH_ROOT -u CHATSH_HISTORY HOME="$home" python3 -I "$home/.claude/skills/aum/aum.py" "am validate" 2>&1 | head -1)
+case "$result" in "OK · am validate"* ) ok "am validate · $result" ;; *) bad "am validate · $result" ;; esac
+
+# Test am test (all examples pass)
+result=$(cd "$cwd" && env -u AUM_ROOT -u CHATSH_ROOT -u CHATSH_HISTORY HOME="$home" python3 -I "$home/.claude/skills/aum/aum.py" "am test" 2>&1 | head -1)
+case "$result" in "OK · am test"* ) ok "am test · $result" ;; *) bad "am test · $result" ;; esac
 rm -rf "$home" "$cwd"
 exit $fail

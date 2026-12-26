@@ -1,6 +1,6 @@
 # am: AUM Minimal
 
-Version: 0.2.0
+Version: 0.3.0
 Status: draft
 
 A K-inspired dense core for AUM. Each primitive is a single ASCII character that expands mechanically
@@ -110,12 +110,42 @@ Primitives without a dyadic form chain together. The rule:
 
 This enables terse pipelines: `;*n` is two primitives (`*` and `n`), expanding to `TOP NEXT`.
 
+## Adverbs
+
+K-style adverbs modify primitives. Two are supported:
+
+| Adverb | Name | Meaning |
+|--------|------|---------|
+| `/` | fold | repeat with MORE (K: over/fold) |
+| `\` | scan | same but show each step (K: scan) |
+
+Adverbs are **postfix**: they follow the primitive (and its argument, if any).
+
+```
+;>/         → MORE [fold]           fold over MORE
+;?foo/      → def foo [fold]        fold def over foo
+;#\         → summary [scan]        scan over summary
+;l\         → LS [scan]             scan over LS
+```
+
+The `[fold]` and `[scan]` markers are expansion hints for the upstream layer. They indicate
+the operation should repeat (fold) or repeat while showing intermediate results (scan).
+
+## Escape
+
+`;;` at line start is an escape for a literal `;`. Use it when your line happens to start
+with `;` followed by a primitive character:
+
+```
+;;foo       → ;foo    (literal, not an am-line)
+```
+
 ## Open questions (see TASKS.md)
 
-1. Should composition be strict (error on type mismatch) or permissive (string coercion)?
+1. ~~Composition: strict or permissive?~~ **Resolved**: strict if no LLM involved; errors report position.
 2. How to handle multi-word arguments: `;g "foo bar"` works, is that enough?
-3. Adverbs (`/` fold, `\` scan, `'` each) — useful for AUM, or scope creep?
-4. Should `;;` be an escape (literal `;` at start of line)?
+3. ~~Adverbs: useful?~~ **Resolved**: yes, `/` fold and `\` scan implemented.
+4. ~~`;;` escape?~~ **Resolved**: implemented.
 
 ## Cheat sheet
 
@@ -125,4 +155,7 @@ Stack      - drop   + add        Query   ? def/HELP   ! SHOW
 Shell      l LS   g RG   s STATUS        AUM     # summary   @ HUD
 Git        d DIFF                        Exit    q quit
 Time/load  t TIME   p PS   f DF
+
+Adverbs (postfix): prim/ = fold (repeat with MORE)   prim\ = scan (show steps)
+Escape: ;; at start → literal ;
 ```

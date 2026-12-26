@@ -2,7 +2,7 @@
 """am: AUM Minimal — K-inspired dense core for AUM.
 
 Each primitive is a single ASCII character that expands mechanically to an existing AU/M word.
-Entry: a line starting with ';' is in dense mode.
+Entry: a line starting with ';' is in dense mode. ';;' at line start = literal ';' (not dense).
 
 Usage:
   am expand LINE   show the AU/M expansion (no execution)
@@ -38,23 +38,43 @@ AM_PRIMS = {
     'f': {'m': 'DF', 'd': None, 'src': 'chatsh', 'targets': ['DF']},
 }
 
+ADVERBS = {
+    '/': 'fold',   # K: fold/over — apply then repeat with MORE until exhausted
+    '\\': 'scan',  # K: scan — same but show each step
+}
+
 
 def is_am_line(line):
-    """True if LINE is a dense am-line (starts with ';')."""
-    return line.lstrip().startswith(';')
+    """True if LINE is a dense am-line (starts with ';' but not ';;')."""
+    s = line.lstrip()
+    return s.startswith(';') and not s.startswith(';;')
+
+
+def is_literal_escape(line):
+    """True if LINE starts with ';;' (escape to literal ';' line)."""
+    return line.lstrip().startswith(';;')
+
+
+def unescape_literal(line):
+    """Remove one ';' from ';;' escape at line start."""
+    s = line.lstrip()
+    if s.startswith(';;'):
+        return s[1:]
+    return line
 
 
 def tokenize(line):
-    """Split an am-line into tokens: primitives and arguments.
+    """Split an am-line into tokens: primitives, adverbs, and arguments.
     
-    Returns [(type, value), ...] where type is 'prim' or 'arg'.
+    Returns [(type, value, pos), ...] where type is 'prim', 'adverb', or 'arg'.
+    pos is the character position for error reporting.
     
     Rules:
     - Punctuation primitives are always recognized
     - Letter primitives are recognized at word boundaries (start of line or after whitespace)
-    - After a primitive WITH a dyadic form: the rest of the word (up to whitespace or punct prim) is its argument
-    - After a primitive with NO dyadic form: continue parsing (next char could be another primitive)
-    - After whitespace following a dyadic primitive: the next word is its argument
+    - After a primitive: '/' or '\\' is an adverb (postfix modifier)
+    - After a primitive WITH a dyadic form: the rest of the word is its argument
+    - After a primitive with NO dyadic form: continue parsing primitives
     - Quoted strings preserve their contents literally
     """
     s = line.lstrip()
@@ -62,13 +82,21 @@ def tokenize(line):
         s = s[1:]
     tokens = []
     i = 0
-    expect_arg = False  # True after whitespace following a dyadic primitive
+    expect_arg = False
+    last_was_prim = False
     
     while i < len(s):
         ch = s[i]
         
         if ch.isspace():
             i += 1
+            last_was_prim = False
+            continue
+        
+        if ch in ADVERBS and last_was_prim:
+            tokens.append(('adverb', ch, i))
+            i += 1
+            last_was_prim = False
             continue
         
         if ch == '"':
@@ -79,9 +107,10 @@ def tokenize(line):
                 else:
                     j += 1
             arg = s[i + 1:j].replace('\\"', '"').replace('\\\\', '\\')
-            tokens.append(('arg', arg))
+            tokens.append(('arg', arg, i))
             i = j + 1
             expect_arg = False
+            last_was_prim = False
             continue
         
         if expect_arg:
@@ -89,21 +118,34 @@ def tokenize(line):
             while j < len(s) and not s[j].isspace():
                 if s[j] in AM_PRIMS and not s[j].isalpha():
                     break
+                if s[j] in ADVERBS:
+                    break
                 j += 1
             if j > i:
-                tokens.append(('arg', s[i:j]))
+                tokens.append(('arg', s[i:j], i))
             i = j
             expect_arg = False
+            last_was_prim = False
+            continue
+        
+        if ch in ADVERBS:
+            tokens.append(('adverb', ch, i))
+            i += 1
+            last_was_prim = False
             continue
         
         is_punct_prim = ch in AM_PRIMS and not ch.isalpha()
         is_letter_prim = ch in AM_PRIMS and ch.isalpha()
         
         if is_punct_prim or is_letter_prim:
-            tokens.append(('prim', ch))
+            tokens.append(('prim', ch, i))
             prim_info = AM_PRIMS[ch]
             has_dyadic = prim_info['d'] is not None
             i += 1
+            last_was_prim = True
+            
+            if i < len(s) and s[i] in ADVERBS:
+                continue
             
             if i < len(s) and not s[i].isspace():
                 if has_dyadic:
@@ -111,11 +153,13 @@ def tokenize(line):
                     while j < len(s) and not s[j].isspace():
                         if s[j] in AM_PRIMS and not s[j].isalpha():
                             break
+                        if s[j] in ADVERBS:
+                            break
                         j += 1
                     if j > i:
-                        tokens.append(('arg', s[i:j]))
+                        tokens.append(('arg', s[i:j], i))
                         i = j
-                # else: no dyadic form, continue parsing (next char checked in next iteration)
+                        last_was_prim = False
             elif has_dyadic:
                 expect_arg = True
         else:
@@ -123,47 +167,70 @@ def tokenize(line):
             while j < len(s) and not s[j].isspace():
                 if s[j] in AM_PRIMS and not s[j].isalpha():
                     break
+                if s[j] in ADVERBS:
+                    break
                 j += 1
             if j > i:
-                tokens.append(('arg', s[i:j]))
+                tokens.append(('arg', s[i:j], i))
             i = j
             expect_arg = False
+            last_was_prim = False
     
     return tokens
 
 
 def expand(line):
-    """Expand an am-line to its AU/M form.
+    """Expand an am-line to its AU/M form. Strict: malformed lines FAIL with position.
     
     Returns (ok, result) where ok is True on success, False on error.
-    result is the expanded AU/M line or an error message.
+    result is the expanded AU/M line or an error message with position.
     """
     tokens = tokenize(line)
     if not tokens:
-        return False, "empty am-line"
+        return False, "FAIL at position 0: empty am-line"
     
     parts = []
     i = 0
     while i < len(tokens):
-        typ, val = tokens[i]
+        typ, val, pos = tokens[i]
+        
         if typ == 'prim':
             prim = AM_PRIMS[val]
-            if i + 1 < len(tokens) and tokens[i + 1][0] == 'arg':
+            adverb = None
+            i += 1
+            
+            if i < len(tokens) and tokens[i][0] == 'arg':
                 if prim['d'] is None:
-                    return False, f"primitive '{val}' has no dyadic form (no argument allowed)"
-                arg = tokens[i + 1][1]
+                    return False, f"FAIL at position {pos}: primitive '{val}' has no dyadic form (cannot take argument)"
+                arg = tokens[i][1]
                 if prim['d'].endswith(':'):
-                    parts.append(prim['d'] + arg)
+                    cmd = prim['d'] + arg
                 else:
-                    parts.append(prim['d'] + ' ' + arg)
-                i += 2
+                    cmd = prim['d'] + ' ' + arg
+                i += 1
             else:
                 if prim['m'] is None:
-                    return False, f"primitive '{val}' has no monadic form (argument required)"
-                parts.append(prim['m'])
+                    return False, f"FAIL at position {pos}: primitive '{val}' has no monadic form (argument required)"
+                cmd = prim['m']
+            
+            if i < len(tokens) and tokens[i][0] == 'adverb':
+                adverb = tokens[i][1]
                 i += 1
+            
+            if adverb:
+                adv_name = ADVERBS[adverb]
+                parts.append(f"{cmd} [{adv_name}]")
+            else:
+                parts.append(cmd)
+        
+        elif typ == 'adverb':
+            return False, f"FAIL at position {pos}: adverb '{val}' must follow a primitive"
+        
+        elif typ == 'arg':
+            return False, f"FAIL at position {pos}: unexpected argument '{val}' (no preceding primitive)"
+        
         else:
-            return False, f"unexpected argument '{val}' (no primitive)"
+            return False, f"FAIL at position {pos}: unknown token type '{typ}'"
     
     result = ' '.join(parts)
     result = ' '.join(result.split())
@@ -234,6 +301,12 @@ def prims_table():
         m = p['m'] if p['m'] else '—'
         d = p['d'] + ' X' if p['d'] else '—'
         lines.append(f"| `{ch}` | `{m}` | `{d}` | {p['src']} |")
+    lines.append("")
+    lines.append("**Adverbs** (postfix after primitive):")
+    lines.append("| Adverb | Name | Meaning |")
+    lines.append("|--------|------|---------|")
+    lines.append("| `/` | fold | run then MORE until exhausted |")
+    lines.append("| `\\` | scan | same but show each step |")
     return '\n'.join(lines)
 
 
@@ -247,8 +320,9 @@ Shell      l LS   g RG   s STATUS        AUM     # summary   @ HUD
 Git        d DIFF                        Exit    q quit
 Time/load  t TIME   p PS   f DF
 
-REPL: am (no args) starts dense mode, every line is am, \\cmd escapes to AUM
-One-shot: am expand LINE | am prims | am cheat | am validate | am test
+Adverbs (postfix): prim/ = fold (repeat with MORE)   prim\\ = scan (show steps)
+Escape: ;; at line start = literal ; line (not dense mode)
+REPL: am (no args) starts dense mode, \\cmd escapes to AUM, q quits
 """
 
 
@@ -279,6 +353,11 @@ EXAMPLES = [
     (';l>', 'LS MORE'),
     (';*>', 'TOP MORE'),
     (';.-', '. d'),
+    # Adverbs
+    (';>/', 'MORE [fold]'),
+    (';?foo/', 'def foo [fold]'),
+    (';#\\', 'summary [scan]'),
+    (';l\\', 'LS [scan]'),
 ]
 
 
@@ -295,6 +374,24 @@ def test_examples():
             messages.append(f"FAIL {dense} → expected '{expected}', got '{result if ok else 'ERROR: ' + result}'")
             all_ok = False
     
+    if not is_am_line(';;foo'):
+        messages.append("OK   ;;foo is NOT an am-line (literal escape)")
+    else:
+        messages.append("FAIL ;;foo should NOT be an am-line")
+        all_ok = False
+    
+    if is_am_line(';foo'):
+        messages.append("OK   ;foo IS an am-line")
+    else:
+        messages.append("FAIL ;foo should be an am-line")
+        all_ok = False
+    
+    if unescape_literal(';;foo') == ';foo':
+        messages.append("OK   ;;foo unescapes to ;foo")
+    else:
+        messages.append(f"FAIL ;;foo should unescape to ;foo, got '{unescape_literal(';;foo')}'")
+        all_ok = False
+    
     return all_ok, messages
 
 
@@ -304,7 +401,7 @@ def run_command(args):
     Returns (code, text) like aum commands.
     """
     if not args:
-        return None, None  # signal to start REPL
+        return None, None
     
     cmd = args[0].lower()
     rest = ' '.join(args[1:]) if len(args) > 1 else ''
@@ -380,8 +477,9 @@ def setup_readline():
 def repl():
     """Interactive am REPL. Every line is dense mode (no ; prefix needed).
     
-    Escape: lines starting with \\ are passed to aum as plain AUM commands.
-    q quits.
+    Escapes:
+    - Lines starting with \\ are passed to aum as plain AUM commands.
+    - q quits.
     """
     import sys
     sys.path.insert(0, HERE)

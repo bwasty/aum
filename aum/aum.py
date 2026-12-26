@@ -61,6 +61,7 @@ import chatsh  # noqa: E402  the chat-shell dispatch, one source of truth
 import aum_define  # noqa: E402
 import aum_unix  # noqa: E402
 import aum_alias  # noqa: E402
+import am  # noqa: E402  the K-inspired dense core
 
 SPEC_V4 = "spec.md"
 GRAMMAR = "grammar.md"
@@ -565,11 +566,18 @@ def skill_cmd(rest=""):
     return "OK", page_more(first, more)
 
 
-AUM_WORDS = {"summary": summary, "SUMMARY": summary, "def": define, "DEF": define, "HUD": hud_cmd, "hud": hud_cmd, "SKILL": skill_cmd, "skill": skill_cmd}
+def am_cmd(rest):
+    """am: the K-inspired dense core. am expand LINE | am prims | am cheat | am help"""
+    args = rest.strip().split() if rest.strip() else []
+    return am.run_command(args)
+
+
+AUM_WORDS = {"summary": summary, "SUMMARY": summary, "def": define, "DEF": define, "HUD": hud_cmd, "hud": hud_cmd, "SKILL": skill_cmd, "skill": skill_cmd, "am": am_cmd, "AM": am_cmd}
 AUM_HELP = {"summary": "one screen: spec-v4, grammar, dictionary, glossary, TOP PRIO tasks (first line = summary)",
             "def": "def WORD: WORD in words.md (verbatim), grammar.md, primary dictionary; labelled by tier",
             "SKILL": "describe-mode: one screen of the active AUM rules, rest via MORE",
             "HUD": "the one-line summary above the prompt; HUD on / HUD off (REPL)",
+            "am": "K-inspired dense core: am expand LINE shows AU/M form; am prims lists primitives; am cheat shows cheat sheet",
             "C": "close: show this session's output window, then close",
             ")))": "close the whole session"}
 WORKFLOW_HELP = {
@@ -984,6 +992,37 @@ class Shell:
         if s.startswith("//"):
             rest = s[2:].strip()
             return self.agent(rest) if rest else self.done("FAIL", "FAIL · // · nothing after //", s)
+        if s.startswith(";;"):  # am escape: ;; → literal ; line, skip dense mode
+            literal = s[1:]  # ;;foo → ;foo
+            return self.done(*self.unix(literal) or ("FAIL", f"FAIL · {literal} · not found"), s)
+        if s.startswith(";"):  # am: dense mode — parse and execute
+            ok, parsed = am.parse(s)
+            if not ok:
+                return self.done("FAIL", f"FAIL · am · {parsed}", s)
+            ok_exp, expanded = am.expand(s)
+            all_outputs = []
+            for instr in parsed:
+                cmd, adverb = instr['cmd'], instr['adverb']
+                if adverb is None:
+                    result = self.run(cmd)
+                    if result:
+                        all_outputs.append(result[1])
+                elif adverb == 'fold':
+                    prev_output = None
+                    for i in range(am.ADVERB_MAX_ITER):
+                        result = self.run(cmd)
+                        if result is None:
+                            break
+                        cur_output = result[1]
+                        if cur_output == prev_output:
+                            break
+                        prev_output = cur_output
+                    if prev_output is not None:
+                        all_outputs.append(f"{cmd} /fold ({i+1} iterations)\n{prev_output}")
+            if not all_outputs:
+                return self.done("OK", f"OK · am · {s} → {expanded} (empty)", s)
+            final_output = "\n".join(all_outputs)
+            return "OK", f"am · {s} → {expanded}\n{final_output}"
         if s in (".", "..", "...", "::::"):  # marks; . with a suggestion never gets here (command() ran it)
             return self.approve(s)
         if aum_alias.is_alias_cmd(s):

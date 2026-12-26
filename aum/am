@@ -1,0 +1,8 @@
+#!/bin/sh
+# am: the AUM dense shell (am.py). Works through a symlink (e.g. ~/.local/bin/am).
+p=$0
+while [ -L "$p" ]; do
+  l=$(readlink "$p")
+  case $l in /*) p=$l ;; *) p=$(dirname "$p")/$l ;; esac
+done
+exec python3 -B "$(dirname "$p")/am.py" "$@"

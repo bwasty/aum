@@ -1,7 +1,28 @@
-# AUM grammar, Lisp form
+# AUM grammar: surface syntax + rules
 
 Version: 1.2.0-draft
 Status: starter · draft 2026-12-26 (first-sight block)
+
+## Surface syntax (ABNF, RFC 5234)
+
+What can be written. This part is formal: a message either matches it or it doesn't.
+
+```abnf
+message  = mark / 1*line                         ; a mark counts only as the whole message
+mark     = "." / ".." / "..." / "^" / "d" / "n" / "s" / "q"
+line     = [head] text [comment] LF
+head     = word ":" SP                           ; prelim: stance: scientific-mode: ...
+comment  = "//" text                             ; aside, not content
+cascade  = 2*":" word                            ; ":::" settling, then the word counts
+fields   = field 1*(":" field)                   ; proposal: verb:term:value
+field    = word *("." word)                      ; proposal: "." = space inside a field
+word     = 1*(ALPHA / DIGIT / "-" / "_" / "/")   ; case is kept: UPPER and lower are different words
+text     = *(VCHAR / SP)
+```
+
+## Rules (Lisp form)
+
+What it means and when it counts. This part is structured and machine-readable (`aum def` and `aum summary` read it), but it is not a formal semantics: an agent applies the rules and names its reading when one is ambiguous.
 
 One top-level form per rule. Add your own forms; `;his` after a form marks it as yours (the glossary owner's), `;mine` as an agent's proposal.
 `aum summary` counts the top-level forms; `aum def WORD` finds WORD in them (case-exact).

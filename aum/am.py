@@ -50,10 +50,11 @@ def tokenize(line):
     Returns [(type, value), ...] where type is 'prim' or 'arg'.
     
     Rules:
-    - Punctuation primitives are always recognized (even mid-word)
-    - Letter primitives are recognized only at the start of the line or after whitespace,
-      AND only if not immediately followed by more word characters (so `;?foo` has `?` as prim and `foo` as arg)
-    - After a primitive, the next whitespace-separated word is its argument (not checked for primitives)
+    - Punctuation primitives are always recognized
+    - Letter primitives are recognized at word boundaries (start of line or after whitespace)
+    - After a primitive WITH a dyadic form: the rest of the word (up to whitespace or punct prim) is its argument
+    - After a primitive with NO dyadic form: continue parsing (next char could be another primitive)
+    - After whitespace following a dyadic primitive: the next word is its argument
     - Quoted strings preserve their contents literally
     """
     s = line.lstrip()
@@ -61,7 +62,7 @@ def tokenize(line):
         s = s[1:]
     tokens = []
     i = 0
-    expect_arg = False  # True after a primitive that could take an argument
+    expect_arg = False  # True after whitespace following a dyadic primitive
     
     while i < len(s):
         ch = s[i]
@@ -89,7 +90,8 @@ def tokenize(line):
                 if s[j] in AM_PRIMS and not s[j].isalpha():
                     break
                 j += 1
-            tokens.append(('arg', s[i:j]))
+            if j > i:
+                tokens.append(('arg', s[i:j]))
             i = j
             expect_arg = False
             continue
@@ -97,41 +99,33 @@ def tokenize(line):
         is_punct_prim = ch in AM_PRIMS and not ch.isalpha()
         is_letter_prim = ch in AM_PRIMS and ch.isalpha()
         
-        if is_punct_prim:
+        if is_punct_prim or is_letter_prim:
             tokens.append(('prim', ch))
+            prim_info = AM_PRIMS[ch]
+            has_dyadic = prim_info['d'] is not None
             i += 1
+            
             if i < len(s) and not s[i].isspace():
-                j = i
-                while j < len(s) and not s[j].isspace():
-                    if s[j] in AM_PRIMS and not s[j].isalpha():
-                        break
-                    j += 1
-                if j > i:
-                    tokens.append(('arg', s[i:j]))
-                    i = j
-            else:
-                expect_arg = AM_PRIMS[ch]['d'] is not None
-        elif is_letter_prim:
-            tokens.append(('prim', ch))
-            i += 1
-            if i < len(s) and not s[i].isspace():
-                j = i
-                while j < len(s) and not s[j].isspace():
-                    if s[j] in AM_PRIMS and not s[j].isalpha():
-                        break
-                    j += 1
-                tokens.append(('arg', s[i:j]))
-                i = j
-                expect_arg = False
-            else:
-                expect_arg = AM_PRIMS[ch]['d'] is not None
+                if has_dyadic:
+                    j = i
+                    while j < len(s) and not s[j].isspace():
+                        if s[j] in AM_PRIMS and not s[j].isalpha():
+                            break
+                        j += 1
+                    if j > i:
+                        tokens.append(('arg', s[i:j]))
+                        i = j
+                # else: no dyadic form, continue parsing (next char checked in next iteration)
+            elif has_dyadic:
+                expect_arg = True
         else:
             j = i
             while j < len(s) and not s[j].isspace():
                 if s[j] in AM_PRIMS and not s[j].isalpha():
                     break
                 j += 1
-            tokens.append(('arg', s[i:j]))
+            if j > i:
+                tokens.append(('arg', s[i:j]))
             i = j
             expect_arg = False
     
@@ -171,7 +165,9 @@ def expand(line):
         else:
             return False, f"unexpected argument '{val}' (no primitive)"
     
-    return True, ' '.join(parts)
+    result = ' '.join(parts)
+    result = ' '.join(result.split())
+    return True, result
 
 
 def validate_prims():
@@ -257,6 +253,7 @@ Expand: am expand LINE shows the AU/M form without running it
 
 
 EXAMPLES = [
+    # Basic primitives
     (';s', 'STATUS'),
     (';?foo', 'def foo'),
     (';g pat', 'RG pat'),
@@ -275,6 +272,13 @@ EXAMPLES = [
     (';*', 'TOP'),
     (';+item', 'a:item'),
     (';@', 'HUD'),
+    # Composition: primitives without dyadic forms chain
+    (';*n', 'TOP NEXT'),
+    (';s>', 'STATUS MORE'),
+    (';sn', 'STATUS NEXT'),
+    (';l>', 'LS MORE'),
+    (';*>', 'TOP MORE'),
+    (';.-', '. d'),
 ]
 
 

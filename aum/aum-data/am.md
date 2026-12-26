@@ -83,6 +83,22 @@ to an existing AU/M word. Learnability over terseness: `am expand` always shows 
 ;@          → HUD             heads-up display
 ```
 
+## Composition
+
+Primitives without a dyadic form chain together. The rule:
+- After a primitive **with** a dyadic form: the rest of the word (up to whitespace) is its argument
+- After a primitive **without** a dyadic form: continue parsing primitives
+
+```
+;*n         → TOP NEXT        top of next items (both monadic-only)
+;s>         → STATUS MORE     status then more
+;l>         → LS MORE         list then more
+;*>         → TOP MORE        top then more
+;.-         → . d             approve then drop
+```
+
+This enables terse pipelines: `;*n` is two primitives (`*` and `n`), expanding to `TOP NEXT`.
+
 ## Open questions (see TASKS.md)
 
 1. Should composition be strict (error on type mismatch) or permissive (string coercion)?

@@ -74,3 +74,17 @@ language timeline, with the scheme for each:
 - Japanese: wāpuro romaji (keyboard kana input, `ou` for ō) vs Hepburn with macrons.
 Still open: pick or define AUM's scheme per language, and where the rule lives (grammar.md form vs spec.md note).
 Other non-PIE languages to check: Arabic, Chinese radicals.
+
+# 10 [open] For Alethe: externalize and anonymize UPPERCASE-register knowledge into AUM
+Added 2026-12-26. Once prompted with a good example, an agent answered `TOP` with a clean markdown block, and since then
+the UPPERCASE register (`LS`, `CAT`, ...) mostly just worked by analogy. That knowledge lives only in the agent's
+context, so new sessions, summaries or other models can drift. Goal: move it into this repo so every agent starts from
+the same anchors.
+- Collect the UPPERCASE words answered well (start with `TOP` and its markdown block), plus any inferred conventions.
+- Anonymize: no private names, paths, repos, task contents or personal data; use neutral placeholder examples.
+- Propose them for `aum/aum-data/words.md` as `(proposal)` entries, each with one short canonical example of the
+  output shape.
+- Note anything that is really a rule, not a word, for `spec.md` / `grammar.md`.
+Rules: case is register (spec item 1): lowercase = the literal shell command or closest analog, UPPERCASE = LLM
+register. Agent readings stay proposals until Benjamin confirms. Nothing from private agent workspaces goes public as is.
+Consequence to check: the Python shell may only need the lowercase layer, leaving UPPERCASE to the agent.

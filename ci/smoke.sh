@@ -32,5 +32,9 @@ case "$result" in "OK · am test"* ) ok "am test · $result" ;; *) bad "am test 
 # Test am REPL: pipe 's' and 'q', check expansion works (STATUS may fail in non-git dir)
 result=$(cd "$cwd" && printf 's\nq\n' | env -u AUM_ROOT -u CHATSH_ROOT -u CHATSH_HISTORY HOME="$home" python3 -I "$home/.claude/skills/aum/am.py" 2>&1)
 case "$result" in *"→ STATUS"* ) ok "am REPL s q" ;; *) bad "am REPL s q · $result" ;; esac
+
+# Test ;; escape through aum.py (must NOT go through dense mode)
+result=$(cd "$cwd" && env -u AUM_ROOT -u CHATSH_ROOT -u CHATSH_HISTORY HOME="$home" python3 -I "$home/.claude/skills/aum/aum.py" ';;literal' 2>&1 | head -1)
+case "$result" in "FAIL · ;literal"*) ok "am ;; escape · $result" ;; *) bad "am ;; escape · expected 'FAIL · ;literal', got: $result" ;; esac
 rm -rf "$home" "$cwd"
 exit $fail

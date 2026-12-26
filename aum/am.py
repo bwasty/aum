@@ -39,9 +39,13 @@ AM_PRIMS = {
 }
 
 ADVERBS = {
-    '/': 'fold',   # K: fold/over — apply then repeat with MORE until exhausted
-    '\\': 'scan',  # K: scan — same but show each step
+    '/': 'fold',      # repeat until output stops changing, max 20, final result only
+    '\\': 'backtrack', # reserved: Factor-inspired backtracking, semantics not yet specified
 }
+
+ADVERB_MAX_ITER = 20  # max iterations for fold loops
+
+ITERABLE_PRIMS = {'>',  'n'}  # primitives that accept /fold adverb (MORE, NEXT)
 
 
 def is_am_line(line):
@@ -63,6 +67,14 @@ def unescape_literal(line):
     return line
 
 
+def strip_comment(line):
+    """Strip ' //' inline comment from line. Returns (code, comment) where comment is None or the text after //."""
+    idx = line.find(' //')
+    if idx >= 0:
+        return line[:idx], line[idx+3:].strip() or None
+    return line, None
+
+
 def tokenize(line):
     """Split an am-line into tokens: primitives, adverbs, and arguments.
     
@@ -70,6 +82,7 @@ def tokenize(line):
     pos is the character position for error reporting.
     
     Rules:
+    - ' //' to end of line is a comment (stripped before parsing)
     - Punctuation primitives are always recognized
     - Letter primitives are recognized at word boundaries (start of line or after whitespace)
     - After a primitive: '/' or '\\' is an adverb (postfix modifier)
@@ -80,6 +93,7 @@ def tokenize(line):
     s = line.lstrip()
     if s.startswith(';'):
         s = s[1:]
+    s, _ = strip_comment(s)  # strip comment before tokenizing
     tokens = []
     i = 0
     expect_arg = False
@@ -184,7 +198,14 @@ def expand(line):
     
     Returns (ok, result) where ok is True on success, False on error.
     result is the expanded AU/M line or an error message with position.
+    Comments ( // to end of line) are preserved as trailing comments in output.
     """
+    # Extract comment before parsing
+    code_part = line.lstrip()
+    if code_part.startswith(';'):
+        code_part = code_part[1:]
+    code_part, comment = strip_comment(code_part)
+    
     tokens = tokenize(line)
     if not tokens:
         return False, "FAIL at position 0: empty am-line"
@@ -215,11 +236,15 @@ def expand(line):
             
             if i < len(tokens) and tokens[i][0] == 'adverb':
                 adverb = tokens[i][1]
+                adv_pos = tokens[i][2]
                 i += 1
+                if adverb == '\\':
+                    return False, f"FAIL at position {adv_pos}: `\\` (backtrack) is reserved, semantics not yet specified, see TASKS #16"
+                if val not in ITERABLE_PRIMS:
+                    return False, f"FAIL at position {adv_pos}: primitive '{val}' cannot take adverb '{adverb}' (not iterable; only {', '.join(sorted(ITERABLE_PRIMS))} accept /fold)"
             
             if adverb:
-                adv_name = ADVERBS[adverb]
-                parts.append(f"{cmd} [{adv_name}]")
+                parts.append(f"{cmd} /fold (until fixed point, max {ADVERB_MAX_ITER})")
             else:
                 parts.append(cmd)
         
@@ -234,7 +259,70 @@ def expand(line):
     
     result = ' '.join(parts)
     result = ' '.join(result.split())
+    if comment:
+        result = f"{result}  // {comment}"
     return True, result
+
+
+def parse(line):
+    """Parse an am-line into execution instructions.
+    
+    Returns (ok, result) where:
+    - On success: ok=True, result is a list of dicts with keys:
+      - 'cmd': the AU/M command to run
+      - 'adverb': None or 'fold'
+    - On error: ok=False, result is the error message.
+    """
+    tokens = tokenize(line)
+    if not tokens:
+        return False, "FAIL at position 0: empty am-line"
+    
+    instructions = []
+    i = 0
+    while i < len(tokens):
+        typ, val, pos = tokens[i]
+        
+        if typ == 'prim':
+            prim = AM_PRIMS[val]
+            adverb = None
+            i += 1
+            
+            if i < len(tokens) and tokens[i][0] == 'arg':
+                if prim['d'] is None:
+                    return False, f"FAIL at position {pos}: primitive '{val}' has no dyadic form (cannot take argument)"
+                arg = tokens[i][1]
+                if prim['d'].endswith(':'):
+                    cmd = prim['d'] + arg
+                else:
+                    cmd = prim['d'] + ' ' + arg
+                i += 1
+            else:
+                if prim['m'] is None:
+                    return False, f"FAIL at position {pos}: primitive '{val}' has no monadic form (argument required)"
+                cmd = prim['m']
+            
+            if i < len(tokens) and tokens[i][0] == 'adverb':
+                adv_char = tokens[i][1]
+                adv_pos = tokens[i][2]
+                i += 1
+                if adv_char == '\\':
+                    return False, f"FAIL at position {adv_pos}: `\\` (backtrack) is reserved, semantics not yet specified, see TASKS #16"
+                if val not in ITERABLE_PRIMS:
+                    return False, f"FAIL at position {adv_pos}: primitive '{val}' cannot take adverb '{adv_char}' (not iterable; only {', '.join(sorted(ITERABLE_PRIMS))} accept /fold)"
+                adverb = 'fold'
+            
+            instructions.append({'cmd': cmd, 'adverb': adverb, 'prim': val})
+        
+        elif typ == 'adverb':
+            return False, f"FAIL at position {pos}: adverb '{val}' must follow a primitive"
+        
+        elif typ == 'arg':
+            return False, f"FAIL at position {pos}: unexpected argument '{val}' (no preceding primitive)"
+        
+        else:
+            return False, f"FAIL at position {pos}: unknown token type '{typ}'"
+    
+    return True, instructions
 
 
 def validate_prims():
@@ -305,8 +393,8 @@ def prims_table():
     lines.append("**Adverbs** (postfix after primitive):")
     lines.append("| Adverb | Name | Meaning |")
     lines.append("|--------|------|---------|")
-    lines.append("| `/` | fold | run then MORE until exhausted |")
-    lines.append("| `\\` | scan | same but show each step |")
+    lines.append("| `/` | fold | repeat until fixed point (max 20) |")
+    lines.append("| `\\` | backtrack | **reserved** (TASKS #16) |")
     return '\n'.join(lines)
 
 
@@ -320,9 +408,10 @@ Shell      l LS   g RG   s STATUS        AUM     # summary   @ HUD
 Git        d DIFF                        Exit    q quit
 Time/load  t TIME   p PS   f DF
 
-Adverbs (postfix): prim/ = fold (repeat with MORE)   prim\\ = scan (show steps)
-Escape: ;; at line start = literal ; line (not dense mode)
-REPL: am (no args) starts dense mode, \\cmd escapes to AUM, q quits
+Adverb: >/ or n/ = fold (repeat until fixed point, max 20)
+        \\ = backtrack (reserved, TASKS #16)
+Comment: // to end of line     Escape: ;; at start = literal ;
+REPL: am (no args) = dense mode, \\cmd = plain AUM, q = quit
 """
 
 
@@ -353,11 +442,12 @@ EXAMPLES = [
     (';l>', 'LS MORE'),
     (';*>', 'TOP MORE'),
     (';.-', '. d'),
-    # Adverbs
-    (';>/', 'MORE [fold]'),
-    (';?foo/', 'def foo [fold]'),
-    (';#\\', 'summary [scan]'),
-    (';l\\', 'LS [scan]'),
+    # /fold adverb (iterable prims only: >, n)
+    (';>/', f'MORE /fold (until fixed point, max {ADVERB_MAX_ITER})'),
+    (';n/', f'NEXT /fold (until fixed point, max {ADVERB_MAX_ITER})'),
+    # Comments: ' //' to end of line
+    (';s> // status then more', 'STATUS MORE  // status then more'),
+    (';# // just a summary', 'summary  // just a summary'),
 ]
 
 
@@ -390,6 +480,22 @@ def test_examples():
         messages.append("OK   ;;foo unescapes to ;foo")
     else:
         messages.append(f"FAIL ;;foo should unescape to ;foo, got '{unescape_literal(';;foo')}'")
+        all_ok = False
+    
+    # Backtrack adverb must FAIL
+    ok, result = expand(';n\\')
+    if not ok and 'backtrack' in result and 'TASKS #16' in result:
+        messages.append("OK   ;n\\ FAILs (backtrack reserved)")
+    else:
+        messages.append(f"FAIL ;n\\ should FAIL with backtrack message, got '{result}'")
+        all_ok = False
+    
+    # Non-iterable with /fold must FAIL
+    ok, result = expand(';?foo/')
+    if not ok and 'not iterable' in result:
+        messages.append("OK   ;?foo/ FAILs (? not iterable)")
+    else:
+        messages.append(f"FAIL ;?foo/ should FAIL (? not iterable), got '{result}'")
         all_ok = False
     
     return all_ok, messages

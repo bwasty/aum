@@ -112,16 +112,41 @@ Resolved 2026-12-26: **strict if no LLM is involved**. Errors now report positio
 Invalid arguments to dyadic primitives and orphan adverbs fail early. Permissive expansion remains for the
 string-substitution layer since the LLM reading is downstream.
 
-# 14 [done] am: adverbs (fold, scan, each)
+# 14 [done] am: adverbs (fold, backtrack)
 Added 2026-12-26. K has adverbs (`/` fold, `\` scan, `'` each) that modify primitives. Would they be useful for AUM?
 Example: `;?/words` = "fold def over words" = define each word in a list. This is scope creep for the initial version
 but could add power for scripting. Record interest or not here.
-Resolved 2026-12-26: **yes, `/` fold and `\` scan**. Implemented as postfix adverbs: `prim/` → `cmd [fold]`,
-`prim\` → `cmd [scan]`. Works with arguments too: `;?foo/` → `def foo [fold]`. The `'` each adverb is left
-for future work.
+Resolved 2026-12-26: **`/` fold implemented, `\` backtrack reserved**.
+- `/` fold: runs the verb repeatedly until output stops changing or max 20 iterations, prints final result only.
+  Only iterable primitives accept it (`>` MORE, `n` NEXT). Non-iterable primitives FAIL strictly.
+- `\` backtrack: reserved for Factor-inspired stack backtracking. Semantics not yet specified — FAILs strictly
+  with message referencing TASKS #16. Owner has been using `\` for "some kind of underspecified backtracking".
+- Scan (`\` showing each step) removed in favor of backtrack semantics.
 
 # 15 [done] am: escape for literal semicolon
 Added 2026-12-26. Should `;;` be an escape for a literal `;` at the start of a line? Currently not implemented.
 Edge case: a user wants to start a message with `;` without entering dense mode. `;;foo` could expand to `;foo`.
 Resolved 2026-12-26: **implemented**. `;;` at line start unescapes to `;`. `is_am_line(';;\foo')` returns False;
 `unescape(';;\foo')` returns `;\foo`. Useful when the user's line happens to start with semicolon + primitive char.
+
+# 16 [open] am: backtrack adverb semantics
+Added 2026-12-26. The `\` adverb is reserved for Factor-inspired backtracking in the stack aspect of AUM.
+Owner's description: "some kind of underspecified backtracking" that has been used without clearly thought-through
+semantics. Currently FAILs strictly with a message directing here.
+
+**Candidate definition** (status: awaiting owner decision):
+- `\` bare = reject the last reading and take the next candidate in AUM's fixed resolve order / DWIM ranking
+  (Prolog/amb-style backtracking to the last choice point, deterministic because the order is fixed)
+- `\N` = back N steps and restore prior state (regex backreference flavour)
+- No candidates left = strict FAIL
+
+**Roots** (as owner weighed them):
+- **Factor** (likely): `\ word` pushes a word without executing; backtrack vocab amb/fail
+- **Prolog** (very interesting): an AUM inspiration not yet visible in practice; unification and choice points
+- **Regex backreferences** (plausible): `\1`, `\2` etc. referring back to captured groups
+
+To specify before implementing:
+- How does `\` interact with AUM's resolve order (dictionary tier → words.md → grammar.md)?
+- What constitutes a "choice point" in AUM's execution model?
+- How does state restoration work with the stack registers (A, U, M)?
+- Edge cases: backtrack at top level, backtrack through side effects

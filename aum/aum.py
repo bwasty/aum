@@ -992,15 +992,37 @@ class Shell:
         if s.startswith("//"):
             rest = s[2:].strip()
             return self.agent(rest) if rest else self.done("FAIL", "FAIL · // · nothing after //", s)
-        if s.startswith(";"):  # am: dense mode — expand and run
-            ok, expanded = am.expand(s)
+        if s.startswith(";;"):  # am escape: ;; → literal ; line, skip dense mode
+            literal = s[1:]  # ;;foo → ;foo
+            return self.done(*self.unix(literal) or ("FAIL", f"FAIL · {literal} · not found"), s)
+        if s.startswith(";"):  # am: dense mode — parse and execute
+            ok, parsed = am.parse(s)
             if not ok:
-                return self.done("FAIL", f"FAIL · am · {expanded}", s)
-            result = self.run(expanded)
-            if result is None:
-                return self.done("OK", f"OK · am · {s} → (empty)", s)
-            code, text = result
-            return code, f"am · {s} → {expanded}\n{text}"
+                return self.done("FAIL", f"FAIL · am · {parsed}", s)
+            ok_exp, expanded = am.expand(s)
+            all_outputs = []
+            for instr in parsed:
+                cmd, adverb = instr['cmd'], instr['adverb']
+                if adverb is None:
+                    result = self.run(cmd)
+                    if result:
+                        all_outputs.append(result[1])
+                elif adverb == 'fold':
+                    prev_output = None
+                    for i in range(am.ADVERB_MAX_ITER):
+                        result = self.run(cmd)
+                        if result is None:
+                            break
+                        cur_output = result[1]
+                        if cur_output == prev_output:
+                            break
+                        prev_output = cur_output
+                    if prev_output is not None:
+                        all_outputs.append(f"{cmd} /fold ({i+1} iterations)\n{prev_output}")
+            if not all_outputs:
+                return self.done("OK", f"OK · am · {s} → {expanded} (empty)", s)
+            final_output = "\n".join(all_outputs)
+            return "OK", f"am · {s} → {expanded}\n{final_output}"
         if s in (".", "..", "...", "::::"):  # marks; . with a suggestion never gets here (command() ran it)
             return self.approve(s)
         if aum_alias.is_alias_cmd(s):

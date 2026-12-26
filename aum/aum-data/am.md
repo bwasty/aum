@@ -1,6 +1,6 @@
 # am: AUM Minimal
 
-Version: 0.3.0
+Version: 0.4.0
 Status: draft
 
 A K-inspired dense core for AUM. Each primitive is a single ASCII character that expands mechanically
@@ -112,24 +112,52 @@ This enables terse pipelines: `;*n` is two primitives (`*` and `n`), expanding t
 
 ## Adverbs
 
-K-style adverbs modify primitives. Two are supported:
+K-style adverbs modify primitives. Adverbs are **postfix**: they follow the primitive.
 
 | Adverb | Name | Meaning |
 |--------|------|---------|
-| `/` | fold | repeat with MORE (K: over/fold) |
-| `\` | scan | same but show each step (K: scan) |
+| `/` | fold | repeat until fixed point, max 20 iterations, final result only |
+| `\` | backtrack | **reserved** — Factor-inspired backtracking, see TASKS #16 |
 
-Adverbs are **postfix**: they follow the primitive (and its argument, if any).
+### /fold
+
+Runs the verb repeatedly until the output stops changing or max 20 iterations.
+Prints only the final result. **Strict**: only iterable primitives accept `/fold`.
+
+**Iterable primitives**: `>` (MORE), `n` (NEXT)
 
 ```
-;>/         → MORE [fold]           fold over MORE
-;?foo/      → def foo [fold]        fold def over foo
-;#\         → summary [scan]        scan over summary
-;l\         → LS [scan]             scan over LS
+;>/         → MORE /fold (until fixed point, max 20)
+;n/         → NEXT /fold (until fixed point, max 20)
 ```
 
-The `[fold]` and `[scan]` markers are expansion hints for the upstream layer. They indicate
-the operation should repeat (fold) or repeat while showing intermediate results (scan).
+Non-iterable primitives FAIL strictly:
+```
+;?foo/      → FAIL: primitive '?' cannot take adverb '/' (not iterable)
+;#/         → FAIL: primitive '#' cannot take adverb '/' (not iterable)
+```
+
+### \backtrack (reserved)
+
+The `\` adverb is reserved for Factor-inspired stack backtracking. Semantics are not yet
+specified — using it FAILs with a message directing to TASKS #16.
+
+```
+;n\         → FAIL: `\` (backtrack) is reserved, semantics not yet specified
+```
+
+## Comments
+
+Inline comments explain dense am for other agents. Everything from ` //` (space, double slash)
+to end of line is a comment. Comments are stripped before parsing and shown in `am expand` output.
+
+```
+;s> // status then more   → STATUS MORE  // status then more
+;# // just a summary      → summary  // just a summary
+```
+
+The ` //` syntax follows AUM's aside convention (`//` as comment) while requiring a leading space
+to avoid ambiguity with paths or URLs.
 
 ## Escape
 
@@ -144,8 +172,9 @@ with `;` followed by a primitive character:
 
 1. ~~Composition: strict or permissive?~~ **Resolved**: strict if no LLM involved; errors report position.
 2. How to handle multi-word arguments: `;g "foo bar"` works, is that enough?
-3. ~~Adverbs: useful?~~ **Resolved**: yes, `/` fold and `\` scan implemented.
+3. ~~Adverbs: useful?~~ **Resolved**: `/fold` implemented; `\backtrack` reserved (see TASKS #16).
 4. ~~`;;` escape?~~ **Resolved**: implemented.
+5. `\` backtrack semantics: Factor-inspired stack backtracking, not yet specified (TASKS #16).
 
 ## Cheat sheet
 
@@ -156,6 +185,8 @@ Shell      l LS   g RG   s STATUS        AUM     # summary   @ HUD
 Git        d DIFF                        Exit    q quit
 Time/load  t TIME   p PS   f DF
 
-Adverbs (postfix): prim/ = fold (repeat with MORE)   prim\ = scan (show steps)
+Adverb: >/ or n/ = fold (repeat until fixed point, max 20)
+        \ = backtrack (reserved, TASKS #16)
+Comment: // to end of line (requires leading space)
 Escape: ;; at start → literal ;
 ```

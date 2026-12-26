@@ -245,6 +245,21 @@ class Vocab(unittest.TestCase):
 
     # ticket 5: core
 
+    def test_stage_lines_are_not_defines(self):
+        import aum_define as d
+        for line in ("spec: dark mode toggle", "Spec: dark mode toggle", "SPEC: x", "groom: #12", "->groom",
+                     "->impl // expecting: pr link", "#12 ->impl ->show", "spec: x ->groom ->impl ->show"):
+            self.assertTrue(d.is_stage(line), line)
+            self.assertIsNone(d.parse_define(line), line)
+        for line in ("SHIP -> merge, then deploy", "GOAL: what the sprint is for", "x -> impl the thing later"):
+            self.assertFalse(d.is_stage(line), line)
+            self.assertIsNotNone(d.parse_define(line), line)
+        self.env["AUM_AGENT"] = "false"
+        code, out, err = self.aum("Spec: dark mode toggle")
+        self.assertNotIn("define", out)
+        words = os.path.join(self.home, "words.md")
+        self.assertFalse(os.path.exists(words) and "Spec" in self.private())
+
     def test_core_define_fails(self):
         import aum_define
         self.assertEqual(aum_define.define_local(self.root, "// -> x", "//", "x")[0], "FAIL")  # typed, // is the aside

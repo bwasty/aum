@@ -1,10 +1,55 @@
 # AUM
 
-A terse command language for working with coding agents. You type short words like `status`, `MORE` or `def LGTM`,
-approve with `.`, and define your own words. Anything public or irreversible still needs a confirmation in words.
+**Talk to your coding agent the way you'd use a shell: a few keystrokes, and it does what you mean.**
 
-AUM is one folder that works as a skill in Claude Code and Codex, and as a command-line tool. It needs Python 3.9+
-and nothing else.
+```
+you:    s
+agent:  TOP · 3 open · next: fix flaky upload test
+you:    n
+agent:  OK · upload test: retry on 503, 12/12 green · ⏎ pr
+you:    .
+agent:  OK · draft PR #41
+you:    push it to main
+agent:  Public: please confirm in words.
+```
+
+Three keystrokes and one sentence: check the list, take the next item, approve the result. The one step that matters, a push to a shared branch, still needs you to say it.
+
+Ideas go on the board first, and move on when you say so:
+
+```
+you:    spec: dark mode toggle in settings
+agent:  OK · FER #12 on the board · 3 SP
+you:    ->groom
+agent:  1/3 · Persist the choice per user or per device?
+you:    1 per user
+        …
+agent:  OK · #12 Ready for Dev · spec + 3 tickets · 5 SP
+you:    ->impl // expecting: pr link
+agent:  OK · #12 on a branch · tests 18/18 · draft PR #42
+you:    ->show // expecting: screenshot
+agent:  SHOW · [screenshot] · the toggle switches the theme
+```
+
+`spec:` only writes the ticket. `->groom` asks you one question at a time until the spec and tickets are clear; `->impl` and `->show` carry it on, and `// expecting:` says what you want to see at the end. Every stage works both ways: `->groom` takes the current item, `groom: #12` names one. Chained on one line, `spec: dark mode toggle ->groom ->impl ->show` goes from idea to demo in a single prompt (grooming still asks its questions). Merging is yours.
+
+## Why AUM
+
+- **Idea to demo.** `spec:` puts a feature request on the board; `->groom` interviews you until it's clear; `->impl` and `->show` take it to a PR and to something you can look at (a dev server, a screenshot, an opened PDF). One prompt or three, your choice.
+- **Short.** `.` approves, `n` takes the next task, `^` picks the item above, `d` undoes the last one, `MORE` pages. Works from a phone keyboard as well as from a terminal.
+- **Your words, your meanings.** `SHIP -> merge, then deploy` defines a word. When the agent meets a word you haven't defined, it writes down its reading as a proposal and says so in one line. A proposal only becomes a rule when you accept it. The vocabulary grows out of how you already talk.
+- **Safe by construction.** Marks never replace words: anything public or irreversible needs a confirmation in words, every time. A few core words (`.` `..` `...` `d` `q` `//`) mean the same for everyone and can't be redefined.
+- **Built on what engineers already know.** Lowercase runs the real tool (`top`, `status`); UPPERCASE asks the agent to play it. Short Linux and git words resolve through their man pages. `d` is Factor's `drop`. The syntax is EBNF; the rules are Lisp.
+- **Plain files.** Every definition is a line of Markdown you can read, diff and share by pull request. No hidden memory.
+- **Portable.** One folder: a skill for Claude Code and Codex, and a command-line tool. Python 3.9+, nothing else.
+
+## The name
+
+**AU** is *ASCII Ursprache*. *Ursprache* is German for "original language": 19th-century linguists such as August Schleicher used it for the reconstructed root of the Indo-European languages, today called Proto-Indo-European. AUM borrows the idea, not the claim: a small root language, written in plain ASCII, from which your own words grow.
+
+**AU/M** reads like `PL/pgSQL` or APL's fold. In APL, `+/` reduces a list to one value; `AU/M` is the language reduced to **M**, the register that answers with silence: record, don't reply. That is also why `\` (APL's scan) is reserved in `am`, AUM's dense mode, and `/` is its fold.
+
+**AUM** together is the Sanskrit syllable *Om* (A-U-M), whose last sound fades into silence: the same shape as the language, from short words down to nothing to say.
 
 ## Install
 

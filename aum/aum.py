@@ -1058,6 +1058,8 @@ class Shell:
             m = re.search(r"^⏎ (.+)$", v[1], re.M)
             self.cmd_next = m.group(1).strip() if m else None  # after propose: . / Enter = accept WORD
             return self.done(*v, s)
+        if aum_define.is_stage(s):  # spec: / ->groom / X ->impl: agent work (grammar (stage ...)), never a define
+            return self.agent(s)
         d = aum_define.parse_define(s, command_words() | {"aum", "AUM"})
         if d:
             code, text = aum_define.define_local(ROOT, s, *d)

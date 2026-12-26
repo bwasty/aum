@@ -16,6 +16,8 @@ comment ::= "//" text                        /* aside, not content */
 cascade ::= ":" ":"+ word                    /* ":::" settling, then the word counts */
 fields  ::= field (":" field)+               /* proposal: verb:term:value */
 field   ::= word ("." word)*                 /* proposal: "." = space inside a field */
+chain   ::= (head text)? ("->" word)+ expect? /* spec: x ->groom ->impl ->show; head = verb: target */
+expect  ::= "// expecting: " text            /* the artefact that ends the stage */
 word    ::= [A-Za-z0-9_/-]+                  /* UPPER and lower are different words */
 text    ::= [^#xA]*
 ```
@@ -37,6 +39,8 @@ One top-level form per rule. Add your own forms; `;his` after a form marks it as
   (shell  real-terminal)                    ; e.g. `top` runs top(1) if a terminal is in context
   (SHELL  virtual-llm-shell)                ; otherwise the agent plays the shell
   (SHELL ultimate-abstraction)              ; every session starts at SHELL and descends
+  (UPPERCASE dwim-register)                 ; words that may not exist yet: the LLM works out the meaning
+  (first-letter-capital ignored)            ; "Spec:" from a phone keyboard = "spec:"
   (UPPERCASE grants-no-privilege))
 
  (TOP                                       ; the one view to start from
@@ -80,6 +84,21 @@ One top-level form per rule. Add your own forms; `;his` after a form marks it as
   (VERSION each-spec)                       ; the global spec holds the only hand-set number
   (DIFF before-stop)                        ; show what changed before any loop stops
   (respec re-derive-from-source))
+ (stage                                     ; one principle for every work step
+  (head "verb: target")                     ; groom: #12  names the item
+  (pipe "->verb")                           ; ->groom  takes the current item, like a Unix pipe
+  (same "X ->verb" "verb: X")               ; postfix and prefix mean the same
+  (chain "spec: x ->groom ->impl ->show")   ; stages compose on one line
+  (expecting artefact)                      ; each stage ends at its artefact, then stops
+  (open-set any-verb-with-an-artefact)      ; review, test, ... follow the same pattern
+  (stops-before merge public))
+ (stages
+  (spec  (expecting FER-ticket-on-board))   ; nothing else: no branch, no code
+  (groom (expecting spec tickets estimates)) ; one question at a time, short numbered answers
+  (impl  (expecting mr-pr-link))            ; on a branch, with tests
+  (show  (expecting dev-server screenshot pdf-open))
+  (board New Ready-for-Dev In-Development Done))
+ ("// expecting:" artefact)                 ; the result that ends the stage
  (LOOP
   (loop   until-done-or-cap)                ; lowercase: a literal repeat
   (LOOP   agent-iterates)                   ; UPPERCASE: the agent keeps going, SPEC DIFF at the end

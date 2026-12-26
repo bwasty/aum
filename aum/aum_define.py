@@ -24,11 +24,32 @@ FORK_REMOTE = "aum-fork"
 
 # --- define: the local file ---------------------------------------------------------------------
 
+STAGES = ("spec", "groom", "impl", "show", "review", "test")  # work stages: verb: target = X ->verb (grammar (stage ...))
+STAGE_HEAD_RE = re.compile(r"^([A-Za-z]+):\s")
+STAGE_PIPE_RE = re.compile(r"->\s*([A-Za-z]+)\b(.*)$")
+
+
+def is_stage(line):
+    """True for a stage line: 'spec: idea' / 'Spec: idea' (a UI's capital first letter doesn't count), '->groom',
+    'X ->impl ->show', with an optional '// expecting: ...'. These are agent work, never a definition."""
+    s = line.strip()
+    m = STAGE_HEAD_RE.match(s)
+    if m and m.group(1).lower() in STAGES:
+        return True
+    m = STAGE_PIPE_RE.search(s)
+    if m and m.group(1).lower() in STAGES:
+        rest = m.group(2).strip()
+        return rest == "" or rest.startswith(("->", "//"))
+    return False
+
+
 def parse_define(line, reserved=()):
     """(word, meaning) for 'WORD -> meaning' or 'WORD: meaning', else None. The colon form needs a space after the
     colon (so 'def:b' and 'HEAD:arg' stay commands) and a WORD that is not a command word (a core word is let
     through, so its define fails loudly)."""
     s = line.strip()
+    if is_stage(s):
+        return None
     m = ARROW_RE.match(s)
     if m and not m.group(1).startswith("-"):
         return m.group(1), m.group(2).strip()

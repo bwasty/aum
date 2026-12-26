@@ -11,6 +11,7 @@ AUM (ASCII Ursprache) is a terse command language for talking to coding agents a
    in the agent's own reading.
 2. **Resolve order**, first hit wins: your words (`words.md`, verbatim) > man page (2–4-letter words) >
    loanword > proposal (labelled) > last accepted reading (`accepted.md`, optional). A plain sentence beats every rule.
+   An agent runs the bundled script first; it reads a word in its own register only when the script returns no hit.
 3. **DWIM.** 1–3 AUM words run as intent: the most plausible reversible reading, named in one line, no counter-question.
 4. **Marks.** `.` / `..` / `...` as the whole message = single / double / triple approval of the item just before.
 5. **Public or irreversible** steps (publish, push to a shared branch, release, mail, payment, deletion) need a

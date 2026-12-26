@@ -88,3 +88,10 @@ the same anchors.
 Rules: case is register (spec item 1): lowercase = the literal shell command or closest analog, UPPERCASE = LLM
 register. Agent readings stay proposals until Benjamin confirms. Nothing from private agent workspaces goes public as is.
 Consequence to check: the Python shell may only need the lowercase layer, leaving UPPERCASE to the agent.
+
+# 11 [open] Evaluate a public/private repo split
+Added 2026-12-26. AUM has grown three layers: the agent protocol (spec, skill), the Python shell, and the language
+project ("ASCII Ursprache": IAST-style lossless ASCII across scripts, #9). Consider the same split as particle-fluids:
+a private `aum-dev` for development, TASKS.md, research and vision notes and raw agent material before anonymizing,
+and this public repo for the spec, skill, releases and site. #10 would then be the publish step from dev to public:
+anonymized and confirmed first. If adopted, move #9 and #10 (and this entry) to the dev repo.

@@ -16,6 +16,8 @@ comment ::= "//" text                        /* aside, not content */
 cascade ::= ":" ":"+ word                    /* ":::" settling, then the word counts */
 fields  ::= field (":" field)+               /* proposal: verb:term:value */
 field   ::= word ("." word)*                 /* proposal: "." = space inside a field */
+chain   ::= text? ("->" word)+ expect?       /* SPEC: x ->impl ->show */
+expect  ::= "// expecting: " text            /* the artefact that ends the stage */
 word    ::= [A-Za-z0-9_/-]+                  /* UPPER and lower are different words */
 text    ::= [^#xA]*
 ```
@@ -80,6 +82,13 @@ One top-level form per rule. Add your own forms; `;his` after a form marks it as
   (VERSION each-spec)                       ; the global spec holds the only hand-set number
   (DIFF before-stop)                        ; show what changed before any loop stops
   (respec re-derive-from-source))
+ (SPEC: idea (writes FER-ticket board) (nothing-else))  ; a feature request on the board, no code
+ (-> stage                                  ; carry the current item to the next stage
+  (impl  (expecting mr-pr-link))            ; implement on a branch, tests, draft MR/PR
+  (show  (expecting dev-server screenshot pdf-open))  ; make it visible, then stop
+  (chain "SPEC: x ->impl ->show")           ; stages can be chained on one line
+  (stops-before merge public))
+ ("// expecting:" artefact)                 ; the result that ends the stage
  (LOOP
   (loop   until-done-or-cap)                ; lowercase: a literal repeat
   (LOOP   agent-iterates)                   ; UPPERCASE: the agent keeps going, SPEC DIFF at the end

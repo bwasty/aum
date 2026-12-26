@@ -57,5 +57,13 @@ Harvard-Kyoto, ITRANS and SLP1 (one ASCII character per phoneme, fully reversibl
 Michigan-Claremont, an ASCII-only scheme for the Hebrew Bible. Transformations are automatic where trivially derivable
 (e.g. pointed script ↔ scheme), otherwise LLM in the loop (e.g. restoring vowels in unpointed Hebrew such as the
 subtitle above).
+Common pattern: every non-Latin (or diacritic-heavy) tradition grew its own lossless ASCII scheme. Benjamin's
+language timeline, with the scheme for each:
+- Latin (length diacritics, ā): macrons; ASCII by doubling, Velthuis-style (`aa`).
+- Koine Greek: Beta Code (TLG), pure ASCII for polytonic Greek.
+- Classical and Modern Hebrew: Michigan-Claremont; unpointed modern text needs vowel restoration (LLM).
+- Sanskrit: Harvard-Kyoto, SLP1 (also ITRANS, Velthuis); IAST as the precise, diacritic reference.
+- Hindi, Bengali: same Brahmic machinery, ITRANS or ASCII forms of ISO 15919.
+- Japanese: wāpuro romaji (keyboard kana input, `ou` for ō) vs Hepburn with macrons.
 Still open: pick or define AUM's scheme per language, and where the rule lives (grammar.md form vs spec.md note).
 Other non-PIE languages to check: Arabic, Chinese radicals.

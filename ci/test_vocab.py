@@ -124,6 +124,37 @@ class Vocab(unittest.TestCase):
         rc, out, _ = self.aum("accept", "ZAP")
         self.assertEqual(rc, 1, out)
 
+    # ticket 3: <PRIVATE ... PRIVATE>
+
+    def write_private(self, text):
+        os.makedirs(self.home, exist_ok=True)
+        with open(os.path.join(self.home, "words.md"), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def test_private_block(self):
+        self.write_private("# mine\n\nhand note, not an entry\n- **OPEN**: shared by hand\n<PRIVATE\n"
+                           "- **BOSS**: my manager's name\nPRIVATE>\n")
+        rc, out, _ = self.aum("def", "BOSS")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("· private (never shared)", out.splitlines()[2])
+        rc, out, _ = self.aum("def", "OPEN")
+        self.assertIn("· private (yours; pr shares it)", out.splitlines()[2])
+        rc, out, _ = self.aum("BOSS -> the team lead")  # a redefine stays inside the block
+        self.assertEqual(rc, 0, out)
+        self.assertIn("never shared", out)
+        text = self.private()
+        self.assertIn("hand note, not an entry", text)
+        self.assertIn("- **OPEN**: shared by hand", text)
+        self.assertLess(text.index("<PRIVATE"), text.index("**BOSS** (private"))
+        self.assertLess(text.index("**BOSS** (private"), text.index("PRIVATE>"))
+        self.assertNotIn("my manager", text)
+
+    def test_pr_nothing_shareable(self):
+        self.write_private("<PRIVATE\n- **BOSS**: my manager's name\nPRIVATE>\n")
+        rc, out, _ = self.aum("pr")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("no shareable private words", out)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

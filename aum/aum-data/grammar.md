@@ -3,21 +3,21 @@
 Version: 1.2.0-draft
 Status: starter · draft 2026-12-26 (first-sight block)
 
-## Surface syntax (ABNF, RFC 5234)
+## Surface syntax (EBNF, W3C notation)
 
-What can be written. This part is formal: a message either matches it or it doesn't.
+What can be written. This part is formal: a message either matches it or it doesn't. Literals are case-sensitive: `"d"` is not `"D"`.
 
-```abnf
-message  = mark / 1*line                         ; a mark counts only as the whole message
-mark     = "." / ".." / "..." / "^" / "d" / "n" / "s" / "q"
-line     = [head] text [comment] LF
-head     = word ":" SP                           ; prelim: stance: scientific-mode: ...
-comment  = "//" text                             ; aside, not content
-cascade  = 2*":" word                            ; ":::" settling, then the word counts
-fields   = field 1*(":" field)                   ; proposal: verb:term:value
-field    = word *("." word)                      ; proposal: "." = space inside a field
-word     = 1*(ALPHA / DIGIT / "-" / "_" / "/")   ; case is kept: UPPER and lower are different words
-text     = *(VCHAR / SP)
+```ebnf
+message ::= mark | line+                     /* a mark counts only as the whole message */
+mark    ::= "." | ".." | "..." | "^" | "d" | "n" | "s" | "q"
+line    ::= head? text comment? #xA
+head    ::= word ": "                        /* prelim: stance: scientific-mode: ... */
+comment ::= "//" text                        /* aside, not content */
+cascade ::= ":" ":"+ word                    /* ":::" settling, then the word counts */
+fields  ::= field (":" field)+               /* proposal: verb:term:value */
+field   ::= word ("." word)*                 /* proposal: "." = space inside a field */
+word    ::= [A-Za-z0-9_/-]+                  /* UPPER and lower are different words */
+text    ::= [^#xA]*
 ```
 
 ## Rules (Lisp form)

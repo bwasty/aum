@@ -43,7 +43,13 @@ agent:  SHOW · [screenshot] · the toggle switches the theme
 - **Plain files.** Every definition is a line of Markdown you can read, diff and share by pull request. No hidden memory.
 - **Portable.** One folder: a skill for Claude Code and Codex, and a command-line tool. Python 3.9+, nothing else.
 
-AUM stands for *ASCII Ursprache*: a language that started as a few marks typed into a chat and turned out to have a grammar.
+## The name
+
+**AU** is *ASCII Ursprache*. *Ursprache* is German for "original language": 19th-century linguists such as August Schleicher used it for the reconstructed root of the Indo-European languages, today called Proto-Indo-European. AUM borrows the idea, not the claim: a small root language, written in plain ASCII, from which your own words grow.
+
+**AU/M** reads like `PL/pgSQL` or APL's fold. In APL, `+/` reduces a list to one value; `AU/M` is the language reduced to **M**, the register that answers with silence: record, don't reply. That is also why `\` (APL's scan) is reserved in `am`, AUM's dense mode, and `/` is its fold.
+
+**AUM** together is the Sanskrit syllable *Om* (A-U-M), whose last sound fades into silence: the same shape as the language, from short words down to nothing to say.
 
 ## Install
 

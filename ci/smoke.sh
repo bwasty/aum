@@ -15,10 +15,10 @@ PYTHONPYCACHEPREFIX=$(mktemp -d) python3 -m py_compile "$root"/aum/*.py && ok "p
 home=$(mktemp -d); cwd=$(mktemp -d)
 mkdir -p "$home/.claude/skills"
 cp -R "$root/aum" "$home/.claude/skills/aum"
-for words in "SKILL" "def DWIM" "summary"; do
+for words in "SKILL" "def DWIM" "summary" "am prims" "am cheat" "am expand ;s"; do
   # shellcheck disable=SC2086
   first=$(cd "$cwd" && env -u AUM_ROOT -u CHATSH_ROOT -u CHATSH_HISTORY HOME="$home" python3 -I "$home/.claude/skills/aum/aum.py" $words 2>&1 | head -1)
-  case "$first" in "OK · "*) ok "aum $words · $first" ;; *) bad "aum $words · $first" ;; esac
+  case "$first" in "OK · "*|"am · "* ) ok "aum $words · $first" ;; *) bad "aum $words · $first" ;; esac
 done
 rm -rf "$home" "$cwd"
 exit $fail

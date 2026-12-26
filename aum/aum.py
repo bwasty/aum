@@ -61,6 +61,7 @@ import chatsh  # noqa: E402  the chat-shell dispatch, one source of truth
 import aum_define  # noqa: E402
 import aum_unix  # noqa: E402
 import aum_alias  # noqa: E402
+import am  # noqa: E402  the K-inspired dense core
 
 SPEC_V4 = "spec.md"
 GRAMMAR = "grammar.md"
@@ -565,11 +566,18 @@ def skill_cmd(rest=""):
     return "OK", page_more(first, more)
 
 
-AUM_WORDS = {"summary": summary, "SUMMARY": summary, "def": define, "DEF": define, "HUD": hud_cmd, "hud": hud_cmd, "SKILL": skill_cmd, "skill": skill_cmd}
+def am_cmd(rest):
+    """am: the K-inspired dense core. am expand LINE | am prims | am cheat | am help"""
+    args = rest.strip().split() if rest.strip() else []
+    return am.run_command(args)
+
+
+AUM_WORDS = {"summary": summary, "SUMMARY": summary, "def": define, "DEF": define, "HUD": hud_cmd, "hud": hud_cmd, "SKILL": skill_cmd, "skill": skill_cmd, "am": am_cmd, "AM": am_cmd}
 AUM_HELP = {"summary": "one screen: spec-v4, grammar, dictionary, glossary, TOP PRIO tasks (first line = summary)",
             "def": "def WORD: WORD in words.md (verbatim), grammar.md, primary dictionary; labelled by tier",
             "SKILL": "describe-mode: one screen of the active AUM rules, rest via MORE",
             "HUD": "the one-line summary above the prompt; HUD on / HUD off (REPL)",
+            "am": "K-inspired dense core: am expand LINE shows AU/M form; am prims lists primitives; am cheat shows cheat sheet",
             "C": "close: show this session's output window, then close",
             ")))": "close the whole session"}
 WORKFLOW_HELP = {
@@ -984,6 +992,15 @@ class Shell:
         if s.startswith("//"):
             rest = s[2:].strip()
             return self.agent(rest) if rest else self.done("FAIL", "FAIL · // · nothing after //", s)
+        if s.startswith(";"):  # am: dense mode — expand and run
+            ok, expanded = am.expand(s)
+            if not ok:
+                return self.done("FAIL", f"FAIL · am · {expanded}", s)
+            result = self.run(expanded)
+            if result is None:
+                return self.done("OK", f"OK · am · {s} → (empty)", s)
+            code, text = result
+            return code, f"am · {s} → {expanded}\n{text}"
         if s in (".", "..", "...", "::::"):  # marks; . with a suggestion never gets here (command() ran it)
             return self.approve(s)
         if aum_alias.is_alias_cmd(s):

@@ -95,3 +95,25 @@ project ("ASCII Ursprache": IAST-style lossless ASCII across scripts, #9). Consi
 a private `aum-dev` for development, TASKS.md, research and vision notes and raw agent material before anonymizing,
 and this public repo for the spec, skill, releases and site. #10 would then be the publish step from dev to public:
 anonymized and confirmed first. If adopted, move #9 and #10 (and this entry) to the dev repo.
+
+# 12 [open] am: multi-word arguments
+Added 2026-12-26. How to handle multi-word arguments in am dense mode? Options:
+- Quoted strings: `;g "foo bar"` → `RG foo bar`
+- Backslash escape: `;g foo\ bar` → `RG foo bar`
+- Current: each space-separated token is processed independently
+Decide and document in `am.md`. The current tokenizer supports quotes and backslash escapes but hasn't been tested.
+
+# 13 [open] am: composition semantics
+Added 2026-12-26. Should am composition (like K's right-to-left evaluation) be strict or permissive?
+Example: `;?*` could mean "lookup the name of the top item" (strict, requires stack/context) or just expand to
+`def TOP` (permissive, plain string substitution). Currently permissive. K-like strict composition would need
+a type system (stack items, strings, commands) and runtime state.
+
+# 14 [open] am: adverbs (fold, scan, each)
+Added 2026-12-26. K has adverbs (`/` fold, `\` scan, `'` each) that modify primitives. Would they be useful for AUM?
+Example: `;?/words` = "fold def over words" = define each word in a list. This is scope creep for the initial version
+but could add power for scripting. Record interest or not here.
+
+# 15 [open] am: escape for literal semicolon
+Added 2026-12-26. Should `;;` be an escape for a literal `;` at the start of a line? Currently not implemented.
+Edge case: a user wants to start a message with `;` without entering dense mode. `;;foo` could expand to `;foo`.

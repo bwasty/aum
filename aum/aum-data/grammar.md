@@ -84,9 +84,11 @@ One top-level form per rule. Add your own forms; `;his` after a form marks it as
   (respec re-derive-from-source))
  (SPEC: idea (writes FER-ticket board) (nothing-else))  ; a feature request on the board, no code
  (-> stage                                  ; carry the current item to the next stage
+  (groom (expecting spec tickets estimates)) ; one question at a time, short numbered answers
   (impl  (expecting mr-pr-link))            ; implement on a branch, tests, draft MR/PR
   (show  (expecting dev-server screenshot pdf-open))  ; make it visible, then stop
-  (chain "SPEC: x ->impl ->show")           ; stages can be chained on one line
+  (chain "SPEC: x ->groom ->impl ->show")   ; stages can be chained on one line
+  (board New Ready-for-Dev In-Development Done) ; SPEC: = New, groom = Ready for Dev
   (stops-before merge public))
  ("// expecting:" artefact)                 ; the result that ends the stage
  (LOOP

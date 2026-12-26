@@ -20,17 +20,22 @@ Ideas go on the board first, and move on when you say so:
 ```
 you:    SPEC: dark mode toggle in settings
 agent:  OK · FER #12 on the board · 3 SP
+you:    ->groom
+agent:  1/3 · Persist the choice per user or per device?
+you:    1 per user
+        …
+agent:  OK · #12 Ready for Dev · spec + 3 tickets · 5 SP
 you:    ->impl // expecting: pr link
 agent:  OK · #12 on a branch · tests 18/18 · draft PR #42
 you:    ->show // expecting: screenshot
 agent:  SHOW · [screenshot] · the toggle switches the theme
 ```
 
-`SPEC:` only writes the ticket. `->impl` and `->show` carry it to the next stage, and `// expecting:` says what you want to see at the end. Chained on one line, `SPEC: dark mode toggle ->impl ->show` goes from idea to demo in a single prompt. Merging is yours.
+`SPEC:` only writes the ticket. `->groom` asks you one question at a time until the spec and tickets are clear; `->impl` and `->show` carry it on, and `// expecting:` says what you want to see at the end. Chained on one line, `SPEC: dark mode toggle ->groom ->impl ->show` goes from idea to demo in a single prompt (grooming still asks its questions). Merging is yours.
 
 ## Why AUM
 
-- **Idea to demo.** `SPEC:` puts a feature request on the board; `->impl` and `->show` take it to a PR and to something you can look at (a dev server, a screenshot, an opened PDF). One prompt or three, your choice.
+- **Idea to demo.** `SPEC:` puts a feature request on the board; `->groom` interviews you until it's clear; `->impl` and `->show` take it to a PR and to something you can look at (a dev server, a screenshot, an opened PDF). One prompt or three, your choice.
 - **Short.** `.` approves, `n` takes the next task, `^` picks the item above, `d` undoes the last one, `MORE` pages. Works from a phone keyboard as well as from a terminal.
 - **Your words, your meanings.** `SHIP -> merge, then deploy` defines a word. When the agent meets a word you haven't defined, it writes down its reading as a proposal and says so in one line. A proposal only becomes a rule when you accept it. The vocabulary grows out of how you already talk.
 - **Safe by construction.** Marks never replace words: anything public or irreversible needs a confirmation in words, every time. A few core words (`.` `..` `...` `d` `q` `//`) mean the same for everyone and can't be redefined.

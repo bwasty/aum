@@ -51,5 +51,11 @@ Why it fits:
 - Abjad. The script writes consonants and leaves vowels optional, like terse AUM words (`DF`, `DU`, `ST`).
 - Lossy alphabets. The Cyrillic line has to borrow Latin `h` (`ОhЭВ`) because Cyrillic has no /h/, which is the same
   pressure ASCII puts on AUM.
-Open questions: does AUM want a declared transliteration scheme (one ASCII spelling per source word), a root+pattern
-rule in grammar.md, or only a note in spec.md? Any other non-PIE languages to check (Arabic, Chinese radicals)?
+Direction (Benjamin, 2026-12-26): the main inspiration is IAST, i.e. learning Sanskrit with only lower ASCII at minimum
+but without any precision loss. IAST itself needs diacritics (ā, ṭ, ś); the lossless lower-ASCII schemes are
+Harvard-Kyoto, ITRANS and SLP1 (one ASCII character per phoneme, fully reversible). Hebrew's counterpart is
+Michigan-Claremont, an ASCII-only scheme for the Hebrew Bible. Transformations are automatic where trivially derivable
+(e.g. pointed script ↔ scheme), otherwise LLM in the loop (e.g. restoring vowels in unpointed Hebrew such as the
+subtitle above).
+Still open: pick or define AUM's scheme per language, and where the rule lives (grammar.md form vs spec.md note).
+Other non-PIE languages to check: Arabic, Chinese radicals.

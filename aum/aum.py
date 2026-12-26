@@ -7,13 +7,13 @@
   aum def WORD        WORD, case-sensitive, in words.md, grammar.md and the primary dictionary
   aum HUD             the one-line HUD (the summary in one line)
   aum <chatsh line>   any chat-shell command, e.g. aum LS, aum HELP d (chatsh.py's dispatch, not a copy)
-  aum WORD -> meaning a local addition (local/words.md, gitignored); aum pr shares them as a draft PR
+  aum WORD -> meaning a private word (~/.config/aum/words.md, $AUM_HOME); aum pr WORD shares it as a draft PR
   aum .               run the stored suggestion (Enter = . in the REPL); none: approve the last output
   aum --json LINE     one-shot as JSON {code, text, suggestion}
   aum <sentence>      any other line goes to an agent CLI, one turn ($AUM_AGENT, else claude -p / codex exec)
 
-Stdlib only; runs on macOS python3 (3.9+) and in the container. Read-only, except the history files and local/
-(define); pr writes only through a temporary git worktree and a draft PR.
+Stdlib only; runs on macOS python3 (3.9+) and in the container. Read-only, except the history files, local/
+(aliases) and the private home (define); pr writes only through a temporary git worktree and a draft PR.
 Exit codes (one-shot): 0 OK · 1 PARTIAL · 2 FAIL.
 """
 import difflib, hashlib, json, os, re, shlex, shutil, subprocess, sys, time
@@ -71,7 +71,7 @@ DICT_V0 = "dictionary-v0.md"
 DICT_LOG = "dictionary-log.md"
 DICT_TARGET = 100
 TASKS = "TASKS.md"
-ACCEPTED = "accepted.md"  # resolve step 5; optional, no store yet
+ACCEPTED = "accepted.md"  # last resolve step: <home>/accepted.md (accept WORD writes it); a legacy one in the data too
 HISTFILE = os.path.expanduser(os.environ.get("AUM_HISTFILE", "~/.aum_history"))
 PROMPT = "aum> "
 EXIT_CODES = {"OK": 0, "PARTIAL": 1, "FAIL": 2}
@@ -218,11 +218,14 @@ def glossary_label(word, bold, text):
 
 
 def glossary_hits(word):
+    """Public words.md entries for WORD; a core word's entries carry the core flag (resolve step 1)."""
     hits = []
     for line_no, _, bold, text in chatsh.glossary_entries():
         if word in chatsh.glossary_names(bold, keep_case=True):
-            label, why = glossary_label(word, bold, text)
+            label, why = ("core", "fixed") if aum_define.is_core(word) else glossary_label(word, bold, text)
             hits.append((f"words.md:{line_no}", f"{label} ({why})", f"**{bold}** {text}"))
+    if aum_define.is_core(word) and not hits:  # a core word without a words.md entry (//)
+        hits.append(("aum_define.CORE", "core (fixed)", f"**{word}** core word: fixed for everyone (SKILL)"))
     return hits
 
 
@@ -428,51 +431,58 @@ ACCEPTED_RE = re.compile(r"^\s*(?:[-*]\s+)?`?([^\s:`]+)`?:\s+(.+?)\s*$")
 
 
 def accepted_entries():
-    """[(line_no, word, reading, date)] from notes/aum/accepted.md: one 'WORD: reading (date)' per line, if the
-    file exists. There is no store yet; aum only reads it and never creates it."""
+    """[(where, word, reading, date)]: one 'WORD: reading (date)' per line, from a legacy accepted.md in the data
+    folder, then <home>/accepted.md (written by accept WORD). The last line wins."""
     out = []
-    for n, l in enumerate((read(ACCEPTED) or "").splitlines(), 1):
-        m = ACCEPTED_RE.match(l)
-        if m and not l.lstrip().startswith("#"):
-            d = re.search(r"\(([^()]*)\)$", m.group(2))
-            out.append((n, m.group(1), m.group(2), d.group(1) if d else None))
+    home = aum_define.home_file(ACCEPTED)
+    for path, text in ((ACCEPTED, read(ACCEPTED)), (aum_define.show_path(home), "\n".join(aum_define._lines(home) or []))):
+        for n, l in enumerate((text or "").splitlines(), 1):
+            m = ACCEPTED_RE.match(l)
+            if m and not l.lstrip().startswith("#"):
+                d = re.search(r"\(([^()]*)\)$", m.group(2))
+                out.append((f"{path}:{n}", m.group(1), m.group(2), d.group(1) if d else None))
     return out
 
 
 def accepted_hits(word):
-    return [(f"accepted.md:{n}", f"accepted ({d or 'undated'})", f"{w}: {r}")
-            for n, w, r, d in reversed(accepted_entries()) if w == word]
+    return [(where, f"accepted ({d or 'undated'})", f"{w}: {r}")
+            for where, w, r, d in reversed(accepted_entries()) if w == word]
 
 
-RESOLVE = (("his", "your words"), ("man", "man page"), ("loanword", "loanword"), ("mine", "proposal, mine"),
-           ("accepted", "last accepted"))
+RESOLVE = (("core", "core words"), ("private", "your private words"), ("his", "public words + grammar"),
+           ("man", "man page"), ("loanword", "loanword"), ("mine", "proposal"), ("accepted", "last accepted"))
 STEP = {k: i + 1 for i, (k, _) in enumerate(RESOLVE)}
+STEP["proposal"] = STEP["mine"]  # private proposals.md, before the public (proposal) entries (source order)
 
 
 def resolve_step(hit):
-    """1-5 as in RESOLVE; 6 for an unlabelled hit (after every step)."""
+    """1-7 as in RESOLVE (resolution.md); 8 for an unlabelled hit (after every step)."""
     return STEP.get(hit[1].split(" ")[0], len(RESOLVE) + 1)
 
 
 def hit_head(hit):
-    """where · tier · resolve step. Tiers: local, user (words.md), core (grammar), public (dictionary),
-    system (man page), proposal, accepted; the resolve order itself is unchanged."""
+    """where · tier · resolve step. Tiers: core, private, public (words.md, dictionary), grammar (unlabelled),
+    system (man page), proposal, accepted."""
     s = resolve_step(hit)
     where, kind = hit[0], hit[1].split(" ")[0]
-    if where.startswith("local"):
-        tier = "local (not shared yet; pr shares it)"
+    if hit[1].startswith("private"):
+        tier = hit[1]
     elif where.startswith("primary-dictionary"):
         where, tier = where.replace("primary-dictionary-v1 entry", "dictionary.md").replace("primary-dictionary-v0 entry", "dictionary-v0.md"), "public"
     elif kind == "man":
         tier = "system (man page)"
     elif kind in ("accepted", "loanword"):
         tier = "accepted" if kind == "accepted" else "public"
+    elif kind == "proposal":
+        tier = hit[1]  # proposal (private, by, when; not a rule; accept WORD)
     elif kind == "mine":
         tier = "proposal"
+    elif kind == "core":
+        tier = "core (fixed for everyone)"
     elif kind == "his":
-        tier = "user"
+        tier = "public"
     else:
-        tier = "core"
+        tier = "grammar"
     return f"{where} · {tier}" + (f" · resolve {s}" if s <= len(RESOLVE) else "")
 
 
@@ -493,18 +503,18 @@ def define(rest):
     word = rest.strip()
     if not word:
         return "FAIL", "FAIL · def · needs a word: def WORD (case-sensitive)"
-    groups = [("local", aum_define.local_hits(ROOT, word)), ("words.md", glossary_hits(word)),
+    groups = [("private", aum_define.local_hits(ROOT, word)), ("proposals", aum_define.proposal_hits(word)),
+              ("words.md", glossary_hits(word)),
               ("grammar.md", grammar_hits(word)), ("man", man_hits(word)),
               ("dictionary", dict_hits(word)), ("accepted", accepted_hits(word))]
     n = sum(len(h) for _, h in groups)
-    counts = " · ".join(f"{g} {len(h)}" for g, h in groups if h or g not in ("man", "accepted", "local"))
+    counts = " · ".join(f"{g} {len(h)}" for g, h in groups if h or g not in ("man", "accepted", "private", "proposals"))
     if not n:
         alt = other_cases(word)
         return "PARTIAL", (f"PARTIAL · def {word} · no hits ({counts})"
                            + (f"\nother case: {', '.join(alt)} (case carries meaning; def {alt[0]})" if alt else ""))
     # TOP PER PAGE over the resolve order: the first hit on top, the rest via MORE (source order within a step)
-    local_first = lambda h: 0 if h[1].startswith("local (not shared") else resolve_step(h)  # noqa: E731
-    hits = sorted((h for _, hs in groups for h in hs), key=local_first)
+    hits = sorted((h for _, hs in groups for h in hs), key=resolve_step)
     first = [f"OK · def {word} · {n} hit{'s' if n > 1 else ''} ({counts})", "", hit_head(hits[0]), hits[0][2]]
     rest = []
     for h in hits[1:]:
@@ -539,7 +549,7 @@ def hud_cmd(rest, shell=None):
 def skill_lines():
     """(first screen, rest) of the SKILL text: shown by SKILL, and sent to the agent as its rules."""
     first = ["OK · SKILL · aum",
-             "lookup  local > user > man (2-4 letters) > public > proposal > accepted",
+             "lookup  core > private > public > man (2-4 letters) > loanword > proposal > accepted",
              "dwim    1-3 AUM words: act on the best reversible reading, name it in one line",
              "⏎       Enter or . runs the suggested next command",
              "marks   alone: . approve · .. double · ... triple, the item just before",
@@ -551,9 +561,9 @@ def skill_lines():
             "TOP     top per page: show one, the rest via MORE",
             "q       quit",
             "//      aside: the line is for the agent, not for aum",
-            "define  WORD -> meaning: a local addition in local/words.md; def shows it first",
-            "pr      share local additions as a draft PR (in a clone of the skill repo; asks y/N)",
-            "tiers   core (fixed: . .. ... d q //) · user (words.md) · local · public (dictionary)",
+            "define  WORD -> meaning: a private word in ~/.config/aum/words.md; def shows it first",
+            "pr      pr WORD: share a private word as a draft PR (shows the diff, asks y/N; never <PRIVATE)",
+            "tiers   core (fixed: . .. ... d q // Public case) · private (yours) · public · proposal · accepted",
             "RESTART recover handoff and current state after a break; check usage; resume next authorized action when available; no paid extra usage",
             "agent   other lines (2+ words): $AUM_AGENT / claude -p / codex exec, one turn",
             "spec    aum-data/spec.md, resolution.md, grammar.md (Lisp form)"]
@@ -590,8 +600,9 @@ AUM_HELP.update(WORKFLOW_HELP)
 AUM_HELP["DERIVE?"] = "simulate one AU/M derivation and propose a spec patch without applying it"
 AUM_HELP["ADOPT"] = "adopt the previous simulation as a local refinement through the agent"
 AUM_HELP["RESTART"] = "recover current work after a usage-window break and resume the next authorized action when available"
-AUM_HELP["pr"] = ("pr [--yes]: local additions (WORD -> meaning) as one commit on aum-define/<date> and a draft PR "
-                  "against the repo (fork if no push access); asks y/N, Enter on the suggestion = yes")
+AUM_HELP["pr"] = ("pr [WORD...] [--yes] [--dry-run]: the named private words (none: every shareable one not yet "
+                  "shared) as one commit on aum-define/<date> and a draft PR against the repo (fork if no push "
+                  "access); never <PRIVATE words or proposals; shows the diff, asks y/N, Enter on the suggestion = yes")
 AUM_HELP.update({"git": "git st (status; dirty: ⏎ git diff) · git diff", "find": "find NAME: first hit, ⏎ cat HIT",
                  "du": "du [DIR]: 5 biggest subdirectories, ⏎ du BIGGEST",
                  "bashrc": "prints bash functions ast, afind wrapping aum; print only, writes nothing",
@@ -605,7 +616,12 @@ AUM_HELP.update({"alias": "alias · alias W=VALUE · alias W: bash-style aliases
                           "local/aliases (gitignored); core words can't be aliased; !W runs the command W",
                  "unalias": "unalias W: remove an alias (a built-in is masked in local/aliases)",
                  "/t": "/t LEVEL: directive prefix for agent turns; without a backend it is noted"})
-AUM_HELP["define"] = "WORD -> meaning or WORD: meaning: a local addition in local/words.md (gitignored), never the shared glossary"
+AUM_HELP.update({"propose": "propose WORD: reading: an agent's reading -> <home>/proposals.md (append only, labelled, "
+                            "never a rule); . / Enter on the suggestion accepts it",
+                 "accept": "accept WORD: the newest proposal -> your words.md with (accepted <date>), + accepted.md",
+                 "reject": "reject WORD: drop WORD's proposals (d doesn't: d is the stack's drop)"})
+AUM_HELP["define"] = ("WORD -> meaning or WORD: meaning: a private word in <home>/words.md ($AUM_HOME, else "
+                      "$XDG_CONFIG_HOME/aum or ~/.config/aum; %APPDATA%\\aum on Windows), never the public glossary")
 REGISTERS = {"A", "U", "M", "A/U", "A/M", "U/M", "A/U/M", "AA"}
 
 
@@ -1037,10 +1053,16 @@ class Shell:
         r = self.unix(s)
         if r:
             return r
+        v = aum_define.vocab_command(ROOT, s)  # propose WORD: reading · accept WORD · reject WORD
+        if v:
+            m = re.search(r"^⏎ (.+)$", v[1], re.M)
+            self.cmd_next = m.group(1).strip() if m else None  # after propose: . / Enter = accept WORD
+            return self.done(*v, s)
         d = aum_define.parse_define(s, command_words() | {"aum", "AUM"})
         if d:
             code, text = aum_define.define_local(ROOT, s, *d)
-            self.cmd_next = "pr" if code == "OK" else None
+            m = re.search(r"^⏎ (.+)$", text, re.M)
+            self.cmd_next = m.group(1).strip() if m else None  # ⏎ pr WORD (none inside <PRIVATE)
             return self.done(code, text, s)
         if s.split()[0] == "pr":
             return self.share(s[2:].strip())
@@ -1077,6 +1099,8 @@ class Shell:
             code, text = fn(rest, self) if fn is hud_cmd else fn(rest)
             m = re.search(r"\(case carries meaning; (def \S+)\)", text) if fn is define else None
             self.cmd_next = m.group(1) if m else None  # suggestion source 3: the command names its next step
+            if fn is define and code == "OK" and "· proposal (private" in text.split("\n", 3)[2]:
+                self.cmd_next = f"accept {rest.strip()}"  # the top hit is a private proposal: . / Enter accepts it
             return self.done(code, text, s)
         if word.lower() in {"summary", "def", "hud"}:
             alt = [w for w in AUM_WORDS if w.lower() == word.lower()]
@@ -1118,7 +1142,7 @@ class Shell:
         return self.done(r[0], r[1], s)
 
     def share(self, args):
-        """pr: local additions -> draft PR (aum_define.share). Enter on the suggestion or --yes = the y."""
+        """pr [WORD...]: private words -> draft PR (aum_define.share). Enter on the suggestion or --yes = the y."""
         code, text = aum_define.share(ROOT, GLOSSARY, GRAMMAR, args, ask=self.ask, accepted=self.accepted)
         m = re.search(r"^⏎ (.+)$", text, re.M)
         self.cmd_next = m.group(1).strip() if m else None
@@ -1140,7 +1164,7 @@ def command_words():
     """What the first word can be: chat-shell commands and aliases (both registers), the aum words, C and )))."""
     return (set(chatsh.COMMANDS) | {c.lower() for c in chatsh.ROUTABLE} | set(chatsh.ALIASES)
             | {a.lower() for a in chatsh.ALIASES} | set(AUM_WORDS) | {"C", ")))"}
-            | {word.split()[0] for word in WORKFLOW_HELP} | {"DERIVE?", "ADOPT", "RESTART", "pr", "alias", "unalias", "/t"})
+            | {word.split()[0] for word in WORKFLOW_HELP} | {"DERIVE?", "ADOPT", "RESTART", "pr", "alias", "unalias", "/t"} | set(aum_define.VOCAB_WORDS))
 
 
 def term_words():
@@ -1268,6 +1292,9 @@ def repl():
 
 
 def main(argv):
+    notice = aum_define.migrate(ROOT)  # the first run: aum-data/local/words.md -> the private home, once
+    if notice:
+        print(notice, file=sys.stderr)
     if len(argv) <= 1:
         return repl()
     if argv[1] in ("-h", "--help"):

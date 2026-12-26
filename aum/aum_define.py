@@ -1,21 +1,23 @@
-"""Definitions: local additions, and `pr` to share them.
+"""Definitions: your private vocabulary, and `pr` to share words from it (vocabularies.md).
 
-  WORD -> meaning     store a LOCAL addition in local/words.md next to the data (gitignored)
+  WORD -> meaning     store a private word in <home>/words.md (home: $AUM_HOME, else ~/.config/aum)
   WORD: meaning       the same (WORD must not be a command word)
-  pr                  local additions -> one commit on aum-define/<date> -> draft PR against the repo
+  pr                  private words -> one commit on aum-define/<date> -> draft PR against the repo
                       (asks y/N; Enter on the suggestion '⏎ pr' or 'pr --yes' counts as yes)
 
-The shared glossary and grammar are never written here: they change only through the PR (merge = acceptance).
+The public glossary and grammar are never written here: they change only through the PR (merge = acceptance).
 `pr` works in a temporary git worktree, so the checkout's working tree is never touched.
 Stdlib only, Python 3.9+, Windows-safe (argv lists, no shell).
 """
-import datetime, json, os, re, shlex, shutil, subprocess, tempfile
+import datetime, difflib, json, os, re, shlex, shutil, subprocess, tempfile
 
-LOCAL = os.path.join("local", "words.md")
-LOCAL_HEAD = "# Local additions (aum define; not shared until `pr`)\n"
+LEGACY = os.path.join("local", "words.md")  # before the private home: next to the data; moved on the first run
+LOCAL_HEAD = "# Your private words (aum; every agent and the CLI read them; `pr WORD` shares one)\n"
 ARROW_RE = re.compile(r"^([^\s:]+?)\s*->\s*(\S.*)$")
 COLON_RE = re.compile(r"^([^\s:]+):\s+(\S.*)$")
-ENTRY_RE = re.compile(r'^- \*\*(.+?)\*\* \(local, ([^,]+), verbatim "((?:[^"\\]|\\.)*)"\): (.*)$')
+ENTRY_RE = re.compile(r'^- \*\*(.+?)\*\* \((?:local|private), ([^,]+), verbatim "((?:[^"\\]|\\.)*)"\): (.*)$')
+HAND_RE = re.compile(r"^- \*\*(.+?)\*\*:?\s+(\S.*)$")  # an entry typed by hand, glossary style: - **WORD**: meaning
+PRIVATE_OPEN, PRIVATE_CLOSE = "<PRIVATE", "PRIVATE>"  # Factor: words between them are never exported (pr)
 PUSH_OK = {"ADMIN", "MAINTAIN", "WRITE"}
 FORK_REMOTE = "aum-fork"
 
@@ -24,19 +26,66 @@ FORK_REMOTE = "aum-fork"
 
 def parse_define(line, reserved=()):
     """(word, meaning) for 'WORD -> meaning' or 'WORD: meaning', else None. The colon form needs a space after the
-    colon (so 'def:b' and 'HEAD:arg' stay commands) and a WORD that is not a command word."""
+    colon (so 'def:b' and 'HEAD:arg' stay commands) and a WORD that is not a command word (a core word is let
+    through, so its define fails loudly)."""
     s = line.strip()
     m = ARROW_RE.match(s)
     if m and not m.group(1).startswith("-"):
         return m.group(1), m.group(2).strip()
     m = COLON_RE.match(s)
-    if m and m.group(1) not in reserved and m.group(1).rstrip("?") not in reserved:
+    if m and (m.group(1) in CORE or (m.group(1) not in reserved and m.group(1).rstrip("?") not in reserved)):
         return m.group(1), m.group(2).strip()
     return None
 
 
+def aum_home(env=None):
+    """The private vocabulary's folder: $AUM_HOME, else %APPDATA%\\aum on Windows, else $XDG_CONFIG_HOME/aum,
+    else ~/.config/aum. One per person, shared by every agent and the CLI."""
+    env = os.environ if env is None else env
+    if env.get("AUM_HOME"):
+        return os.path.abspath(os.path.expanduser(env["AUM_HOME"]))
+    if os.name == "nt" and env.get("APPDATA"):
+        return os.path.join(env["APPDATA"], "aum")
+    if env.get("XDG_CONFIG_HOME"):
+        return os.path.join(env["XDG_CONFIG_HOME"], "aum")
+    return os.path.join(os.path.expanduser("~"), ".config", "aum")
+
+
+def home_file(name):
+    return os.path.join(aum_home(), name)
+
+
 def local_path(root):
-    return os.environ.get("AUM_LOCAL") or os.path.join(root, LOCAL)
+    """The private words.md ($AUM_LOCAL overrides the file itself)."""
+    return os.environ.get("AUM_LOCAL") or home_file("words.md")
+
+
+def show_path(p):
+    """A path for output: the home directory as ~, '/' as separator."""
+    h = os.path.expanduser("~")
+    if h and h != "~" and (p == h or p.startswith(h + os.sep)):
+        p = "~" + p[len(h):]
+    return p.replace(os.sep, "/")
+
+
+def migrate(root):
+    """First run: move <root>/local/words.md to the private words.md, once (only if that doesn't exist yet).
+    The one notice line, or None."""
+    if os.environ.get("AUM_LOCAL"):
+        return None
+    old, new = os.path.join(root, LEGACY), local_path(root)
+    if not os.path.isfile(old) or os.path.exists(new):
+        return None
+    try:
+        os.makedirs(os.path.dirname(new), exist_ok=True)
+        shutil.move(old, new)
+    except OSError as e:
+        return f"aum · not moved {show_path(old)} → {show_path(new)} · {e}"
+    try:
+        os.rmdir(os.path.dirname(old))  # only when empty (local/aliases stays)
+    except OSError:
+        pass
+    return f"aum · moved your words {show_path(old)} → {show_path(new)} (private vocabulary)"
 
 
 def _esc(s):
@@ -48,63 +97,213 @@ def _unesc(s):
 
 
 def read_local(root):
-    """[{word, when, line, meaning, n}] in file order (n = 1-based line number)."""
+    """[{word, when, line, meaning, n, private}] in file order (n = 1-based line number). private: inside a
+    <PRIVATE ... PRIVATE> block (each marker on a line of its own). Hand-typed entries have when/line None."""
     try:
         with open(local_path(root), encoding="utf-8") as f:
             lines = f.read().splitlines()
     except OSError:
         return []
-    out = []
+    out, inside = [], False
     for i, l in enumerate(lines):
+        if l.strip() in (PRIVATE_OPEN, PRIVATE_CLOSE):
+            inside = l.strip() == PRIVATE_OPEN
+            continue
         m = ENTRY_RE.match(l)
         if m:
             out.append({"word": m.group(1), "when": m.group(2), "line": _unesc(m.group(3)),
-                        "meaning": m.group(4), "n": i + 1})
+                        "meaning": m.group(4), "n": i + 1, "private": inside})
+            continue
+        m = HAND_RE.match(l)
+        if m:
+            out.append({"word": m.group(1).strip("`"), "when": None, "line": None, "meaning": m.group(2),
+                        "n": i + 1, "private": inside})
     return out
 
 
 def entry_line(e):
-    return f'- **{e["word"]}** (local, {e["when"]}, verbatim "{_esc(e["line"])}"): {e["meaning"]}'
+    return f'- **{e["word"]}** (private, {e["when"]}, verbatim "{_esc(e["line"])}"): {e["meaning"]}'
 
 
-def write_local(root, entries):
+def set_entry(root, word, new_line):
+    """Put NEW_LINE in place of WORD's first entry (later duplicates go), else append it. Every other line, hand
+    edits and <PRIVATE blocks too, stays as it is. True if WORD was there."""
     p = local_path(root)
-    os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-    with open(p, "w", encoding="utf-8", newline="\n") as f:
-        f.write(LOCAL_HEAD + "\n" + "".join(entry_line(e) + "\n" for e in entries))
+    lines = _lines(p)
+    if lines is None:
+        lines = [LOCAL_HEAD.rstrip("\n"), ""]
+    at = [e["n"] - 1 for e in read_local(root) if e["word"] == word]
+    if at:
+        lines[at[0]] = new_line
+        lines = [l for i, l in enumerate(lines) if i not in at[1:]]
+    else:
+        lines.append(new_line)
+    _write_lines(p, lines)
+    return bool(at)
 
 
-CORE_WORDS = (".", "..", "...", "d", "q", "//")
+# core: public words fixed for everyone (Factor's core root). The one set every safeguard reads: define, propose,
+# accept, alias, def (resolve step 1). Marks, drop, quit, aside, the Public rule and case (vocabularies.md).
+CORE = frozenset({".", "..", "...", "d", "q", "//", "Public", "public", "case"})
+CORE_WORDS = tuple(sorted(CORE))  # the old name, for callers outside this repo
+
+
+def is_core(word):
+    return word in CORE
+
+
+def core_fail(verb, word):
+    return "FAIL", (f"FAIL · {verb} {word} · core word: fixed for everyone, can't be redefined, not even privately"
+                    " (pick another word)")
 
 
 def define_local(root, line, word, meaning, now=None):
     """Store WORD locally; a second define of the same WORD (case-exact) replaces the first. (code, text).
-    Core words (approval marks, drop, quit, aside) are fixed: a define of one fails, nothing is written."""
-    if word in CORE_WORDS:
-        return "FAIL", f"FAIL · define {word} · core word, fixed (like regex metacharacters); pick another word"
+    Core words (CORE: marks, drop, quit, aside, Public, case) are fixed: a define of one fails, nothing is written."""
+    if is_core(word):
+        return core_fail("define", word)
     now = now or datetime.datetime.now()
-    entries = read_local(root)
     new = {"word": word, "when": now.strftime("%Y-%m-%d %H:%M"), "line": line.strip(), "meaning": meaning}
-    old = [i for i, e in enumerate(entries) if e["word"] == word]
-    if old:
-        entries[old[0]] = new
-        entries = [e for i, e in enumerate(entries) if i not in old[1:]]
-    else:
-        entries.append(new)
     try:
-        write_local(root, entries)
+        old = set_entry(root, word, entry_line(new))
     except OSError as e:
         return "FAIL", f"FAIL · define {word} · {e}"
-    delta = "local ~1 (replaced)" if old else "local +1"
-    return "OK", f"OK · define {word} · {delta} · {len(entries)} unshared\n⏎ pr"
+    entries = read_local(root)
+    hidden = any(e["private"] for e in entries if e["word"] == word)
+    delta = "private ~1 (replaced)" if old else "private +1"
+    if hidden:
+        return "OK", f"OK · define {word} · {delta} · inside <PRIVATE (never shared)"
+    return "OK", f"OK · define {word} · {delta} · {sum(1 for e in entries if not e['private'])} shareable\n⏎ pr {word}"
 
 
 def local_hits(root, word):
-    """def WORD: local entries, as (where, label, text) hits; shown before every other source."""
-    rel = os.path.relpath(local_path(root), root) if not os.environ.get("AUM_LOCAL") else local_path(root)
-    rel = rel.replace(os.sep, "/")
-    return [(f"{rel}:{e['n']}", "local (not shared yet; pr shares it)", f"**{e['word']}** {e['meaning']}")
-            for e in read_local(root) if e["word"] == word]
+    """def WORD: private entries, as (where, label, text) hits; shown before every other source but core."""
+    rel = show_path(local_path(root))
+    return [(f"{rel}:{e['n']}", "private (never shared)" if e["private"] else "private (yours; pr shares it)",
+             f"**{e['word']}** {e['meaning']}") for e in read_local(root) if e["word"] == word]
+
+
+# --- proposals and accepted readings: <home>/proposals.md, <home>/accepted.md --------------------------------
+
+PROPOSALS_HEAD = ("# Proposals: an agent's readings of your words (never rules; `accept WORD` moves one to words.md, "
+                  "`reject WORD` drops it)\n")
+ACCEPTED_HEAD = "# Accepted readings: one `WORD: reading (date)` per line; the last line wins\n"
+PROPOSAL_RE = re.compile(r"^- \*\*(.+?)\*\* \(proposal, ([^,()]+), ([^()]+?)\): (.*)$")
+PROPOSE_RE = re.compile(r"^(\S+?):\s+(\S.*)$")
+VOCAB_WORDS = ("propose", "accept", "reject")
+
+
+def _lines(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read().splitlines()
+    except OSError:
+        return None
+
+
+def _write_lines(path, lines):
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("".join(l + "\n" for l in lines))
+
+
+def _append_line(path, head, line):
+    """Append one line; a new file starts with HEAD and a blank line."""
+    lines = _lines(path)
+    if lines is None:
+        lines = [head.rstrip("\n"), ""]
+    _write_lines(path, lines + [line])
+
+
+def read_proposals():
+    """[{word, when, by, reading, n}] from <home>/proposals.md, in file order."""
+    out = []
+    for i, l in enumerate(_lines(home_file("proposals.md")) or []):
+        m = PROPOSAL_RE.match(l)
+        if m:
+            out.append({"word": m.group(1), "when": m.group(2), "by": m.group(3).strip(), "reading": m.group(4),
+                        "n": i + 1})
+    return out
+
+
+def proposal_hits(word):
+    """def WORD, resolve step 'proposal': private proposals, the newest first; always labelled, never a rule."""
+    rel = show_path(home_file("proposals.md"))
+    return [(f"{rel}:{p['n']}", f"proposal (private, {p['by']} {p['when']}; not a rule; accept {word})",
+             f"**{p['word']}** {p['reading']}") for p in reversed(read_proposals()) if p["word"] == word]
+
+
+def propose(word, reading, now=None, by=None):
+    """An agent's reading of WORD -> <home>/proposals.md (append only, labelled). (code, text)."""
+    if is_core(word):
+        return core_fail("propose", word)
+    now = now or datetime.datetime.now()
+    by = (by or os.environ.get("AUM_PROPOSER") or "agent").replace("(", "").replace(")", "").replace(",", "")
+    p = home_file("proposals.md")
+    try:
+        _append_line(p, PROPOSALS_HEAD, f"- **{word}** (proposal, {now.strftime('%Y-%m-%d %H:%M')}, {by}): {reading}")
+    except OSError as e:
+        return "FAIL", f"FAIL · propose {word} · {e}"
+    n = sum(1 for e in read_proposals() if e["word"] == word)
+    return "OK", (f"OK · propose {word} · proposal +1 (not a rule) · {n} for {word} · {show_path(p)}\n"
+                   f"⏎ accept {word}")
+
+
+def _drop_proposals(word):
+    p = home_file("proposals.md")
+    lines = _lines(p) or []
+    ms = [PROPOSAL_RE.match(l) for l in lines]
+    keep = [l for l, m in zip(lines, ms) if not (m and m.group(1) == word)]
+    if len(keep) != len(lines):
+        _write_lines(p, keep)
+    return len(lines) - len(keep)
+
+
+def accept(root, word, now=None):
+    """accept WORD: the newest proposal for WORD -> words.md ("(accepted <date>)"), one line in accepted.md, and
+    WORD's proposals are dropped. (code, text)."""
+    now = now or datetime.datetime.now()
+    ps = [p for p in read_proposals() if p["word"] == word]
+    if not ps:
+        return "PARTIAL", f"PARTIAL · accept {word} · no proposal for {word} (propose {word}: reading)"
+    reading, day = ps[-1]["reading"], now.strftime("%Y-%m-%d")
+    code, text = define_local(root, f"accept {word}", word, f"{reading} (accepted {day})", now)
+    if code != "OK":
+        return code, text.replace("define", "accept", 1)
+    try:
+        _append_line(home_file("accepted.md"), ACCEPTED_HEAD, f"{word}: {reading} ({day})")
+        n = _drop_proposals(word)
+    except OSError as e:
+        return "FAIL", f"FAIL · accept {word} · {e}"
+    return "OK", (f"OK · accept {word} · words.md +1 · accepted.md +1 · proposals -{n}\n"
+                   f"**{word}** {reading} (accepted {day})\n⏎ pr {word} --dry-run")  # never . . from a proposal to a PR
+
+
+def reject(word):
+    """reject WORD: drop WORD's proposals. (code, text)."""
+    try:
+        n = _drop_proposals(word)
+    except OSError as e:
+        return "FAIL", f"FAIL · reject {word} · {e}"
+    if not n:
+        return "PARTIAL", f"PARTIAL · reject {word} · no proposal for {word}"
+    return "OK", f"OK · reject {word} · proposals -{n}"
+
+
+def vocab_command(root, line):
+    """propose WORD: reading · accept WORD · reject WORD. (code, text), or None if LINE is none of these."""
+    head, _, rest = line.strip().partition(" ")
+    rest = rest.strip()
+    if head not in VOCAB_WORDS:
+        return None
+    if head == "propose":
+        m = PROPOSE_RE.match(rest)
+        if not m:
+            return "FAIL", "FAIL · propose · propose WORD: reading"
+        return propose(m.group(1), m.group(2).strip())
+    if not rest or " " in rest:
+        return "FAIL", f"FAIL · {head} · {head} WORD (one word, case-exact)"
+    return accept(root, rest) if head == "accept" else reject(rest)
 
 
 # --- pr: one commit on aum-define/<date>, one draft PR per day -------------------------------------
@@ -176,12 +375,15 @@ def add_grammar(text, entries):
                     close = i
             j += 1
     at = close if close is not None else end
-    new = [f' ({lisp_atom(e["word"])} "{_esc(e["meaning"])}") ;local {e["when"]}' for e in entries]
+    new = [f' ({lisp_atom(e["word"])} "{_esc(e["meaning"])}") ;local' + (f' {e["when"]}' if e["when"] else "")
+           for e in entries]
     return "\n".join(lines[:at] + new + lines[at:]), len(new)
 
 
 def glossary_line(e):
     meaning = e["meaning"].rstrip().rstrip(".")
+    if e["line"] is None:  # typed into words.md by hand
+        return f'- **{e["word"]}** (local addition, from a private words.md): {meaning}. Status: proposed (local).'
     return (f'- **{e["word"]}** (local addition, {e["when"]}, verbatim "{_esc(e["line"])}"): {meaning}. '
             "Status: proposed (local).")
 
@@ -195,17 +397,77 @@ def _append(path, new_lines):
         f.write(text + "".join(l + "\n" for l in new_lines))
 
 
+SHARED_HEAD = "# Shared: private words already sent by pr (one line each); pr skips an entry that is here unchanged\n"
+SHARED_RE = re.compile(r"^- \*\*(.+?)\*\* \(shared ([^,]+), (\S*)\): (.*)$")
+
+
+def shared_keys():
+    """{(word, meaning)} already sent by pr (<home>/shared.md)."""
+    out = set()
+    for l in _lines(home_file("shared.md")) or []:
+        m = SHARED_RE.match(l)
+        if m:
+            out.add((m.group(1), m.group(4)))
+    return out
+
+
+def pick(root, names):
+    """(entries, refused) for pr: NAMES (case-exact), or with none every shareable private word not yet shared.
+    Never: words inside <PRIVATE, proposals (proposals.md or a '(proposal)' entry), words that aren't yours."""
+    mine, done = read_local(root), shared_keys()
+    is_prop = lambda e: "(proposal)" in e["meaning"][:20]  # noqa: E731
+    if not names:
+        return [e for e in mine if not e["private"] and not is_prop(e) and (e["word"], e["meaning"]) not in done], []
+    entries, refused = [], []
+    for w in dict.fromkeys(names):
+        e = next((e for e in mine if e["word"] == w), None)
+        if e is None:
+            prop = any(p["word"] == w for p in read_proposals())
+            refused.append(f"{w} ({'a proposal: accept ' + w + ' first' if prop else 'not in your private words'})")
+        elif e["private"]:
+            refused.append(f"{w} (inside <PRIVATE: never shared)")
+        elif is_prop(e):
+            refused.append(f"{w} (a proposal: accept it first)")
+        elif (e["word"], e["meaning"]) in done:
+            refused.append(f"{w} (already shared, unchanged)")
+        else:
+            entries.append(e)
+    return entries, refused
+
+
+def pr_diff(root, glossary_rel, grammar_rel, entries):
+    """The unified diff pr would commit, against the public files next to the data (the PR's base may differ)."""
+    out = []
+    for rel, change in ((glossary_rel, lambda t: t + ("" if not t or t.endswith("\n") else "\n")
+                         + "".join(glossary_line(e) + "\n" for e in entries)),
+                        (grammar_rel, lambda t: add_grammar(t, entries)[0])):
+        try:
+            with open(os.path.join(root, rel), encoding="utf-8") as f:
+                text = f.read()
+        except OSError:
+            continue
+        out += [l.rstrip("\n") for l in difflib.unified_diff(text.splitlines(True), change(text).splitlines(True),
+                                                             f"a/{rel}", f"b/{rel}", n=1)]
+    return out
+
+
 def share(root, glossary_rel, grammar_rel, args="", ask=None, accepted=False, now=None, env=None):
-    """pr: local additions -> commit on aum-define/<date> (a temp worktree) -> push -> draft PR. (code, text)."""
+    """pr [WORD...] [--yes] [--dry-run]: the named private words (none named: every shareable one) -> one commit on
+    aum-define/<date> (a temp worktree) -> push -> draft PR. Shows the diff before it asks. (code, text)."""
     env = os.environ if env is None else env
     now = now or datetime.datetime.now()
-    if not repo_top(root, env):
-        return "FAIL", "FAIL · pr · not in a git repo · run inside a clone of the skill repo"
-    entries = read_local(root)
+    toks = args.split()
+    names = [t for t in toks if not t.startswith("--")]
+    entries, refused = pick(root, names)
+    if refused:
+        return "FAIL", f"FAIL · pr · {'; '.join(refused)} · nothing sent"
     if not entries:
-        return "PARTIAL", "PARTIAL · pr · no local additions (WORD -> meaning adds one)"
+        return "PARTIAL", "PARTIAL · pr · no shareable private words (WORD -> meaning adds one)"
     words = ", ".join(e["word"] for e in entries)
+    diff = pr_diff(root, glossary_rel, grammar_rel, entries)
     branch = f"aum-define/{now.strftime('%Y-%m-%d')}"
+    if "--dry-run" in toks:
+        return "OK", "\n".join([f"OK · pr --dry-run · {words} → {branch} · nothing sent"] + diff)
     top = repo_top(root, env)
     if not top:
         return "FAIL", "FAIL · pr · not in a git repo · run inside a clone of the skill repo"
@@ -216,17 +478,18 @@ def share(root, glossary_rel, grammar_rel, args="", ask=None, accepted=False, no
     gram = os.path.relpath(os.path.realpath(os.path.join(root, grammar_rel)), top)
     if gloss.startswith(".."):
         return "FAIL", "FAIL · pr · the glossary is outside the repo (set AUM_SPEC_REPO)"
-    yes = accepted or "--yes" in args.split()
-    if not yes:
-        a = ask(f"pr: {words} → {branch} · push + draft PR? [y/N] ") if ask else None
+    again = " ".join(["pr"] + names + ["--yes"])
+    if not (accepted or "--yes" in toks):
+        a = ask("\n".join(diff + [f"pr: {words} → {branch} · push + draft PR? [y/N] "])) if ask else None
         if (a or "").strip().lower() not in ("y", "yes"):
             if a is None:
-                return "FAIL", f"FAIL · pr · not pushed (no TTY to ask) · {len(entries)} local\n⏎ pr --yes"
-            return "FAIL", f"FAIL · pr · not pushed (answer y) · {len(entries)} local"
+                return "FAIL", "\n".join([f"FAIL · pr · not pushed (no TTY to ask) · {words}"] + diff + [f"⏎ {again}"])
+            return "FAIL", f"FAIL · pr · not pushed (answer y) · {words}"
     try:
-        return _share(root, top, gh, gloss, gram, entries, branch, now, env)
+        code, text = _share(root, top, gh, gloss, gram, entries, branch, now, env)
     except Fail as e:
         return "FAIL", f"FAIL · pr · {e}"
+    return code, "\n".join([text] + (diff if accepted else []))  # Enter on ⏎ pr: the diff is shown after
 
 
 def _share(root, top, gh, gloss, gram, entries, branch, now, env):
@@ -255,6 +518,11 @@ def _share(root, top, gh, gloss, gram, entries, branch, now, env):
         g = os.path.join(wt, gloss)
         if not os.path.exists(g):
             raise Fail(f"{gloss.replace(os.sep, '/')} not on {base}")
+        with open(g, encoding="utf-8") as f:
+            have = set(f.read().splitlines())
+        entries = [e for e in entries if glossary_line(e) not in have]  # already on today's branch: not twice
+        if not entries:
+            raise Fail("already on " + branch + " (nothing new)")
         _append(g, [glossary_line(e) for e in entries])
         files, n_gram = [gloss], 0
         gp = os.path.join(wt, gram)
@@ -281,8 +549,8 @@ def _share(root, top, gh, gloss, gram, entries, branch, now, env):
     if prs:
         num, url, verb = prs[0].get("number"), prs[0].get("url", ""), "updated"
     else:
-        body = "\n".join(["Local additions from `aum` (define -> `pr`).", ""]
-                         + [f"- `{e['line']}` ({e['when']})" for e in entries]
+        body = "\n".join(["Private words shared from `aum` (define -> `pr`).", ""]
+                         + [f"- `{e['line'] or e['word']}` ({e['when'] or 'typed into words.md'})" for e in entries]
                          + ["", "Glossary entries are `Status: proposed (local)`; grammar lines are labelled `;local`.",
                             "Merging is acceptance; later defines today add commits to this PR."])
         out = _run(gh + ["pr", "create", "--repo", upstream, "--draft", "--base", base, "--head", head,
@@ -293,9 +561,11 @@ def _share(root, top, gh, gloss, gram, entries, branch, now, env):
         num, verb = (int(m.group(1)) if m else None), "opened"
         if not url:
             raise Fail("gh pr create: no PR url")
-    sent = {entry_line(e) for e in entries}  # the PR exists: clear exactly what went into it
-    write_local(root, [e for e in read_local(root) if entry_line(e) not in sent])
+    for e in entries:  # the PR exists: your words stay (yours still win locally); shared.md stops a resend
+        _append_line(home_file("shared.md"), SHARED_HEAD,
+                     f"- **{e['word']}** (shared {now.strftime('%Y-%m-%d %H:%M')}, {url}): {e['meaning']}")
     lines = [f"OK · pr · {branch} · {sha[:7]} · draft PR #{num} {verb}",
-             f"glossary +{len(entries)} · grammar +{n_gram} · local -{len(entries)}" + (" · fork" if forked else ""),
+             f"glossary +{len(entries)} · grammar +{n_gram} · {', '.join(e['word'] for e in entries)}"
+             + (" · fork" if forked else ""),
              url]
     return "OK", "\n".join(lines)

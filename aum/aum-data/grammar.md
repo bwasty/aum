@@ -1,7 +1,7 @@
 # AUM grammar: surface syntax + rules
 
-Version: 1.2.0-draft
-Status: starter · draft 2026-12-26 (first-sight block)
+Version: 1.2.0
+Status: starter
 
 ## Surface syntax (EBNF, W3C notation)
 

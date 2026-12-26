@@ -14,7 +14,7 @@ Stdlib only, Python 3.9+, Windows-safe.
 """
 import json, os, re
 
-from aum_define import CORE_WORDS
+from aum_define import is_core
 from aum_unix import gated
 
 DEFAULTS = {"SU": "/t max", "SU!": "/t ultra", "exit": "/t high"}
@@ -88,7 +88,7 @@ def expand(line, tbl):
 
 
 def bad_name(w):
-    if w in CORE_WORDS:
+    if is_core(w):
         return "core word, fixed (like regex metacharacters)"
     if w in ("alias", "unalias") or not NAME_RE.match(w):
         return "not a name (no = ! quotes or spaces; alias/unalias are fixed)"

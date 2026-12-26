@@ -218,11 +218,14 @@ def glossary_label(word, bold, text):
 
 
 def glossary_hits(word):
+    """Public words.md entries for WORD; a core word's entries carry the core flag (resolve step 1)."""
     hits = []
     for line_no, _, bold, text in chatsh.glossary_entries():
         if word in chatsh.glossary_names(bold, keep_case=True):
-            label, why = glossary_label(word, bold, text)
+            label, why = ("core", "fixed") if aum_define.is_core(word) else glossary_label(word, bold, text)
             hits.append((f"words.md:{line_no}", f"{label} ({why})", f"**{bold}** {text}"))
+    if aum_define.is_core(word) and not hits:  # a core word without a words.md entry (//)
+        hits.append(("aum_define.CORE", "core (fixed)", f"**{word}** core word: fixed for everyone (SKILL)"))
     return hits
 
 
@@ -446,20 +449,20 @@ def accepted_hits(word):
             for where, w, r, d in reversed(accepted_entries()) if w == word]
 
 
-RESOLVE = (("his", "your words"), ("man", "man page"), ("loanword", "loanword"), ("mine", "proposal, mine"),
-           ("accepted", "last accepted"))
+RESOLVE = (("core", "core words"), ("private", "your private words"), ("his", "public words + grammar"),
+           ("man", "man page"), ("loanword", "loanword"), ("mine", "proposal"), ("accepted", "last accepted"))
 STEP = {k: i + 1 for i, (k, _) in enumerate(RESOLVE)}
 STEP["proposal"] = STEP["mine"]  # private proposals.md, before the public (proposal) entries (source order)
 
 
 def resolve_step(hit):
-    """1-5 as in RESOLVE; 6 for an unlabelled hit (after every step)."""
+    """1-7 as in RESOLVE (resolution.md); 8 for an unlabelled hit (after every step)."""
     return STEP.get(hit[1].split(" ")[0], len(RESOLVE) + 1)
 
 
 def hit_head(hit):
-    """where · tier · resolve step. Tiers: local, user (words.md), core (grammar), public (dictionary),
-    system (man page), proposal, accepted; the resolve order itself is unchanged."""
+    """where · tier · resolve step. Tiers: core, private, public (words.md, dictionary), grammar (unlabelled),
+    system (man page), proposal, accepted."""
     s = resolve_step(hit)
     where, kind = hit[0], hit[1].split(" ")[0]
     if hit[1].startswith("private"):
@@ -474,10 +477,12 @@ def hit_head(hit):
         tier = hit[1]  # proposal (private, by, when; not a rule; accept WORD)
     elif kind == "mine":
         tier = "proposal"
+    elif kind == "core":
+        tier = "core (fixed for everyone)"
     elif kind == "his":
-        tier = "user"
+        tier = "public"
     else:
-        tier = "core"
+        tier = "grammar"
     return f"{where} · {tier}" + (f" · resolve {s}" if s <= len(RESOLVE) else "")
 
 
@@ -509,8 +514,7 @@ def define(rest):
         return "PARTIAL", (f"PARTIAL · def {word} · no hits ({counts})"
                            + (f"\nother case: {', '.join(alt)} (case carries meaning; def {alt[0]})" if alt else ""))
     # TOP PER PAGE over the resolve order: the first hit on top, the rest via MORE (source order within a step)
-    local_first = lambda h: 0 if h[1].startswith("private") else resolve_step(h)  # noqa: E731
-    hits = sorted((h for _, hs in groups for h in hs), key=local_first)
+    hits = sorted((h for _, hs in groups for h in hs), key=resolve_step)
     first = [f"OK · def {word} · {n} hit{'s' if n > 1 else ''} ({counts})", "", hit_head(hits[0]), hits[0][2]]
     rest = []
     for h in hits[1:]:
@@ -545,7 +549,7 @@ def hud_cmd(rest, shell=None):
 def skill_lines():
     """(first screen, rest) of the SKILL text: shown by SKILL, and sent to the agent as its rules."""
     first = ["OK · SKILL · aum",
-             "lookup  private > user > man (2-4 letters) > public > proposal > accepted",
+             "lookup  core > private > public > man (2-4 letters) > loanword > proposal > accepted",
              "dwim    1-3 AUM words: act on the best reversible reading, name it in one line",
              "⏎       Enter or . runs the suggested next command",
              "marks   alone: . approve · .. double · ... triple, the item just before",
@@ -559,7 +563,7 @@ def skill_lines():
             "//      aside: the line is for the agent, not for aum",
             "define  WORD -> meaning: a private word in ~/.config/aum/words.md; def shows it first",
             "pr      pr WORD: share a private word as a draft PR (shows the diff, asks y/N; never <PRIVATE)",
-            "tiers   core (fixed: . .. ... d q //) · user (words.md) · local · public (dictionary)",
+            "tiers   core (fixed: . .. ... d q // Public case) · private (yours) · public · proposal · accepted",
             "RESTART recover handoff and current state after a break; check usage; resume next authorized action when available; no paid extra usage",
             "agent   other lines (2+ words): $AUM_AGENT / claude -p / codex exec, one turn",
             "spec    aum-data/spec.md, resolution.md, grammar.md (Lisp form)"]

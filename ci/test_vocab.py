@@ -10,6 +10,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AUM = os.path.join(REPO, "aum", "aum.py")
 sys.path.insert(0, os.path.join(REPO, "aum"))
 sys.dont_write_bytecode = True
+SAFE_HOME = tempfile.mkdtemp(prefix="aum-vocab-safe-")
+os.environ["AUM_HOME"] = SAFE_HOME  # in-process calls too: never the real ~/.config/aum
 CLEAR = ("AUM_ROOT", "CHATSH_ROOT", "CHATSH_HISTORY", "AUM_LOCAL", "AUM_HOME", "XDG_CONFIG_HOME", "AUM_HISTFILE",
          "AUM_AGENT", "AUM_GH", "AUM_SPEC_REPO", "APPDATA")
 
@@ -240,6 +242,37 @@ class Vocab(unittest.TestCase):
             os.environ.clear()
             os.environ.update(saved)
 
+    # ticket 5: core
+
+    def test_core_define_fails(self):
+        import aum_define
+        self.assertEqual(aum_define.define_local(self.root, "// -> x", "//", "x")[0], "FAIL")  # typed, // is the aside
+        for line in (". -> ok", "d -> delete", "q: query", "case -> ignore case", "Public: x"):
+            rc, out, _ = self.aum(line)
+            self.assertEqual(rc, 2, (line, out))
+            self.assertIn("core word: fixed for everyone, can't be redefined, not even privately", out)
+        rc, out, _ = self.aum("propose d: delete")
+        self.assertEqual(rc, 2, out)
+        self.assertIsNone(self.private("words.md"))
+        self.assertIsNone(self.private("proposals.md"))
+
+    def test_core_first_in_def(self):
+        self.write_private("- **q**: query (typed by hand)\n")
+        rc, out, _ = self.aum("def", "q")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("· core (fixed for everyone) · resolve 1", out.splitlines()[2])
+        rc, out, _ = self.aum("def", "//")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("· core (fixed for everyone) · resolve 1", out.splitlines()[2])
+
+    def test_core_is_one_set(self):
+        import aum_define, aum_alias
+        self.assertEqual(set(aum_define.CORE_WORDS), set(aum_define.CORE))
+        self.assertIn("core word", aum_alias.bad_name("case") or "")
+
 
 if __name__ == "__main__":
-    unittest.main(verbosity=1)
+    try:
+        unittest.main(verbosity=1)
+    finally:
+        shutil.rmtree(SAFE_HOME, ignore_errors=True)

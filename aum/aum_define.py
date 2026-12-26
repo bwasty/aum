@@ -26,13 +26,14 @@ FORK_REMOTE = "aum-fork"
 
 def parse_define(line, reserved=()):
     """(word, meaning) for 'WORD -> meaning' or 'WORD: meaning', else None. The colon form needs a space after the
-    colon (so 'def:b' and 'HEAD:arg' stay commands) and a WORD that is not a command word."""
+    colon (so 'def:b' and 'HEAD:arg' stay commands) and a WORD that is not a command word (a core word is let
+    through, so its define fails loudly)."""
     s = line.strip()
     m = ARROW_RE.match(s)
     if m and not m.group(1).startswith("-"):
         return m.group(1), m.group(2).strip()
     m = COLON_RE.match(s)
-    if m and m.group(1) not in reserved and m.group(1).rstrip("?") not in reserved:
+    if m and (m.group(1) in CORE or (m.group(1) not in reserved and m.group(1).rstrip("?") not in reserved)):
         return m.group(1), m.group(2).strip()
     return None
 
@@ -141,14 +142,26 @@ def set_entry(root, word, new_line):
     return bool(at)
 
 
-CORE_WORDS = (".", "..", "...", "d", "q", "//")
+# core: public words fixed for everyone (Factor's core root). The one set every safeguard reads: define, propose,
+# accept, alias, def (resolve step 1). Marks, drop, quit, aside, the Public rule and case (vocabularies.md).
+CORE = frozenset({".", "..", "...", "d", "q", "//", "Public", "public", "case"})
+CORE_WORDS = tuple(sorted(CORE))  # the old name, for callers outside this repo
+
+
+def is_core(word):
+    return word in CORE
+
+
+def core_fail(verb, word):
+    return "FAIL", (f"FAIL · {verb} {word} · core word: fixed for everyone, can't be redefined, not even privately"
+                    " (pick another word)")
 
 
 def define_local(root, line, word, meaning, now=None):
     """Store WORD locally; a second define of the same WORD (case-exact) replaces the first. (code, text).
-    Core words (approval marks, drop, quit, aside) are fixed: a define of one fails, nothing is written."""
-    if word in CORE_WORDS:
-        return "FAIL", f"FAIL · define {word} · core word, fixed (like regex metacharacters); pick another word"
+    Core words (CORE: marks, drop, quit, aside, Public, case) are fixed: a define of one fails, nothing is written."""
+    if is_core(word):
+        return core_fail("define", word)
     now = now or datetime.datetime.now()
     new = {"word": word, "when": now.strftime("%Y-%m-%d %H:%M"), "line": line.strip(), "meaning": meaning}
     try:
@@ -222,8 +235,8 @@ def proposal_hits(word):
 
 def propose(word, reading, now=None, by=None):
     """An agent's reading of WORD -> <home>/proposals.md (append only, labelled). (code, text)."""
-    if word in CORE_WORDS:
-        return "FAIL", f"FAIL · propose {word} · core word, fixed; nothing to propose"
+    if is_core(word):
+        return core_fail("propose", word)
     now = now or datetime.datetime.now()
     by = (by or os.environ.get("AUM_PROPOSER") or "agent").replace("(", "").replace(")", "").replace(",", "")
     p = home_file("proposals.md")

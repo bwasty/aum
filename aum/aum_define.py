@@ -152,6 +152,129 @@ def local_hits(root, word):
             for e in read_local(root) if e["word"] == word]
 
 
+# --- proposals and accepted readings: <home>/proposals.md, <home>/accepted.md --------------------------------
+
+PROPOSALS_HEAD = ("# Proposals: an agent's readings of your words (never rules; `accept WORD` moves one to words.md, "
+                  "`reject WORD` drops it)\n")
+ACCEPTED_HEAD = "# Accepted readings: one `WORD: reading (date)` per line; the last line wins\n"
+PROPOSAL_RE = re.compile(r"^- \*\*(.+?)\*\* \(proposal, ([^,()]+), ([^()]+?)\): (.*)$")
+PROPOSE_RE = re.compile(r"^(\S+?):\s+(\S.*)$")
+VOCAB_WORDS = ("propose", "accept", "reject")
+
+
+def _lines(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read().splitlines()
+    except OSError:
+        return None
+
+
+def _write_lines(path, lines):
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("".join(l + "\n" for l in lines))
+
+
+def _append_line(path, head, line):
+    """Append one line; a new file starts with HEAD and a blank line."""
+    lines = _lines(path)
+    if lines is None:
+        lines = [head.rstrip("\n"), ""]
+    _write_lines(path, lines + [line])
+
+
+def read_proposals():
+    """[{word, when, by, reading, n}] from <home>/proposals.md, in file order."""
+    out = []
+    for i, l in enumerate(_lines(home_file("proposals.md")) or []):
+        m = PROPOSAL_RE.match(l)
+        if m:
+            out.append({"word": m.group(1), "when": m.group(2), "by": m.group(3).strip(), "reading": m.group(4),
+                        "n": i + 1})
+    return out
+
+
+def proposal_hits(word):
+    """def WORD, resolve step 'proposal': private proposals, the newest first; always labelled, never a rule."""
+    rel = show_path(home_file("proposals.md"))
+    return [(f"{rel}:{p['n']}", f"proposal (private, {p['by']} {p['when']}; not a rule; accept {word})",
+             f"**{p['word']}** {p['reading']}") for p in reversed(read_proposals()) if p["word"] == word]
+
+
+def propose(word, reading, now=None, by=None):
+    """An agent's reading of WORD -> <home>/proposals.md (append only, labelled). (code, text)."""
+    if word in CORE_WORDS:
+        return "FAIL", f"FAIL · propose {word} · core word, fixed; nothing to propose"
+    now = now or datetime.datetime.now()
+    by = (by or os.environ.get("AUM_PROPOSER") or "agent").replace("(", "").replace(")", "").replace(",", "")
+    p = home_file("proposals.md")
+    try:
+        _append_line(p, PROPOSALS_HEAD, f"- **{word}** (proposal, {now.strftime('%Y-%m-%d %H:%M')}, {by}): {reading}")
+    except OSError as e:
+        return "FAIL", f"FAIL · propose {word} · {e}"
+    n = sum(1 for e in read_proposals() if e["word"] == word)
+    return "OK", (f"OK · propose {word} · proposal +1 (not a rule) · {n} for {word} · {show_path(p)}\n"
+                   f"⏎ accept {word}")
+
+
+def _drop_proposals(word):
+    p = home_file("proposals.md")
+    lines = _lines(p) or []
+    ms = [PROPOSAL_RE.match(l) for l in lines]
+    keep = [l for l, m in zip(lines, ms) if not (m and m.group(1) == word)]
+    if len(keep) != len(lines):
+        _write_lines(p, keep)
+    return len(lines) - len(keep)
+
+
+def accept(root, word, now=None):
+    """accept WORD: the newest proposal for WORD -> words.md ("(accepted <date>)"), one line in accepted.md, and
+    WORD's proposals are dropped. (code, text)."""
+    now = now or datetime.datetime.now()
+    ps = [p for p in read_proposals() if p["word"] == word]
+    if not ps:
+        return "PARTIAL", f"PARTIAL · accept {word} · no proposal for {word} (propose {word}: reading)"
+    reading, day = ps[-1]["reading"], now.strftime("%Y-%m-%d")
+    code, text = define_local(root, f"accept {word}", word, f"{reading} (accepted {day})", now)
+    if code != "OK":
+        return code, text.replace("define", "accept", 1)
+    try:
+        _append_line(home_file("accepted.md"), ACCEPTED_HEAD, f"{word}: {reading} ({day})")
+        n = _drop_proposals(word)
+    except OSError as e:
+        return "FAIL", f"FAIL · accept {word} · {e}"
+    return "OK", (f"OK · accept {word} · words.md +1 · accepted.md +1 · proposals -{n}\n"
+                   f"**{word}** {reading} (accepted {day})\n⏎ pr {word}")
+
+
+def reject(word):
+    """reject WORD: drop WORD's proposals. (code, text)."""
+    try:
+        n = _drop_proposals(word)
+    except OSError as e:
+        return "FAIL", f"FAIL · reject {word} · {e}"
+    if not n:
+        return "PARTIAL", f"PARTIAL · reject {word} · no proposal for {word}"
+    return "OK", f"OK · reject {word} · proposals -{n}"
+
+
+def vocab_command(root, line):
+    """propose WORD: reading · accept WORD · reject WORD. (code, text), or None if LINE is none of these."""
+    head, _, rest = line.strip().partition(" ")
+    rest = rest.strip()
+    if head not in VOCAB_WORDS:
+        return None
+    if head == "propose":
+        m = PROPOSE_RE.match(rest)
+        if not m:
+            return "FAIL", "FAIL · propose · propose WORD: reading"
+        return propose(m.group(1), m.group(2).strip())
+    if not rest or " " in rest:
+        return "FAIL", f"FAIL · {head} · {head} WORD (one word, case-exact)"
+    return accept(root, rest) if head == "accept" else reject(rest)
+
+
 # --- pr: one commit on aum-define/<date>, one draft PR per day -------------------------------------
 
 class Fail(Exception):

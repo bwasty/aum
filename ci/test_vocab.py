@@ -84,5 +84,46 @@ class Vocab(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(self.root, "local", "words.md")))
 
 
+    # ticket 2: proposals, accept, reject
+
+    def test_propose_accept(self):
+        rc, out, _ = self.aum("propose ZAP: delete the scratch branch")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("proposal +1 (not a rule)", out)
+        self.assertIn("- **ZAP** (proposal, ", self.private("proposals.md"))
+        self.assertIsNone(self.private("words.md"))
+        rc, out, _ = self.aum("def", "ZAP")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("· proposal (private", out.splitlines()[2])
+        self.assertIn("not a rule", out)
+        rc, out, _ = self.aum("accept", "ZAP")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("(accepted ", self.private("words.md"))
+        self.assertRegex(self.private("accepted.md"), r"\nZAP: delete the scratch branch \(\d{4}-\d\d-\d\d\)\n")
+        self.assertNotIn("**ZAP**", self.private("proposals.md"))
+        rc, out, _ = self.aum("def", "ZAP")
+        self.assertIn("private (yours", out.splitlines()[2])
+
+    def test_dot_after_propose_accepts(self):
+        self.aum("propose ZAP: delete the scratch branch")
+        rc, out, _ = self.aum(".")
+        self.assertEqual(rc, 0, out)
+        self.assertTrue(out.startswith("OK · accept ZAP"), out)
+
+    def test_reject(self):
+        self.aum("propose ZAP: one")
+        self.aum("propose ZAP: two")
+        self.aum("propose KEEP: three")
+        rc, out, _ = self.aum("reject", "ZAP")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("proposals -2", out)
+        text = self.private("proposals.md")
+        self.assertNotIn("**ZAP**", text)
+        self.assertIn("**KEEP**", text)
+        self.assertIsNone(self.private("words.md"))
+        rc, out, _ = self.aum("accept", "ZAP")
+        self.assertEqual(rc, 1, out)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

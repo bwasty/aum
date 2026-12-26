@@ -71,7 +71,7 @@ DICT_V0 = "dictionary-v0.md"
 DICT_LOG = "dictionary-log.md"
 DICT_TARGET = 100
 TASKS = "TASKS.md"
-ACCEPTED = "accepted.md"  # resolve step 5; optional, no store yet
+ACCEPTED = "accepted.md"  # last resolve step: <home>/accepted.md (accept WORD writes it); a legacy one in the data too
 HISTFILE = os.path.expanduser(os.environ.get("AUM_HISTFILE", "~/.aum_history"))
 PROMPT = "aum> "
 EXIT_CODES = {"OK": 0, "PARTIAL": 1, "FAIL": 2}
@@ -428,25 +428,28 @@ ACCEPTED_RE = re.compile(r"^\s*(?:[-*]\s+)?`?([^\s:`]+)`?:\s+(.+?)\s*$")
 
 
 def accepted_entries():
-    """[(line_no, word, reading, date)] from notes/aum/accepted.md: one 'WORD: reading (date)' per line, if the
-    file exists. There is no store yet; aum only reads it and never creates it."""
+    """[(where, word, reading, date)]: one 'WORD: reading (date)' per line, from a legacy accepted.md in the data
+    folder, then <home>/accepted.md (written by accept WORD). The last line wins."""
     out = []
-    for n, l in enumerate((read(ACCEPTED) or "").splitlines(), 1):
-        m = ACCEPTED_RE.match(l)
-        if m and not l.lstrip().startswith("#"):
-            d = re.search(r"\(([^()]*)\)$", m.group(2))
-            out.append((n, m.group(1), m.group(2), d.group(1) if d else None))
+    home = aum_define.home_file(ACCEPTED)
+    for path, text in ((ACCEPTED, read(ACCEPTED)), (aum_define.show_path(home), "\n".join(aum_define._lines(home) or []))):
+        for n, l in enumerate((text or "").splitlines(), 1):
+            m = ACCEPTED_RE.match(l)
+            if m and not l.lstrip().startswith("#"):
+                d = re.search(r"\(([^()]*)\)$", m.group(2))
+                out.append((f"{path}:{n}", m.group(1), m.group(2), d.group(1) if d else None))
     return out
 
 
 def accepted_hits(word):
-    return [(f"accepted.md:{n}", f"accepted ({d or 'undated'})", f"{w}: {r}")
-            for n, w, r, d in reversed(accepted_entries()) if w == word]
+    return [(where, f"accepted ({d or 'undated'})", f"{w}: {r}")
+            for where, w, r, d in reversed(accepted_entries()) if w == word]
 
 
 RESOLVE = (("his", "your words"), ("man", "man page"), ("loanword", "loanword"), ("mine", "proposal, mine"),
            ("accepted", "last accepted"))
 STEP = {k: i + 1 for i, (k, _) in enumerate(RESOLVE)}
+STEP["proposal"] = STEP["mine"]  # private proposals.md, before the public (proposal) entries (source order)
 
 
 def resolve_step(hit):
@@ -467,6 +470,8 @@ def hit_head(hit):
         tier = "system (man page)"
     elif kind in ("accepted", "loanword"):
         tier = "accepted" if kind == "accepted" else "public"
+    elif kind == "proposal":
+        tier = hit[1]  # proposal (private, by, when; not a rule; accept WORD)
     elif kind == "mine":
         tier = "proposal"
     elif kind == "his":
@@ -493,11 +498,12 @@ def define(rest):
     word = rest.strip()
     if not word:
         return "FAIL", "FAIL · def · needs a word: def WORD (case-sensitive)"
-    groups = [("private", aum_define.local_hits(ROOT, word)), ("words.md", glossary_hits(word)),
+    groups = [("private", aum_define.local_hits(ROOT, word)), ("proposals", aum_define.proposal_hits(word)),
+              ("words.md", glossary_hits(word)),
               ("grammar.md", grammar_hits(word)), ("man", man_hits(word)),
               ("dictionary", dict_hits(word)), ("accepted", accepted_hits(word))]
     n = sum(len(h) for _, h in groups)
-    counts = " · ".join(f"{g} {len(h)}" for g, h in groups if h or g not in ("man", "accepted", "private"))
+    counts = " · ".join(f"{g} {len(h)}" for g, h in groups if h or g not in ("man", "accepted", "private", "proposals"))
     if not n:
         alt = other_cases(word)
         return "PARTIAL", (f"PARTIAL · def {word} · no hits ({counts})"
@@ -605,6 +611,10 @@ AUM_HELP.update({"alias": "alias · alias W=VALUE · alias W: bash-style aliases
                           "local/aliases (gitignored); core words can't be aliased; !W runs the command W",
                  "unalias": "unalias W: remove an alias (a built-in is masked in local/aliases)",
                  "/t": "/t LEVEL: directive prefix for agent turns; without a backend it is noted"})
+AUM_HELP.update({"propose": "propose WORD: reading: an agent's reading -> <home>/proposals.md (append only, labelled, "
+                            "never a rule); . / Enter on the suggestion accepts it",
+                 "accept": "accept WORD: the newest proposal -> your words.md with (accepted <date>), + accepted.md",
+                 "reject": "reject WORD: drop WORD's proposals (d doesn't: d is the stack's drop)"})
 AUM_HELP["define"] = ("WORD -> meaning or WORD: meaning: a private word in <home>/words.md ($AUM_HOME, else "
                       "$XDG_CONFIG_HOME/aum or ~/.config/aum; %APPDATA%\\aum on Windows), never the public glossary")
 REGISTERS = {"A", "U", "M", "A/U", "A/M", "U/M", "A/U/M", "AA"}
@@ -1038,6 +1048,11 @@ class Shell:
         r = self.unix(s)
         if r:
             return r
+        v = aum_define.vocab_command(ROOT, s)  # propose WORD: reading · accept WORD · reject WORD
+        if v:
+            m = re.search(r"^⏎ (.+)$", v[1], re.M)
+            self.cmd_next = m.group(1).strip() if m else None  # after propose: . / Enter = accept WORD
+            return self.done(*v, s)
         d = aum_define.parse_define(s, command_words() | {"aum", "AUM"})
         if d:
             code, text = aum_define.define_local(ROOT, s, *d)
@@ -1078,6 +1093,8 @@ class Shell:
             code, text = fn(rest, self) if fn is hud_cmd else fn(rest)
             m = re.search(r"\(case carries meaning; (def \S+)\)", text) if fn is define else None
             self.cmd_next = m.group(1) if m else None  # suggestion source 3: the command names its next step
+            if fn is define and code == "OK" and "· proposal (private" in text.split("\n", 3)[2]:
+                self.cmd_next = f"accept {rest.strip()}"  # the top hit is a private proposal: . / Enter accepts it
             return self.done(code, text, s)
         if word.lower() in {"summary", "def", "hud"}:
             alt = [w for w in AUM_WORDS if w.lower() == word.lower()]
@@ -1141,7 +1158,7 @@ def command_words():
     """What the first word can be: chat-shell commands and aliases (both registers), the aum words, C and )))."""
     return (set(chatsh.COMMANDS) | {c.lower() for c in chatsh.ROUTABLE} | set(chatsh.ALIASES)
             | {a.lower() for a in chatsh.ALIASES} | set(AUM_WORDS) | {"C", ")))"}
-            | {word.split()[0] for word in WORKFLOW_HELP} | {"DERIVE?", "ADOPT", "RESTART", "pr", "alias", "unalias", "/t"})
+            | {word.split()[0] for word in WORKFLOW_HELP} | {"DERIVE?", "ADOPT", "RESTART", "pr", "alias", "unalias", "/t"} | set(aum_define.VOCAB_WORDS))
 
 
 def term_words():

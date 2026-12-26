@@ -1,6 +1,6 @@
 # AUM primary dictionary
 
-Version: 1.0.0
+Version: 1.1.0
 
 3–4-letter AUM words, starter set with standard meanings. UPPER and lower case are separate entries.
 Tags: `sh` shell command · `git` git subcommand · `acro` IT acronym or loanword (resolve step 3) · `AUM` AUM word.

@@ -1,6 +1,6 @@
 # AUM core spec
 
-Version: 1.0.0
+Version: 1.1.0
 Status: starter
 
 AUM (ASCII Ursprache) is a terse command language for talking to coding agents and to the `aum` shell.

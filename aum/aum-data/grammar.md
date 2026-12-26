@@ -1,6 +1,6 @@
 # AUM grammar, Lisp form
 
-Version: 1.0.0
+Version: 1.1.0
 Status: starter
 
 One top-level form per rule. Add your own forms; `;his` after a form marks it as yours (the glossary owner's), `;mine` as an agent's proposal.

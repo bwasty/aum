@@ -31,7 +31,7 @@ you:    ->show // expecting: screenshot
 agent:  SHOW · [screenshot] · the toggle switches the theme
 ```
 
-`SPEC:` only writes the ticket. `->groom` asks you one question at a time until the spec and tickets are clear; `->impl` and `->show` carry it on, and `// expecting:` says what you want to see at the end. Chained on one line, `SPEC: dark mode toggle ->groom ->impl ->show` goes from idea to demo in a single prompt (grooming still asks its questions). Merging is yours.
+`SPEC:` only writes the ticket. `->groom` asks you one question at a time until the spec and tickets are clear; `->impl` and `->show` carry it on, and `// expecting:` says what you want to see at the end. Every stage works both ways: `->groom` takes the current item, `groom: #12` names one. Chained on one line, `SPEC: dark mode toggle ->groom ->impl ->show` goes from idea to demo in a single prompt (grooming still asks its questions). Merging is yours.
 
 ## Why AUM
 

@@ -37,3 +37,19 @@ load and memory ("OK · TOP / 0.02 0.07 0.04 / Mem: 16002 total · 974 used · �
 switches between the TOP PRIO task and Unix `top` with no visible cue, and uppercase vs lowercase makes no difference.
 `help` lists "TOP  top per page: show one, the rest via MORE", which matches neither. Expected: `TOP` always shows the
 TOP PRIO task (as in `summary`), lowercase `top` stays load and memory (man-page tier), and `help` says so.
+
+# 9 [idea] Hebrew transliteration as an AUM layer beyond PIE
+Seen 2026-12-26 on worship-song subtitles. One line shows five layers: Hebrew script `אני כל כך אוהב אותך`, a Cyrillic
+transliteration `АНИ КОЛЬ КАХ ОhЭВ ОТХА`, a Russian gloss `(я так люблю Тебя)`, a Latin transliteration
+`ANI KOL KACH OHEV OTCHA` and an English gloss `(so much, love You)`. This is the same stacking as AUM: a dense
+source form, a romanized ASCII form and a meaning line. But Hebrew is Semitic, so it takes the idea past the
+Proto-Indo-European (PIE) realm AUM has assumed so far (AUM as the computable counterpart of Vedic Sanskrit, formal
+and natural at once).
+Why it fits:
+- Roots. Hebrew builds words from consonant roots (א-ה-ב, '-h-b, love → `ohev`) poured into fixed patterns, much like
+  Sanskrit dhātus. That maps cleanly onto short AUM words plus modifiers.
+- Abjad. The script writes consonants and leaves vowels optional, like terse AUM words (`DF`, `DU`, `ST`).
+- Lossy alphabets. The Cyrillic line has to borrow Latin `h` (`ОhЭВ`) because Cyrillic has no /h/, which is the same
+  pressure ASCII puts on AUM.
+Open questions: does AUM want a declared transliteration scheme (one ASCII spelling per source word), a root+pattern
+rule in grammar.md, or only a note in spec.md? Any other non-PIE languages to check (Arabic, Chinese radicals)?

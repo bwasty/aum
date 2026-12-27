@@ -8,7 +8,7 @@ This folder is one drop-in Agent Skill (works in Codex and Claude Code):
 
 - `SKILL.md`: the skill
 - `LICENSE`: 0BSD
-- `aum.py` with `chatsh.py`, `aum_define.py`, `aum_unix.py`, `aum_alias.py`: the AUM shell, Python 3.9+, stdlib only
+- `aum.py` with `chatsh.py`, `aum_define.py`, `aum_unix.py`, `aum_alias.py`: the aum CLI, Python 3.9+, stdlib only
 - `aum` / `aum.cmd`: launchers (POSIX shell / Windows)
 - `aum-data/`: the public vocabulary: `spec.md`, `grammar.md` (Lisp form), `words.md` (shared words),
   `resolution.md`, `vocabularies.md`, `dictionary.md`, `TASKS.md`
@@ -30,7 +30,7 @@ Then type `aum` (or `AUM SKILL`) to the agent. Your own words go in your private
 `dictionary.md` (your dictionary table, searched before the public one),
 `TASKS.md` (your task list; `$AUM_TASKS` overrides) and `SKILL.md` (your agent rules); any of its files may be a
 symlink to a file you already keep (writes go through to the target), and a `words.md` that starts with
-`<PRIVATE` and never closes it is private as a whole. `$AUM_ROOT` points the shell at another data folder.
+`<PRIVATE` and never closes it is private as a whole. `$AUM_ROOT` points the CLI at another data folder.
 
 **Optional global install** (symlink into your PATH):
 

@@ -56,7 +56,7 @@ agent  Public: please confirm in words.</pre>
   <div class="chain">
     <div class="hop"><b>You</b><small>chat window, terminal or phone app</small></div>
     <div class="hop"><b>Skill</b><small>SKILL.md tells the agent: run aum first, then reply</small></div>
-    <div class="hop"><b>aum</b><small>the shell: your words, grammar, commands. No model.</small></div>
+    <div class="hop"><b>aum</b><small>the CLI: your words, grammar, commands. No model.</small></div>
     <div class="hop"><b>Files</b><small>words.md, grammar.md, dictionary, TASKS: yours and public</small></div>
     <div class="hop"><b>Agent</b><small>only for sentences and stages (spec, impl, show)</small></div>
   </div>
@@ -68,11 +68,12 @@ agent  Public: please confirm in words.</pre>
   <p class="lede"><span class="tag rel">released</span> ships in the skill zip · <span class="tag dev">dev</span> lives in the development repo, not in the release yet · <span class="tag proto">prototype</span> works, still rough.</p>
   <div class="layers">
     <article class="layer"><span class="tag rel">released</span><h3>The skill</h3>
-      <p>One folder for Claude Code and Codex. <code>SKILL.md</code> makes any chat agent run the aum shell first and relay its answer verbatim, then apply the rules: marks, case, DWIM, and words before anything public.</p>
+      <p>One folder for Claude Code and Codex. <code>SKILL.md</code> makes any chat agent run the aum CLI first and relay its answer verbatim, then apply the rules: marks, case, DWIM, and words before anything public.</p>
       <pre>~/.claude/skills/aum/   ~/.codex/skills/aum/</pre></article>
-    <article class="layer"><span class="tag rel">released</span><h3>aum, the shell</h3>
+    <article class="layer"><span class="tag rel">released</span><h3>aum, the CLI</h3>
       <p><code>aum.py</code>: the deterministic core. Resolves a word through core words, your words, the public words and grammar, man pages and loanwords, then proposals. Same answer every time; no model involved.</p>
-      <pre>aum s · aum def LGTM · aum summary · aum n</pre></article>
+      <pre>aum s · aum def LGTM · aum summary · aum n
+aum          (no words: a REPL, like claude or codex)</pre></article>
     <article class="layer"><span class="tag rel">released</span><h3>Commands</h3>
       <p><code>chatsh.py</code>: the command table underneath (LS, RG, DIFF, LOG, SHOW, HELP, MORE). Read-only by construction: there is no code path to a public action.</p>
       <pre>aum LS · aum RG word · aum DIFF · aum MORE</pre></article>
@@ -89,14 +90,19 @@ aum accept GOAL · aum pr SHIP</pre></article>
     <article class="layer"><span class="tag rel">released</span><h3>Stages</h3>
       <p>One principle for every work step: <code>verb: target</code> names an item, <code>-&gt;verb</code> takes the current one. <code>spec:</code> only writes a ticket; <code>groom</code> asks one question at a time; <code>impl</code> ends at a PR; <code>show</code> at something you can look at. Never merges.</p>
       <pre>spec: x -&gt;groom -&gt;impl -&gt;show</pre></article>
+    <article class="layer"><span class="tag dev">dev</span><h3>aumsh, the shell</h3>
+      <p>A shell in the sense of bash or fish: you start it from your terminal, and every AUM line turns into one visible bash line that runs when you press Enter. <code>d</code> drops it. Deterministic, no model; destructive commands need <code>confirm</code>. The long-term idea: a shell you could log in with.</p>
+      <pre>$ aumsh
+aum$ git st   → git status --short --branch
+aum$ du       → du -sk ./*/ | sort -rn | head -5</pre></article>
     <article class="layer"><span class="tag dev">dev</span><h3>Workbench</h3>
-      <p><code>aum ui</code>: a local web view of the shell on your machine, bound to 127.0.0.1. It is also the host the phone app talks to.</p>
+      <p><code>aum ui</code>: a local web view of the CLI on your machine, bound to 127.0.0.1. It is also the host the phone app talks to.</p>
       <pre>aum ui → http://127.0.0.1:8765</pre></article>
     <article class="layer"><span class="tag proto">prototype</span><h3>The phone app</h3>
       <p>A Telegram-style chat with aum. <b>Android:</b> a small APK (debug build, sideloaded). <b>iPhone/iPad:</b> a web app, Add to Home Screen, no store and no fees. Offline it runs a demo that answers like the CLI; live, it talks to your own Workbench.</p>
       <pre><a href="app/">bwasty.github.io/aum/app</a>  (demo)</pre></article>
     <article class="layer"><span class="tag proto">prototype</span><h3>Local model (experiment)</h3>
-      <p>A small local model (2B, via Ollama) for the gap between the shell and the big agent: typos and near-miss words. Measured at about 10× the direct path and exact on simple shortcuts; not wired into the release.</p>
+      <p>A small local model (2B, via Ollama) for the gap between the CLI and the big agent: typos and near-miss words. Measured at about 10× the direct path and exact on simple shortcuts; not wired into the release.</p>
       <pre>direct ~40 ms · local model ~400 ms</pre></article>
   </div>
 </section>

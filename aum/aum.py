@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""aum: the AUM shell. Rules: SKILL.md and aum-data/spec.md.
+"""aum: the AUM command-line tool (one-shot, or a REPL with no arguments). Rules: SKILL.md and aum-data/spec.md.
 
   aum                 REPL, prompt 'aum> ', HUD line above it, readline history in ~/.aum_history
   aum status          Git working tree status

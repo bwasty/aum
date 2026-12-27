@@ -573,13 +573,17 @@ def next_view(args):
         text = open(p, encoding="utf-8").read()
     except OSError:
         return "FAIL", "TASKS.md missing"
-    items = re.findall(r"^# (\d+[a-z]?) \[([^\]]*)\]\s*(.*)$", text, re.M)
-    out = []
-    for key, label in NEXT_STATES:
-        for num, state, title in items:
-            st = state.upper()
-            if st.startswith(key):
-                out.append(f"#{num} · {label} · {title[:60]}")
+    try:  # the TASKS adapters: DEMO / RUNNING / NEXT first, else the open tasks by priority (any board format)
+        import aum_tasks
+        out = [f"#{i.id} · {label} · {i.title[:60]}" for label, i in aum_tasks.next_items(aum_tasks.parse(text)[1])]
+    except ImportError:
+        items = re.findall(r"^# (\d+[a-z]?) \[([^\]]*)\]\s*(.*)$", text, re.M)
+        out = []
+        for key, label in NEXT_STATES:
+            for num, state, title in items:
+                st = state.upper()
+                if st.startswith(key):
+                    out.append(f"#{num} · {label} · {title[:60]}")
     if not out:
         return "OK", "nothing open"
     if len(out) > 1:

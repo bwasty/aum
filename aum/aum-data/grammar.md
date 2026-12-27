@@ -1,6 +1,6 @@
 # AUM grammar: surface syntax + rules
 
-Version: 1.3.0
+Version: 1.3.1
 Status: starter
 
 ## Surface syntax (EBNF, W3C notation)
@@ -18,6 +18,7 @@ fields  ::= field (":" field)+               /* proposal: verb:term:value */
 field   ::= word ("." word)*                 /* proposal: "." = space inside a field */
 chain   ::= (head text)? ("->" word)+ expect? /* spec: x ->groom ->impl ->show; head = verb: target */
 expect  ::= "// expecting: " text            /* the artefact that ends the stage */
+ticket  ::= [A-Z][A-Z0-9]{1,9} "-" [0-9]+    /* ABC-123: an issue-tracker id, never a defined word */
 word    ::= [A-Za-z0-9_/-]+                  /* UPPER and lower are different words */
 text    ::= [^#xA]*
 ```
@@ -102,6 +103,8 @@ One top-level form per rule. Add your own forms; `;his` after a form marks it as
   (impl  (expecting mr-pr-link))            ; on a branch, with tests
   (show  (expecting dev-server screenshot pdf-open))
   (board New Ready-for-Dev In-Development Done))
+ (ticket (id "ABC-123") (resolve tracker-via-agent) (writes need-words)) ; aum holds no tracker: PARTIAL, the agent's tool answers
+ (no-board (TOP NEXT TASKS) (resolve tracker-via-agent)) ; no TASKS.md anywhere: open tickets, most important first
  ("// expecting:" artefact)                 ; the result that ends the stage
  (LOOP
   (loop   until-done-or-cap)                ; lowercase: a literal repeat

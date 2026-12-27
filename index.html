@@ -32,7 +32,7 @@
 
 <section class="hero">
   <div>
-    <div class="kicker">ASCII Ursprache · v1.3.0</div>
+    <div class="kicker">ASCII Ursprache · v1.3.1</div>
     <h1>Talk to your agent like a <em>shell</em>.</h1>
     <p>A few keystrokes, and it does what you mean: <code>s</code> for status, <code>n</code> for the next task, <code>.</code> to approve. Your own words in plain files. Anything public still needs a sentence from you.</p>
     <a href="#install">Install the skill</a>
@@ -88,7 +88,7 @@ aum accept GOAL · aum pr SHIP</pre></article>
       <p>Two halves: the surface syntax in EBNF (formal: what can be written) and the rules in Lisp (structured: what it means). Your private grammar layers on top of the public one.</p>
       <pre>(approve ("." 1) (".." 2) (never-replaces words))</pre></article>
     <article class="layer"><span class="tag rel">released</span><h3>Stages</h3>
-      <p>One principle for every work step: <code>verb: target</code> names an item, <code>-&gt;verb</code> takes the current one. <code>spec:</code> only writes a ticket; <code>groom</code> asks one question at a time; <code>impl</code> ends at a PR; <code>show</code> at something you can look at. Never merges.</p>
+      <p>One principle for every work step: <code>verb: target</code> names an item, <code>-&gt;verb</code> takes the current one. <code>spec:</code> only writes a ticket; <code>groom</code> asks one question at a time; <code>impl</code> ends at a PR; <code>show</code> at something you can look at. Never merges. Ticket ids (<code>ABC-123 -&gt;groom</code>) go to your issue tracker through your agent's own tool.</p>
       <pre>spec: x -&gt;groom -&gt;impl -&gt;show</pre></article>
     <article class="layer"><span class="tag rel">released</span><h3>aumsh, the shell</h3>
       <p>A shell in the sense of bash or fish: you start it from your terminal, and every AUM line turns into one visible bash line that runs when you press Enter. <code>d</code> drops it. Deterministic, no model; destructive commands need <code>confirm</code>. The long-term idea: a shell you could log in with.</p>

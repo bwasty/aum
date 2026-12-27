@@ -14,6 +14,19 @@ How a word is read. Grammar form: `(resolve first-hit …)` in `grammar.md`. The
 
 After these, `aum def` also lists plain dictionary rows (standard meanings) for reference.
 
+## Tracker fallback
+
+Two things are the issue tracker's, not the vocabulary's (grammar `(ticket …)`, `(no-board …)`):
+
+- **Ticket ids**: a message whose first word is `[A-Z][A-Z0-9]{1,9}-[0-9]+` (`ABC-123`), alone or with a stage
+  (`ABC-123 ->groom`, `groom: ABC-123`), returns `PARTIAL · ticket ABC-123 · ask the tracker …` and is never defined
+  as a word. A ticket-shaped word you did define (say `UTF-8`) resolves as that word.
+- **No board**: `TOP`, `NEXT` and `TASKS` read the first TASKS.md that exists: `$AUM_TASKS`, your private home, the
+  current repo (cwd up to the git root), the data folder. With none, they return `PARTIAL · … · no TASKS.md here`;
+  the starter list (`aum-data/TASKS.starter.md`) shows only with `TASKS starter`.
+
+aum never talks to a tracker and holds no token: the agent answers with its own tracker tool (SKILL.md).
+
 Overrides: a plain sentence from the user beats every rule here. An agent's reading never becomes a rule without the user's word.
 
 ## Execution

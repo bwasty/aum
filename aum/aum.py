@@ -368,15 +368,43 @@ def private_dict_hits(word):
 # --- TASKS.md -------------------------------------------------------------------------------------
 
 def tasks_file():
-    """(path, shown) of the task list in use ($AUM_TASKS > <home>/TASKS.md > the data's TASKS.md)."""
+    """(path, shown) of the board in use ($AUM_TASKS > <home>/TASKS.md > the repo's > the data's TASKS.md);
+    (None, 'none here') without one: TOP / NEXT / TASKS then hand off to the agent's tracker tool."""
     path, src = aum_define.tasks_path(ROOT)
+    if src == "none":
+        return None, "none here (TOP · NEXT · TASKS: ask the tracker; TASKS starter)"
     if src == "data":
         return path, TASKS
-    return path, f"{'$AUM_TASKS' if src == 'AUM_TASKS' else 'private'} · {aum_define.show_path(path)}"  # label first: cut
+    label = {"AUM_TASKS": "$AUM_TASKS", "private": "private", "repo": "repo"}[src]
+    return path, f"{label} · {aum_define.show_path(path)}"  # label first: cut
 
 
 def read_tasks():
-    return read(tasks_file()[0])  # an absolute path: os.path.join(ROOT, abs) is abs
+    p = tasks_file()[0]
+    return None if p is None else read(p)  # an absolute path: os.path.join(ROOT, abs) is abs
+
+
+BOARD_WORDS = {"TOP": "TOP", "t": "TOP", "T": "TOP", "NEXT": "NEXT", "next": "NEXT", "n": "NEXT",
+               "TASKS": "TASKS", "tasks": "TASKS"}  # lowercase top stays the literal top(1): load and memory
+
+
+def board_fallback(line):
+    """PARTIAL for TOP / NEXT / TASKS when no TASKS.md exists anywhere: the agent asks the tracker instead
+    (never an empty list, never the starter list). None when there is a board or LINE is another word."""
+    word = BOARD_WORDS.get(line.strip())
+    if word is None or tasks_file()[0] is not None:
+        return None
+    return "PARTIAL", f"PARTIAL · {word} · {aum_define.BOARD_HINT}"
+
+
+def ticket_fallback(line):
+    """PARTIAL for a ticket reference (ABC-123, ABC-123 ->groom, groom: ABC-123): aum holds no tracker and no
+    token; the agent's issue-tracker tool resolves it. A ticket-shaped word you defined resolves as that word."""
+    ref = aum_define.ticket_ref(line)
+    if ref is None or any(h for g, h in def_groups(ref[0]) if g not in ("grammar.md", "man")):
+        return None  # the public grammar's (ticket (id "ABC-123")) example is no definition
+    tid, stages = ref
+    return "PARTIAL", f"PARTIAL · ticket {tid}{' ' + stages if stages else ''} · {aum_define.TRACKER_HINT}"
 
 
 def top_task():
@@ -424,7 +452,8 @@ def summary(rest=""):
     if rest.strip():
         return "FAIL", f"FAIL · summary {rest.strip()} · summary [--all]"
     t = top_task()
-    top = cut(f"TOP         #{t[0]} {t[1]}") if t else "TOP         no open TOP PRIO task"
+    top = cut(f"TOP         #{t[0]} {t[1]}") if t else (
+        "TOP         no open TOP PRIO task" if tasks_file()[0] else "TOP         no TASKS.md here (ask the tracker)")
     return code, page_more([lines[0], top], lines[1:])
 
 
@@ -432,9 +461,9 @@ def status_lines():
     spec, gram = read(SPEC_V4), read(GRAMMAR)
     sv, gv = field(spec, "Version"), field(gram, "Version")
     dname, dn = dict_count()
-    tasks, (_, tasks_shown) = read_tasks(), tasks_file()
+    tasks, (tasks_path, tasks_shown) = read_tasks(), tasks_file()
     tops = top_prio()
-    found = [spec is not None, gram is not None, dname is not None, tasks is not None]
+    found = [spec is not None, gram is not None, dname is not None, tasks is not None or tasks_path is None]
     code = "OK" if all(found) else ("PARTIAL" if any(found) else "FAIL")
     pgram, pdict = private_grammar(), private_dict_rows()
     summary = (f"{code} · aum · spec-v4 {sv or '?'} · grammar {gv or '?'}{' + private' if pgram is not None else ''}"
@@ -467,8 +496,8 @@ def status_lines():
                        f"{aum_define.show_path(aum_define.home_file(DICT_V1))} (before the public one)"))
     gl = chatsh.glossary_entries()
     out.append(f"glossary    {len(gl)} entries" if gl else f"glossary    missing ({GLOSSARY})")
-    out.append(cut(f"tasks       {tasks_shown}" + ("" if tasks is not None else " · missing")))
-    if tasks is None:
+    out.append(cut(f"tasks       {tasks_shown}" + ("" if tasks is not None or tasks_path is None else " · missing")))
+    if tasks is None and tasks_path is not None:
         out.append("TOP PRIO    TASKS.md missing")
     for i, (tid, title, _) in enumerate(tops or [("", "none", "")] if tasks is not None else []):
         out.append(cut(("TOP PRIO    " if i == 0 else "            ") + (f"#{tid} " if tid else "") + title))
@@ -1152,6 +1181,9 @@ class Shell:
             return self.done(*aum_alias.command(ROOT, s), s)
         if s.split()[0] == "/t":
             return self.think(s)
+        f = ticket_fallback(s) or board_fallback(s)  # the tracker's: ticket ids, TOP/NEXT/TASKS without a board
+        if f:
+            return self.done(*f, s)
         g = aum_unix.guard(self, s)
         if g:
             m = re.search(r"^⏎ (.+)$", g[1], re.M)

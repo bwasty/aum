@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>aum</title>
+<!-- PWA (iPhone/iPad: Share → Add to Home Screen). Ignored by the Android WebView. -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,7 +18,8 @@
   html, body { margin:0; height:100%; font:16px/1.35 system-ui, Roboto, sans-serif; color:var(--ink); background:#fff; }
   .view { display:none; height:100%; flex-direction:column; }
   .view.on { display:flex; }
-  header { padding-top:max(10px, env(safe-area-inset-top)) !important; background:var(--bar); color:#fff; display:flex; align-items:center; gap:12px; padding:10px 12px; min-height:56px; }
+  header { background:var(--bar); color:#fff; display:flex; align-items:center; gap:12px; padding:10px 12px; min-height:56px;
+           padding-top:max(10px, env(safe-area-inset-top)); }
   header h1 { font-size:19px; margin:0; font-weight:600; }
   header .sub { font-size:13px; opacity:.85; }
   header .grow { flex:1; min-width:0; }
@@ -44,10 +46,11 @@
   #chips:empty { display:none; }
   .chip { flex:none; border:1px solid var(--accent); color:var(--accent); background:#fff; border-radius:16px; padding:5px 12px; font-size:14px; }
   .chip.sugg { background:var(--accent); color:#fff; font-weight:600; }
-  form#composer { padding-bottom:max(6px, env(safe-area-inset-bottom)) !important; display:flex; gap:6px; padding:6px 8px; background:#fff; border-top:1px solid #ddd; }
+  form#composer { display:flex; gap:6px; padding:6px 8px; background:#fff; border-top:1px solid #ddd; }
   #line { flex:1; border:0; font-size:17px; padding:10px 6px; outline:none; background:transparent; }
   #send { border:0; background:var(--accent); color:#fff; border-radius:50%; width:44px; height:44px; font-size:18px; }
-  #hint { font-size:12px; color:var(--dim); padding:0 12px 6px; background:#fff; }
+  #hint { font-size:12px; color:var(--dim); padding:0 12px 6px; background:#fff;
+          padding-bottom:max(6px, env(safe-area-inset-bottom)); }
   .pane { padding:16px; overflow-y:auto; }
   .pane label { display:block; font-size:14px; color:var(--accent); margin-bottom:4px; }
   .pane input { width:100%; font-size:16px; padding:10px; border:1px solid #ccc; border-radius:8px; }
@@ -96,6 +99,7 @@
       <li><b>USB:</b> on the Mac, <code>aum ui</code>, then <code>adb reverse tcp:8765 tcp:8765</code>. Host: <code>http://127.0.0.1:8765</code>.</li>
       <li><b>Tailscale:</b> on the Mac, <code>AUM_UI_ALLOW_HOST=&lt;mac&gt;.&lt;tailnet&gt;.ts.net aum ui</code>, then
         <code>tailscale serve --bg 8765</code>. Host: <code>https://&lt;mac&gt;.&lt;tailnet&gt;.ts.net</code>.</li>
+      <li><b>iPhone/iPad:</b> the same two commands, then open <code>https://&lt;mac&gt;.&lt;tailnet&gt;.ts.net/app/</code> in Safari → Share → Add to Home Screen. The host is the Mac that served the page.</li>
     </ul>
     <p>Demo mode works offline and answers exactly like the aum CLI for its offline words (HELP, TOP, MORE, def WORD, marks, a/d, q). Words that need the Mac say so. Nothing leaves the phone in demo mode.</p>
   </div>
@@ -103,144 +107,6 @@
 
 <script src="aum-demo-data.js"></script>
 <script src="aum-demo.js"></script>
-<script>
-"use strict";
-const $ = id => document.getElementById(id);
-const native = window.AumNative || null;           // null in a desktop browser: demo mode only
-const demoSys = { readProc: n => (native && native.readProc ? native.readProc(n) : null) };
-let engine = window.AumDemo.create(window.AUM_DEMO_DATA, demoSys);
-const pending = {};
-let seq = 0, online = false, suggestion = null, from = "v-list";
-
-function show(id) {
-  if (id === "v-settings") from = document.querySelector(".view.on").id;
-  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === id));
-  if (id === "v-thread") { $("log").scrollTop = $("log").scrollHeight; }
-}
-window.aumBack = function () {
-  const cur = document.querySelector(".view.on").id;
-  if (cur === "v-settings") { show(from === "v-settings" ? "v-list" : from); return true; }
-  if (cur === "v-thread") { show("v-list"); return true; }
-  return false;
-};
-
-// ---- native bridge -------------------------------------------------------
-function call(method, ...args) {
-  return new Promise(resolve => {
-    const id = "r" + (++seq);
-    pending[id] = resolve;
-    native[method](id, ...args);
-  });
-}
-window.aumNative = function (id, status, body) {
-  const done = pending[id]; delete pending[id];
-  if (done) done({ status, body });
-};
-
-// ---- connection ----------------------------------------------------------
-function setOnline(on, why) {
-  online = on;
-  const host = native ? native.getHost() : "";
-  $("badge").textContent = on ? "online" : "demo";
-  $("badge").classList.toggle("online", on);
-  $("sub").textContent = on ? "online · " + host.replace(/^https?:\/\//, "") : "demo mode (offline)";
-  $("status").textContent = on ? "Connected: aum ui answers." : (why ? "Demo mode: " + why : "Demo mode.");
-  renderChips();
-}
-async function connect(announce) {
-  if (!native || !native.getHost()) { setOnline(false, native ? "no host set" : "no native bridge"); return; }
-  $("status").textContent = "Testing…";
-  const r = await call("probe");
-  setOnline(r.status === 200, r.status === 200 ? "" : (r.body || "unreachable"));
-  if (announce) note(online ? "Connected to " + native.getHost() : "Host unreachable · demo mode");
-}
-
-// ---- thread --------------------------------------------------------------
-function note(text) { const d = document.createElement("div"); d.className = "note"; d.textContent = text; add(d); }
-function add(el) { $("log").appendChild(el); $("log").scrollTop = $("log").scrollHeight; }
-function mine(text, via) {
-  const d = document.createElement("div"); d.className = "msg me"; d.textContent = text;
-  if (via) { const v = document.createElement("div"); v.className = "via"; v.textContent = via; d.appendChild(v); }
-  add(d); $("last").textContent = "You: " + text;
-}
-function theirs(heading, body) {
-  const d = document.createElement("div"); d.className = "msg them";
-  if (heading) {
-    const h = document.createElement("div");
-    h.className = "head " + String(heading).split(" ")[0];
-    h.textContent = heading; d.appendChild(h);
-  }
-  if (body) d.appendChild(document.createTextNode(body));
-  add(d); $("last").textContent = heading || body;
-}
-
-function setSuggestion(s) {
-  suggestion = s && String(s).trim() ? String(s) : null;
-  $("line").placeholder = suggestion ? suggestion + "  ⏎" : "Message";
-  $("hint").textContent = suggestion ? "Send or . runs " + suggestion + " · long-press the chip to edit" : "";
-  renderChips();
-}
-function renderChips() {
-  const box = $("chips"); box.textContent = "";
-  const fixed = online ? ["STATUS", "HELP", "MORE"] : ["HELP", "TOP", "MORE", "def DWIM"];
-  const list = (suggestion ? [suggestion] : []).concat(fixed.filter(w => w !== suggestion));
-  list.forEach((w, i) => {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "chip" + (suggestion && i === 0 ? " sugg" : "");
-    b.textContent = suggestion && i === 0 ? "⏎ " + w : w;
-    b.onclick = () => send(w, suggestion && i === 0 ? "suggestion" : "");
-    b.oncontextmenu = e => { e.preventDefault(); $("line").value = w; $("line").focus(); };
-    box.appendChild(b);
-  });
-}
-
-// DWIM (t56): an empty send or a lone "." runs the suggestion on screen.
-async function send(text, via) {
-  const raw = String(text);
-  let line = raw.trim();
-  if ((line === "" || line === ".") && suggestion) { via = line === "." ? ". = " + suggestion : "⏎ = suggestion"; line = suggestion; }
-  if (line === "") return;
-  $("line").value = "";
-  mine(line, via);
-  if (!online) { demo(raw); return; }
-  const r = await call("command", line);
-  if (r.status === 0) {
-    theirs("FAIL · host", "unreachable: " + r.body + "\nSwitched to demo mode. ⚙ to retry.");
-    setOnline(false, "unreachable"); setSuggestion(null); return;
-  }
-  let data;
-  try { data = JSON.parse(r.body); } catch (e) { data = null; }
-  if (!data) { theirs("FAIL · HTTP " + r.status, r.body.slice(0, 600)); setSuggestion(null); return; }
-  const body = data.message || data.text || data.patch || (data.kind && data.kind !== "text" ? "(" + data.kind + " result: open it in aum ui on the Mac)" : "");
-  theirs(data.heading || data.status, body);
-  setSuggestion(data.suggestion);
-}
-
-// ---- demo mode: the aum CLI's command loop, offline (aum-demo.js; data generated from the CLI) ----
-function demo(raw) {
-  const r = engine.command(raw);  // Enter/. accept the suggestion inside the engine, as in the CLI
-  if (!r) return;
-  const [first, ...rest] = r.text.split("\n");
-  theirs("DEMO · " + first, rest.join("\n"));
-  if (r.code === "EXIT") { engine = window.AumDemo.create(window.AUM_DEMO_DATA, demoSys); return setSuggestion(null); }
-  setSuggestion(r.suggestion);
-}
-
-// ---- wiring --------------------------------------------------------------
-$("composer").addEventListener("submit", e => { e.preventDefault(); send($("line").value); });
-$("open-thread").onclick = () => show("v-thread");
-$("back").onclick = () => show("v-list");
-$("open-settings").onclick = $("open-settings-2").onclick = () => show("v-settings");
-$("settings-back").onclick = () => window.aumBack();
-$("save").onclick = async () => {
-  if (native) native.setHost($("host").value);
-  await connect(true);
-};
-if (native) $("host").value = native.getHost();
-setSuggestion(null);
-note("aum · Telegram-style prototype");
-connect(false).then(() => { if (!online) setSuggestion("HELP"); });
-</script>
-<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");</script>
+<script src="app.js"></script>
 </body>
 </html>

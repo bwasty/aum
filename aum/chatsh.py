@@ -476,9 +476,33 @@ def cat_file(name):
 NEXT_STATES = (("DEMO", "waiting for you"), ("RUNNING", "running"), ("NEXT", "next"))
 
 
+def tasks_file():
+    """The task list for TASKS and NEXT: $AUM_TASKS, else the private <home>/TASKS.md, else <root>/TASKS.md
+    (aum_define.tasks_path; without aum_define next to this file, <root>/TASKS.md)."""
+    try:
+        import aum_define
+    except ImportError:
+        return os.path.join(ROOT, "TASKS.md")
+    return aum_define.tasks_path(ROOT)[0]
+
+
+def tasks_view(_):
+    """TASKS: the task list in use, like SHOW TASKS: '<path> · <n> lines' then the text."""
+    p = tasks_file()
+    if os.path.normcase(os.path.realpath(p)) == os.path.normcase(os.path.join(ROOT, "TASKS.md")):
+        return show(["TASKS"])
+    try:
+        text = open(p, encoding="utf-8", errors="replace").read().rstrip()
+    except OSError:
+        return "FAIL", f"{p} missing"
+    h = os.path.expanduser("~")
+    shown = ("~" + p[len(h):] if h and h != "~" and p.startswith(h + os.sep) else p).replace(os.sep, "/")
+    return "OK", f"{shown} · {text.count(chr(10)) + 1} lines\n{text}"
+
+
 def next_view(args):
     try:
-        text = open(os.path.join(ROOT, "TASKS.md"), encoding="utf-8").read()
+        text = open(tasks_file(), encoding="utf-8").read()
     except OSError:
         return "FAIL", "TASKS.md missing"
     items = re.findall(r"^# (\d+[a-z]?) \[([^\]]*)\]\s*(.*)$", text, re.M)
@@ -538,8 +562,8 @@ COMMANDS = {
     "WC":      {"args": "", "class": "none", "help": "root-spec sizes (lines words)", "runs": "wc -lw",
                 "fn": lambda a: sh("grep -v '^#' notes/rootspecs.txt | sed 's/^ *//' | grep . | xargs wc -lw | sed 's|notes/||'")},
     "NEXT":    {"args": "", "class": "none", "help": "what's next: open TASKS, top item first; Enter approves", "runs": "TASKS.md", "fn": lambda a: next_view(a)},
-    "TASKS":   {"args": "", "class": "none", "help": "show the workspace task list", "runs": "SHOW TASKS.md",
-                "fn": lambda a: show(["TASKS"]), "max_args": 0},
+    "TASKS":   {"args": "", "class": "none", "help": "show the task list ($AUM_TASKS, private, else workspace)",
+                "runs": "SHOW TASKS.md", "fn": tasks_view, "max_args": 0},
     "SHOW":    {"args": "<spec>", "class": "none", "help": "a root spec's ASCII view", "runs": "<spec>.txt", "fn": show},
     "EL":      {"args": "<form>", "class": "none", "help": "evaluate one Emacs Lisp form (unsafep-checked)",
                 "runs": "emacs --batch: (prin1 (eval FORM))", "fn": el, "raw": True},

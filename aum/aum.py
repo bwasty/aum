@@ -313,6 +313,18 @@ def dict_count():
 
 # --- TASKS.md -------------------------------------------------------------------------------------
 
+def tasks_file():
+    """(path, shown) of the task list in use ($AUM_TASKS > <home>/TASKS.md > the data's TASKS.md)."""
+    path, src = aum_define.tasks_path(ROOT)
+    if src == "data":
+        return path, TASKS
+    return path, f"{'$AUM_TASKS' if src == 'AUM_TASKS' else 'private'} · {aum_define.show_path(path)}"  # label first: cut
+
+
+def read_tasks():
+    return read(tasks_file()[0])  # an absolute path: os.path.join(ROOT, abs) is abs
+
+
 def top_task():
     tops = top_prio()
     if not tops:
@@ -336,7 +348,7 @@ def page_more(first, rest):
 def top_prio():
     """Open tasks whose heading says TOP PRIO: [(id, title, state)]."""
     out = []
-    for l in (read(TASKS) or "").splitlines():
+    for l in (read_tasks() or "").splitlines():
         m = re.match(r"^#\s*(\d+\w*)\s+(.*)$", l)
         if not m or "TOP PRIO" not in m.group(2):
             continue
@@ -366,7 +378,7 @@ def status_lines():
     spec, gram = read(SPEC_V4), read(GRAMMAR)
     sv, gv = field(spec, "Version"), field(gram, "Version")
     dname, dn = dict_count()
-    tasks = read(TASKS)
+    tasks, (_, tasks_shown) = read_tasks(), tasks_file()
     tops = top_prio()
     found = [spec is not None, gram is not None, dname is not None, tasks is not None]
     code = "OK" if all(found) else ("PARTIAL" if any(found) else "FAIL")
@@ -396,6 +408,7 @@ def status_lines():
         out.append("dictionary  none yet (primary-dictionary-v0/v1.md)")
     gl = chatsh.glossary_entries()
     out.append(f"glossary    {len(gl)} entries" if gl else f"glossary    missing ({GLOSSARY})")
+    out.append(cut(f"tasks       {tasks_shown}" + ("" if tasks is not None else " · missing")))
     if tasks is None:
         out.append("TOP PRIO    TASKS.md missing")
     for i, (tid, title, _) in enumerate(tops or [("", "none", "")] if tasks is not None else []):

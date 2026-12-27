@@ -13,7 +13,7 @@ sys.dont_write_bytecode = True
 SAFE_HOME = tempfile.mkdtemp(prefix="aum-vocab-safe-")
 os.environ["AUM_HOME"] = SAFE_HOME  # in-process calls too: never the real ~/.config/aum
 CLEAR = ("AUM_ROOT", "CHATSH_ROOT", "CHATSH_HISTORY", "AUM_LOCAL", "AUM_HOME", "XDG_CONFIG_HOME", "AUM_HISTFILE",
-         "AUM_AGENT", "AUM_GH", "AUM_SPEC_REPO", "APPDATA")
+         "AUM_AGENT", "AUM_GH", "AUM_SPEC_REPO", "APPDATA", "AUM_TASKS")
 
 
 class Vocab(unittest.TestCase):
@@ -336,6 +336,36 @@ class Vocab(unittest.TestCase):
         rc, out, _ = self.aum("summary", "--all")
         self.assertRegex(out.splitlines()[0], r"grammar \d+\.\d+\.\d+ \+ private ·")
         self.assertIn("2 entries", out)
+
+    # 1.2.1 ticket 3: the private task list, $AUM_TASKS first
+
+    def test_private_tasks(self):
+        rc, out, _ = self.aum("summary", "--all")
+        self.assertIn("tasks       TASKS.md\n", out)
+        self.write_home("TASKS.md", "# Mine\n\n# 7 [NEXT] TOP PRIO the private thing\n")
+        rc, out, _ = self.aum("summary", "--all")
+        self.assertIn("TOP PRIO 1", out.splitlines()[0])
+        self.assertIn("#7 TOP PRIO the private thing", out)
+        self.assertIn("tasks       private · ", out)
+        rc, out, _ = self.aum("summary")
+        self.assertIn("TOP         #7 TOP PRIO the private thing", out)
+        rc, out, _ = self.aum("NEXT")
+        self.assertIn("#7 · next · TOP PRIO the private thing", out)
+        rc, out, _ = self.aum("TASKS")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("aumhome/TASKS.md · 3 lines", out)
+        rc, out, _ = self.aum("HUD")
+        self.assertIn("TOP #7 TOP PRIO the private thing", out)
+        other = os.path.join(self.tmp, "elsewhere.md")
+        with open(other, "w", encoding="utf-8") as f:
+            f.write("# 9 [RUNNING] TOP PRIO from AUM_TASKS\n")
+        self.env["AUM_TASKS"] = other
+        rc, out, _ = self.aum("summary", "--all")
+        self.assertIn("#9 TOP PRIO from AUM_TASKS", out)
+        self.assertNotIn("#7", out)
+        self.assertIn("tasks       $AUM_TASKS · ", out)
+        rc, out, _ = self.aum("NEXT")
+        self.assertIn("#9 · running", out)
 
 
 if __name__ == "__main__":

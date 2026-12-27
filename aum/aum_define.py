@@ -76,6 +76,18 @@ def home_file(name):
     return os.path.join(aum_home(), name)
 
 
+def tasks_path(root, env=None):
+    """(path, source) of the task list TASKS / NEXT / TOP / summary read: $AUM_TASKS (a file path) first, else
+    <home>/TASKS.md if it exists, else TASKS.md in the data folder. source: 'AUM_TASKS', 'private' or 'data'."""
+    env = os.environ if env is None else env
+    if env.get("AUM_TASKS"):
+        return os.path.abspath(os.path.expanduser(env["AUM_TASKS"])), "AUM_TASKS"
+    p = home_file("TASKS.md")
+    if os.path.isfile(p):
+        return p, "private"
+    return os.path.join(root, "TASKS.md"), "data"
+
+
 def local_path(root):
     """The private words.md ($AUM_LOCAL overrides the file itself)."""
     return os.environ.get("AUM_LOCAL") or home_file("words.md")

@@ -316,7 +316,11 @@ def cd(shell, arg, root):
 
 
 def hud_cwd(shell, root):
-    """' · cwd notes/aum' for the HUD once the session has a cwd, else ''."""
+    """' · cwd notes/aum' for the HUD once the session has a cwd, else ''. In a workspace: ' · NAME:~/project'."""
+    ws = getattr(shell, "ws", None)
+    if ws is not None:
+        p = getattr(shell, "project", None)
+        return f" · {ws.name if len(ws.name) <= 12 else ws.name[:11] + '…'}:~{'/' + p.name if p else ''}"
     c = getattr(shell, "cwd", None)
     if not c:
         return ""

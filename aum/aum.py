@@ -956,7 +956,7 @@ class Shell:
             line, picked = self.resolve0(line)
         was_more = not picked and line.strip().upper() in ("MORE", "LESS")
         self.cmd_next, self.agent_next = None, None
-        r = self.select(line, picked) if picked else self.run(line)
+        r = self.select(line, picked) if picked else self.run_in_scope(line)
         if r is not None:
             self.last_result = r
             self.transcript += [PROMPT + line.strip()] + r[1].splitlines()
@@ -970,6 +970,14 @@ class Shell:
             run_hooks(self, "post_command_hook")
         self.last_command, self.this_command = line, None
         return r
+
+    def run_in_scope(self, line):
+        """run(LINE); in a workspace project, a per-project word (LS, RG, CAT, status, DIFF, LOG) runs with the
+        project's root as chat-shell's root and the cwd (aum_ws.scoped), so its path rules confine it there."""
+        if self.ws is not None and self.project is not None and aum_ws.scoped_word(line.strip()):
+            with aum_ws.scoped(self.project.root):
+                return self.run(line)
+        return self.run(line)
 
     def suggest(self, line, r, was_more):
         """The next suggestion, first hit wins: did-you-mean, MORE, the command's own next step, the agent's NEXT."""
@@ -1158,13 +1166,13 @@ class Shell:
             for instr in parsed:
                 cmd, adverb = instr['cmd'], instr['adverb']
                 if adverb is None:
-                    result = self.run(cmd)
+                    result = self.run_in_scope(cmd)
                     if result:
                         all_outputs.append(result[1])
                 elif adverb == 'fold':
                     prev_output = None
                     for i in range(am.ADVERB_MAX_ITER):
-                        result = self.run(cmd)
+                        result = self.run_in_scope(cmd)
                         if result is None:
                             break
                         cur_output = result[1]
@@ -1185,6 +1193,11 @@ class Shell:
             return self.think(s)
         if s.split()[0] == "ws" and len(s.split()) <= 2:
             return self.done(*aum_ws.ws_cmd(self, s[2:]), s)
+        w = aum_ws.dispatch(self, s) if self.ws is not None else (aum_ws.pwd(self) if s in ("pwd", "PWD") else None)
+        if w:  # cd / pwd / the views at ~ / a path that would leave the project
+            m = re.search(r"^⏎ (.+)$", w[1], re.M)
+            self.cmd_next = m.group(1).strip() if m else None
+            return self.done(*w, s)
         f = ticket_fallback(s) or board_fallback(s)  # the tracker's: ticket ids, TOP/NEXT/TASKS without a board
         if f:
             return self.done(*f, s)
@@ -1222,7 +1235,7 @@ class Shell:
             return self.agent(s)  # Git actions stay agent-mediated.
         head, _, rest = s.partition(" ")
         if head in ("AUM", "aum") and rest.strip():  # "AUM SKILL", "aum status": the prefix names the shell itself
-            return self.run(rest)
+            return self.run_in_scope(rest)
         if ":" in head and not head.startswith(":") and head.split(":")[0].rstrip("?") in AUM_WORDS:
             h, _, a = head.partition(":")  # head:arg, AU head syntax (def:b)
             head, rest = h, (a + " " + rest).strip()
@@ -1502,7 +1515,7 @@ def main(argv):
         return 2
     if not args and not as_json:
         return repl(sh)
-    sh.interactive = False
+    sh.interactive, sh.json = False, as_json
     line = " ".join(args)
     if line.strip() == ".":  # aum . : the stored suggestion (or, with none, approve the last line)
         sh.suggestion = load_suggestion()

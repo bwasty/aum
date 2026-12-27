@@ -185,3 +185,182 @@ def ws_cmd(shell, rest):
         rows.append(f"{mark} {w.name} · {len(w.projects)} projects{board}")
     extra = [f"* {cur.name} · {len(cur.projects)} projects (ad hoc)"] if cur is not None and cur.adhoc else []
     return "OK", "\n".join([f"OK · ws · {len(ws)} workspaces · {shown}"] + rows + extra)
+
+
+# --- cd / pwd: the virtual root ~ and one home per project ------------------------------------------------------
+
+def where(shell):
+    """'~' or '~/NAME' for a shell in a workspace."""
+    p = getattr(shell, "project", None)
+    return f"~/{p.name}" if p else "~"
+
+
+def _go(shell, project):
+    shell.oldproject = getattr(shell, "project", None) or "~"
+    shell.project = project
+    shell.cwd = project.root if project else None  # aum_unix's tools (git st, find, head, ...) run there
+
+
+def cd(shell, arg):
+    """cd NAME (unique prefix ok) · cd ~/NAME · cd ~ · cd .. (back to ~) · cd (= cd ~) · cd -. Never a real path:
+    a workspace has projects, and nothing above or between them."""
+    ws, arg = shell.ws, (arg or "").strip()
+    a = arg.replace("\\", "/").rstrip("/") if arg not in ("", "/") else arg
+    if a in ("", "~"):
+        _go(shell, None)
+    elif a == "..":
+        if shell.project is None:
+            return "FAIL", f"FAIL · cd .. · outside the workspace (~ is its root)"
+        _go(shell, None)
+    elif a == "-":
+        prev = getattr(shell, "oldproject", None)
+        if prev is None:
+            return "FAIL", "FAIL · cd - · no previous directory"
+        _go(shell, None if prev == "~" else prev)
+    else:
+        name = a[2:] if a.startswith("~/") else a
+        if not name or "/" in name or name in (".", "..") or os.path.isabs(arg) or name.startswith("."):
+            return "FAIL", f"FAIL · cd {arg} · outside the workspace (cd NAME, cd ~, cd ..)"
+        p, why = ws.find(name)
+        if p is None:
+            return "FAIL", f"FAIL · cd {arg} · {why}"
+        _go(shell, p)
+    note = "" if shell.interactive or getattr(shell, "json", False) else \
+        f"\n(one-shot: --project {shell.project.name} keeps it)" if shell.project else ""
+    head = f"OK · cd {where(shell)}" + ("" if shell.project else f" · {ws.name} · {len(ws.projects)} projects")
+    return "OK", head + note + "\n⏎ TOP"
+
+
+def pwd(shell):
+    """pwd: ~ or ~/NAME plus the real path; outside a workspace the session's (or the process's) cwd."""
+    ws = getattr(shell, "ws", None)
+    if ws is None:
+        return "OK", f"OK · pwd · {os.path.realpath(getattr(shell, 'cwd', None) or os.getcwd())}"
+    if shell.project:
+        return "OK", f"OK · pwd · {where(shell)}\n{shell.project.root}"
+    return "OK", "\n".join([f"OK · pwd · ~ · {ws.name} · {len(ws.projects)} projects"] + ws.paths)
+
+
+# --- the scope: per-project words run inside the project's root -------------------------------------------------
+
+SCOPED = {"LS", "RG", "SHOW", "STATUS", "DIFF", "LOG", "TAG"}  # chat-shell heads that read the scope root
+NEEDS_PROJECT = SCOPED - {"LS", "STATUS"}  # at ~ they have no single root
+UNIX = {"cat", "head", "tail", "find", "du", "make", "git"}  # aum_unix words, run in shell.cwd
+PATH_ARGS = {"cat", "head", "tail", "du"}
+
+
+def chat_head(s):
+    """The chat-shell command a line would run (LS for ls, STATUS for s), or None."""
+    import chatsh
+    k = chatsh.key_lookup(s)
+    if k:
+        return k[1]
+    p = chatsh.parse(s)
+    return p[0] if p else None
+
+
+def scoped_word(s):
+    return chat_head(s) in SCOPED
+
+
+class scoped:
+    """with scoped(root): chat-shell's root and the process cwd are ROOT for one command, then restored."""
+
+    def __init__(self, root):
+        self.root = root
+
+    def __enter__(self):
+        import chatsh
+        self.old = (chatsh.ROOT, os.getcwd())
+        chatsh.ROOT = os.path.realpath(self.root)
+        os.chdir(self.root)
+        return self
+
+    def __exit__(self, *exc):
+        import chatsh
+        chatsh.ROOT = self.old[0]
+        os.chdir(self.old[1])
+        return False
+
+
+def within(path, root):
+    path, root = os.path.realpath(path), os.path.realpath(root)
+    return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
+
+
+def confined(shell, toks):
+    """FAIL for a path argument of cat/head/tail/du that leaves the project; None when all stay inside."""
+    root = shell.project.root
+    for a in toks[1:]:
+        if a.startswith(("-", "+")) and not os.path.exists(os.path.join(root, a)):
+            continue
+        if not within(os.path.join(root, os.path.expanduser(a)), root):
+            return "FAIL", f"FAIL · {toks[0]} {a} · outside the project ({where(shell)})"
+    return None
+
+
+def status_all(ws):
+    """s / status at ~: one line per project, its branch and how many files changed."""
+    import subprocess
+    rows, dirty = [], 0
+    for p in ws.projects:
+        if not is_repo(p.root):
+            rows.append(f"{p.name} · no git")
+            continue
+        try:
+            r = subprocess.run(["git", "--no-optional-locks", "-C", p.root, "status", "--short", "--branch"],
+                               capture_output=True, text=True, timeout=30, errors="replace")
+        except (OSError, subprocess.SubprocessError) as e:
+            rows.append(f"{p.name} · {e}")
+            continue
+        lines = r.stdout.splitlines()
+        if r.returncode or not lines:
+            rows.append(f"{p.name} · {(r.stderr or 'git failed').strip().splitlines()[-1]}")
+            continue
+        branch, n = lines[0][3:].split("...")[0], len(lines) - 1
+        dirty += bool(n)
+        rows.append(f"{p.name} · {branch} · " + (f"{n} changed" if n else "clean"))
+    return "OK", "\n".join([f"OK · STATUS · ~ · {len(ws.projects)} projects · {dirty} dirty"] + rows)
+
+
+def ls_all(ws):
+    """LS at ~: the projects."""
+    rows = [f"{p.name}/" for p in ws.projects] + [f"missing: {m}" for m in ws.missing]
+    return ("OK" if ws.projects else "PARTIAL"), "\n".join([f"OK · LS · ~ · {len(ws.projects)} projects"
+                                                             if ws.projects else "PARTIAL · LS · ~ · no projects"] + rows)
+
+
+def unix_shape(toks):
+    """True when aum_unix would take these words (its route()); at ~ they have no folder to run in."""
+    w, n = toks[0], len(toks)
+    return (w == "git" and n >= 2 and toks[1] in ("st", "status", "diff") or w == "find" and n == 2
+            or w in ("du", "make") and n <= 2 or w == "cat" and n <= 4 or w in ("head", "tail") and 2 <= n <= 5)
+
+
+def dispatch(shell, s):
+    """The workspace's own handling of a line: cd, pwd, the views at ~, the confinement checks in a project.
+    (code, text) or None (the line runs as usual, scoped to the project when it is a per-project word)."""
+    toks = s.split()
+    if not toks:
+        return None
+    w = toks[0]
+    if w == "cd" and len(toks) <= 2:
+        return cd(shell, toks[1] if len(toks) == 2 else "")
+    if s in ("pwd", "PWD"):
+        return pwd(shell)
+    head = chat_head(s) if len(toks) <= 6 else None
+    if shell.project is None:  # at ~
+        if head == "LS" and len(toks) == 1:
+            return ls_all(shell.ws)
+        if head == "STATUS" and len(toks) == 1 or s in ("git st", "git status"):
+            return status_all(shell.ws)
+        if unix_shape(toks) or head in NEEDS_PROJECT or head == "LS":
+            return "PARTIAL", f"PARTIAL · {w} · at ~ (workspace {shell.ws.name}): cd NAME first (LS lists them)"
+        return None
+    if w in PATH_ARGS and len(toks) >= 2:
+        return confined(shell, toks)
+    if head in ("LS", "SHOW") and len(toks) >= 2:
+        for a in toks[1:]:
+            if not within(os.path.join(shell.project.root, a), shell.project.root):
+                return "FAIL", f"FAIL · {w} {a} · outside the project ({where(shell)})"
+    return None

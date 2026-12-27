@@ -134,6 +134,7 @@ per workspace in `~/.config/aum/workspaces.md`:
 - **code**: ~/code/*
 - **work**: ~/work/api, ~/work/web · board: jira ABC
 - **notes**: ~/notes
+- **mixed**: ~/code/*, board=~/assistant/workspace   (NAME=PATH names one project; a folder with its own TASKS.md is one project)
 ```
 
 `PATH/*` makes every git repo directly inside it a project; a plain PATH is one project (a folder with git repos in

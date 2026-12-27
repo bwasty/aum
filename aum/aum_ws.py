@@ -39,7 +39,7 @@ class Workspace:
     @property
     def projects(self):
         if self._projects is None:
-            self._projects = expand(self.paths, self.missing)
+            self._projects = expand(self.paths, self.missing, getattr(self, 'labels', {}))
         return self._projects
 
     def find(self, word):
@@ -59,6 +59,13 @@ def is_repo(d):
     return os.path.exists(os.path.join(d, ".git"))
 
 
+def has_board(d):
+    try:
+        return any(n.lower() == "tasks.md" for n in os.listdir(d))
+    except OSError:
+        return False
+
+
 def child_repos(d):
     try:
         names = sorted(os.listdir(d), key=lambda n: (n.lower(), n))
@@ -68,7 +75,7 @@ def child_repos(d):
             and is_repo(os.path.join(d, n))]
 
 
-def expand(paths, missing=None):
+def expand(paths, missing=None, labels=None):
     """[Project] for the workspace's PATHs, in the file's order (children of one PATH by name)."""
     out, seen = [], set()
     for p in paths:
@@ -78,13 +85,14 @@ def expand(paths, missing=None):
             if missing is not None:
                 missing.append(p)
             continue
-        roots = child_repos(d) if star or (not is_repo(d) and child_repos(d)) else [d]
+        # a folder with its own board (TASKS.md) is one project, even if git repos sit inside it
+        roots = child_repos(d) if star or (not is_repo(d) and not has_board(d) and child_repos(d)) else [d]
         for r in roots:
             r = os.path.realpath(r)
             if r in seen:
                 continue
             seen.add(r)
-            out.append(Project(os.path.basename(r) or r, r))
+            out.append(Project((labels or {}).get(r) or os.path.basename(r) or r, r))
     names = {}
     for pr in out:  # two repos with one name: name@parent
         names.setdefault(pr.name, []).append(pr)
@@ -107,14 +115,25 @@ def parse_line(line, base):
         b = re.match(r"^board:\s*(\S+)\s*(.*)$", x, re.I)
         if b:
             board = {"kind": b.group(1).lower(), "args": b.group(2).split()}
-    paths = []
+    paths, labels = [], {}
     for raw in parts[0].split(","):
         raw = raw.strip().strip("`")
         if not raw:
             continue
+        label = None
+        m2 = re.match(r"^([A-Za-z0-9_.-]+)=(.+)$", raw)  # NAME=PATH: name one project (e.g. a board folder called "workspace")
+        if m2 and not os.path.exists(os.path.expanduser(raw)):
+            label, raw = m2.group(1), m2.group(2).strip()
         p = os.path.expanduser(raw)
-        paths.append(p if os.path.isabs(p) else os.path.join(base, p))
-    return Workspace(name, paths, board, line.strip()) if paths else None
+        p = p if os.path.isabs(p) else os.path.join(base, p)
+        paths.append(p)
+        if label:
+            labels[os.path.realpath(p)] = label
+    if not paths:
+        return None
+    w = Workspace(name, paths, board, line.strip())
+    w.labels = labels
+    return w
 
 
 def ws_path():

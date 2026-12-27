@@ -311,6 +311,53 @@ def dict_count():
     return name, sum(1 for _, _, where in rows if where.startswith("entry"))
 
 
+# --- the private dictionary: <home>/dictionary.md (may be a symlink), searched before the public one ----------
+
+def private_dict_rows():
+    """[{word, tag, meaning, source, shown, n, num}] from the tables of <home>/dictionary.md, or None if it doesn't
+    exist. Columns are found by header name (word, tag, meaning; optional source, #), not by position, so the
+    table may carry extra columns (| # | word | IT | all | tag | meaning |)."""
+    p = aum_define.home_file(DICT_V1)
+    lines = aum_define._lines(p) if os.path.isfile(p) else None
+    if lines is None:
+        return None
+    rows, cols = [], None
+    for i, l in enumerate(lines, 1):
+        s = l.strip()
+        if not s.startswith("|"):
+            cols = None
+            continue
+        cells = [c.strip() for c in s.strip("|").split("|")]
+        if cols is None:
+            names = [c.lower() for c in cells]
+            cols = {k: names.index(k) for k in ("#", "word", "tag", "meaning", "source") if k in names}
+            if "word" not in cols:
+                cols = {}  # a table without a word column: skipped until it ends
+            continue
+        if not cols or all(re.fullmatch(r":?-*:?", c) for c in cells):
+            continue
+        get = lambda k: cells[cols[k]] if k in cols and cols[k] < len(cells) else ""  # noqa: E731
+        word = get("word").strip("`")
+        if word:
+            rows.append({"word": word, "tag": get("tag"), "meaning": get("meaning"), "source": get("source"),
+                         "shown": [c for j, c in enumerate(cells) if j != cols.get("#")], "n": i, "num": get("#")})
+    return rows
+
+
+def private_dict_hits(word):
+    """def WORD: private dictionary rows, labelled 'private dictionary' (resolve 2); a row whose meaning says
+    'reading mine' stays listed as 'private dictionary · reading' (the proposal step, never a rule)."""
+    rows = private_dict_rows() or []
+    src = aum_define.show_path(aum_define.home_file(DICT_V1))
+    hits = []
+    for r in rows:
+        if r["word"] == word:
+            label = "private dictionary · reading" if "reading mine" in r["meaning"] else "private dictionary"
+            where = f"{src}:{r['n']}" + (f" entry #{r['num']}" if r["num"] else "")
+            hits.append((where, label, "| " + " | ".join(r["shown"]) + " |"))
+    return hits
+
+
 # --- TASKS.md -------------------------------------------------------------------------------------
 
 def tasks_file():
@@ -382,9 +429,10 @@ def status_lines():
     tops = top_prio()
     found = [spec is not None, gram is not None, dname is not None, tasks is not None]
     code = "OK" if all(found) else ("PARTIAL" if any(found) else "FAIL")
-    pgram = private_grammar()
+    pgram, pdict = private_grammar(), private_dict_rows()
     summary = (f"{code} · aum · spec-v4 {sv or '?'} · grammar {gv or '?'}{' + private' if pgram is not None else ''}"
-               f" · dict {dname or '?'} {dn} · TOP PRIO {len(tops)}")
+               f" · dict {dname or '?'} {dn}{f' + private {len(pdict)}' if pdict is not None else ''}"
+               f" · TOP PRIO {len(tops)}")
     out = [summary]
     out.append(f"spec-v4     {sv or '?':7}{SPEC_V4}" if spec else f"spec-v4     missing ({SPEC_V4})")
     if gram is not None:
@@ -406,6 +454,10 @@ def status_lines():
             out.append(cut("            v1 in progress: " + log[-1]))
     else:
         out.append("dictionary  none yet (primary-dictionary-v0/v1.md)")
+    if pdict is not None:
+        nr = sum(1 for r in pdict if "reading mine" in r["meaning"])
+        out.append(cut(f"  private   {len(pdict)} entries{f' ({nr} readings)' if nr else ''} · "
+                       f"{aum_define.show_path(aum_define.home_file(DICT_V1))} (before the public one)"))
     gl = chatsh.glossary_entries()
     out.append(f"glossary    {len(gl)} entries" if gl else f"glossary    missing ({GLOSSARY})")
     out.append(cut(f"tasks       {tasks_shown}" + ("" if tasks is not None else " · missing")))
@@ -487,7 +539,10 @@ STEP["proposal"] = STEP["mine"]  # private proposals.md, before the public (prop
 
 
 def resolve_step(hit):
-    """1-7 as in RESOLVE (resolution.md); 8 for an unlabelled hit (after every step)."""
+    """1-7 as in RESOLVE (resolution.md); 8 for an unlabelled hit (after every step). A private hit marked
+    '· proposal' or '· reading' (;mine grammar, 'reading mine' dictionary rows) sits at the proposal step."""
+    if hit[1].startswith("private") and hit[1].endswith(("· proposal", "· reading")):
+        return STEP["mine"]
     return STEP.get(hit[1].split(" ")[0], len(RESOLVE) + 1)
 
 
@@ -525,6 +580,7 @@ def other_cases(word):
     for _, toks, _, _ in (grammar_lines() or []) + (grammar_lines(private_grammar()) or []):
         out |= {t.strip('"') for t in toks if t.strip('"').lower() == lw}
     out |= {w for w, _, _ in dict_rows()[1] if w.lower() == lw}
+    out |= {r["word"] for r in private_dict_rows() or [] if r["word"].lower() == lw}
     out |= {w for _, w, _, _ in accepted_entries() if w.lower() == lw}
     out.discard(word)
     return sorted(out)
@@ -538,9 +594,12 @@ def define(rest):
               ("proposals", aum_define.proposal_hits(word)),
               ("words.md", glossary_hits(word)),
               ("grammar.md", grammar_hits(word)), ("man", man_hits(word)),
+              ("private dictionary", private_dict_hits(word)),
               ("dictionary", dict_hits(word)), ("accepted", accepted_hits(word))]
     n = sum(len(h) for _, h in groups)
-    counts = " · ".join(f"{g} {len(h)}" for g, h in groups if h or g not in ("man", "accepted", "private", "private grammar", "proposals"))
+    counts = " · ".join(f"{g} {len(h)}" for g, h in groups
+                        if h or g not in ("man", "accepted", "private", "private grammar", "proposals",
+                                          "private dictionary"))
     if not n:
         alt = other_cases(word)
         return "PARTIAL", (f"PARTIAL · def {word} · no hits ({counts})"

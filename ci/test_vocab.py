@@ -337,6 +337,42 @@ class Vocab(unittest.TestCase):
         self.assertRegex(out.splitlines()[0], r"grammar \d+\.\d+\.\d+ \+ private ·")
         self.assertIn("2 entries", out)
 
+    # 1.2.2 ticket 1: the private dictionary, columns by header name
+
+    PDICT = ("# my dictionary\n\n| # | word | IT | all | tag | meaning |\n|--:|------|---:|----:|-----|---------|\n"
+             "| 1 | ZORK | 5 | 5 | AUM | my private word (his) |\n"
+             "| 2 | DWIM | 3 | 4 | AUM | do what I mean, privately (glossary; reading mine) |\n\n"
+             "| meaning | source | word |\n|---|---|---|\n| no number column | chat | FROB |\n")
+
+    def test_private_dictionary(self):
+        rc, out, _ = self.aum("summary")
+        self.assertNotIn("+ private", out.splitlines()[0])  # missing file: no change
+        self.write_home("dictionary.md", self.PDICT)
+        rc, out, _ = self.aum("summary")
+        self.assertRegex(out.splitlines()[0], r"· dict v1 \d+ \+ private 3 ·")
+        rc, out, _ = self.aum("def", "ZORK")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("private dictionary 1", out.splitlines()[0])
+        self.assertIn("dictionary.md:5 entry #1 · private dictionary · resolve 2", out.splitlines()[2])
+        self.assertEqual("| ZORK | 5 | 5 | AUM | my private word (his) |", out.splitlines()[3])
+        rc, out, _ = self.aum("def", "FROB")  # columns by name, not position; no # column
+        self.assertIn("dictionary.md:10 · private dictionary · resolve 2", out)
+        rc, out, _ = self.aum("def", "DWIM")  # 'reading mine': listed, labelled, at the proposal step
+        self.assertEqual(rc, 0, out)
+        rc, more, _ = self.aum("MORE")
+        self.assertIn("entry #2 · private dictionary · reading · resolve 6", out + more)
+        self.assertNotIn("reading · resolve 6", out.splitlines()[2])  # the public words.md entry ranks first
+
+    def test_private_dictionary_symlink(self):
+        target = os.path.join(self.tmp, "big-dictionary.md")
+        with open(target, "w", encoding="utf-8") as f:
+            f.write(self.PDICT)
+        self.link("dictionary.md", target)
+        rc, out, _ = self.aum("summary")
+        self.assertIn("+ private 3", out.splitlines()[0])
+        with open(target, encoding="utf-8") as f:
+            self.assertEqual(f.read(), self.PDICT)  # read only
+
     # 1.2.1 ticket 3: the private task list, $AUM_TASKS first
 
     def test_private_tasks(self):

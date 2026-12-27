@@ -33,6 +33,13 @@ agent:  SHOW · [screenshot] · the toggle switches the theme
 
 `spec:` only writes the ticket. `->groom` asks you one question at a time until the spec and tickets are clear; `->impl` and `->show` carry it on, and `// expecting:` says what you want to see at the end. Every stage works both ways: `->groom` takes the current item, `groom: #12` names one. Chained on one line, `spec: dark mode toggle ->groom ->impl ->show` goes from idea to demo in a single prompt (grooming still asks its questions). Merging is yours.
 
+### Works with your issue tracker
+
+Tasks in Jira, Linear or GitHub Issues instead of a TASKS.md? Nothing to set up. A ticket id (`ABC-123`, `ABC-123 ->groom`,
+`groom: ABC-123`) and `TOP` / `NEXT` without a TASKS.md come back as PARTIAL with a hint, and your agent asks the tracker
+through the tool it already has. aum itself never talks to the tracker and holds no token; writes to a ticket
+(create, transition, comment, assign) are visible to your colleagues, so the agent asks you in words first.
+
 ## Why AUM
 
 - **Idea to demo.** `spec:` puts a feature request on the board; `->groom` interviews you until it's clear; `->impl` and `->show` take it to a PR and to something you can look at (a dev server, a screenshot, an opened PDF). One prompt or three, your choice.
@@ -138,7 +145,8 @@ A few public words are marked **core** and can't be redefined, not even privatel
   accepted.md    proposals you approved, with date  written by agents when you approve
   shared.md      what pr already sent               written by pr
   grammar.md     optional: your own rules (Lisp)    read right after your words
-  TASKS.md       optional: your task list           TASKS, NEXT and summary read it ($AUM_TASKS wins)
+  TASKS.md       optional: your task list           TASKS, NEXT and summary read it ($AUM_TASKS wins, then
+                                                    this one, then the repo's TASKS.md; none: the tracker)
   SKILL.md       optional: your agent rules         shown after the public rules; yours win on conflict
 ```
 

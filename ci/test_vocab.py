@@ -26,6 +26,7 @@ class Vocab(unittest.TestCase):
         self.env.update(HOME=os.path.join(self.tmp, "userhome"), AUM_HOME=self.home, AUM_ROOT=self.root,
                         CHATSH_HISTORY=os.path.join(self.tmp, "hist"), AUM_HISTFILE=os.path.join(self.tmp, "rl"))
         os.makedirs(self.env["HOME"])
+        os.makedirs(os.path.join(self.tmp, ".git"))  # the cwd is its own repo: no TASKS.md found above it
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -391,7 +392,7 @@ class Vocab(unittest.TestCase):
 
     def test_private_tasks(self):
         rc, out, _ = self.aum("summary", "--all")
-        self.assertIn("tasks       TASKS.md\n", out)
+        self.assertIn("tasks       none here (", out)  # the starter list is no board (1.3.1)
         self.write_home("TASKS.md", "# Mine\n\n# 7 [NEXT] TOP PRIO the private thing\n")
         rc, out, _ = self.aum("summary", "--all")
         self.assertIn("TOP PRIO 1", out.splitlines()[0])

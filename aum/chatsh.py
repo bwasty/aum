@@ -476,19 +476,40 @@ def cat_file(name):
 NEXT_STATES = (("DEMO", "waiting for you"), ("RUNNING", "running"), ("NEXT", "next"))
 
 
+NO_BOARD = "no TASKS.md here (agent: ask the tracker for my open tickets, most important first)"
+
+
 def tasks_file():
-    """The task list for TASKS and NEXT: $AUM_TASKS, else the private <home>/TASKS.md, else <root>/TASKS.md
-    (aum_define.tasks_path; without aum_define next to this file, <root>/TASKS.md)."""
+    """The board for TASKS and NEXT: $AUM_TASKS, the private <home>/TASKS.md, the repo's, else <root>/TASKS.md
+    (aum_define.tasks_path; without aum_define next to this file, <root>/TASKS.md). None: no board here."""
     try:
         import aum_define
     except ImportError:
-        return os.path.join(ROOT, "TASKS.md")
+        p = os.path.join(ROOT, "TASKS.md")
+        return p if os.path.isfile(p) else None
     return aum_define.tasks_path(ROOT)[0]
 
 
-def tasks_view(_):
-    """TASKS: the task list in use, like SHOW TASKS: '<path> · <n> lines' then the text."""
+def starter_view():
+    """TASKS starter: the example list next to the data, labelled as such (never shown as your board)."""
+    for p in (os.path.join(ROOT, "TASKS.starter.md"), os.path.join(HERE, "aum-data", "TASKS.starter.md")):
+        try:
+            text = open(p, encoding="utf-8", errors="replace").read().rstrip()
+        except OSError:
+            continue
+        return "OK", f"starter list (no board; your own: TASKS.md) · {text.count(chr(10)) + 1} lines\n{text}"
+    return "FAIL", "starter list missing (TASKS.starter.md)"
+
+
+def tasks_view(args):
+    """TASKS: the board in use, like SHOW TASKS: '<path> · <n> lines' then the text. TASKS starter: the example."""
+    if args and args[0].lower() == "starter":
+        return starter_view()
+    if args:
+        return "FAIL", "TASKS [starter]"
     p = tasks_file()
+    if p is None:
+        return "PARTIAL", NO_BOARD
     if os.path.normcase(os.path.realpath(p)) == os.path.normcase(os.path.join(ROOT, "TASKS.md")):
         return show(["TASKS"])
     try:
@@ -501,8 +522,11 @@ def tasks_view(_):
 
 
 def next_view(args):
+    p = tasks_file()
+    if p is None:
+        return "PARTIAL", NO_BOARD
     try:
-        text = open(tasks_file(), encoding="utf-8").read()
+        text = open(p, encoding="utf-8").read()
     except OSError:
         return "FAIL", "TASKS.md missing"
     items = re.findall(r"^# (\d+[a-z]?) \[([^\]]*)\]\s*(.*)$", text, re.M)
@@ -562,8 +586,8 @@ COMMANDS = {
     "WC":      {"args": "", "class": "none", "help": "root-spec sizes (lines words)", "runs": "wc -lw",
                 "fn": lambda a: sh("grep -v '^#' notes/rootspecs.txt | sed 's/^ *//' | grep . | xargs wc -lw | sed 's|notes/||'")},
     "NEXT":    {"args": "", "class": "none", "help": "what's next: open TASKS, top item first; Enter approves", "runs": "TASKS.md", "fn": lambda a: next_view(a)},
-    "TASKS":   {"args": "", "class": "none", "help": "show the task list ($AUM_TASKS, private, else workspace)",
-                "runs": "SHOW TASKS.md", "fn": tasks_view, "max_args": 0},
+    "TASKS":   {"args": "", "class": "none", "help": "show the task list ($AUM_TASKS, private, repo, else workspace); TASKS starter: the example",
+                "runs": "SHOW TASKS.md", "fn": tasks_view, "max_args": 1},
     "SHOW":    {"args": "<spec>", "class": "none", "help": "a root spec's ASCII view", "runs": "<spec>.txt", "fn": show},
     "EL":      {"args": "<form>", "class": "none", "help": "evaluate one Emacs Lisp form (unsafep-checked)",
                 "runs": "emacs --batch: (prin1 (eval FORM))", "fn": el, "raw": True},

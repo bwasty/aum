@@ -53,7 +53,8 @@ Migration: on the first run, an existing `aum-data/local/words.md` is moved ther
   grammar.md     optional: your rules, a ```lisp block, read right after words.md (def: private grammar)
   dictionary.md  optional: your dictionary, a table found by header names (word, tag, meaning; source, #),
                  extra columns allowed; def: private dictionary, before the public dictionary.md
-  TASKS.md       optional: your task list for TASKS, NEXT, summary's TOP PRIO and the HUD ($AUM_TASKS wins)
+  TASKS.md       optional: your task list for TASKS, NEXT, summary's TOP PRIO and the HUD ($AUM_TASKS wins;
+                 then this one, then TASKS.md in the current repo; none: TOP/NEXT/TASKS ask the tracker)
   SKILL.md       optional: your agent rules, shown by SKILL after the public ones; they override them,
                  except core words and the Public rule
 ```

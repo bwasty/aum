@@ -43,12 +43,41 @@ def is_stage(line):
     return False
 
 
+TICKET_RE = re.compile(r"^[A-Z][A-Z0-9]{1,9}-[0-9]+$")  # an issue-tracker id: ABC-123 (grammar (ticket ...))
+TRACKER_HINT = "ask the tracker (agent: use your issue-tracker tool, e.g. Jira/Linear/GitHub Issues)"
+BOARD_HINT = "no TASKS.md here (agent: ask the tracker for my open tickets, most important first)"
+
+
+def is_ticket(word):
+    """True for a ticket id word, ABC-123 (a trailing ':' allowed: 'ABC-123: ...')."""
+    return bool(TICKET_RE.match(word[:-1] if word.endswith(":") else word))
+
+
+def ticket_ref(line):
+    """(id, stages) for a ticket reference, else None: the first word is a ticket id ('ABC-123', 'ABC-123 ->groom',
+    'ABC-123 what now'), or a stage head names one ('groom: ABC-123 ->impl'). stages: '->groom ->impl' or ''.
+    aum never resolves it: the agent's tracker tool does (SKILL.md)."""
+    s = line.strip()
+    words = s.split()
+    if not words:
+        return None
+    pipes = lambda t: " ".join("->" + v.lower() for v in re.findall(r"->\s*([A-Za-z]+)\b", t)  # noqa: E731
+                               if v.lower() in STAGES)
+    if is_ticket(words[0]):
+        return words[0].rstrip(":"), pipes(s)
+    m = STAGE_HEAD_RE.match(s)
+    target = s[m.end():].split() if m and m.group(1).lower() in STAGES else []
+    if target and is_ticket(target[0].rstrip(",.")):
+        return target[0].rstrip(",.:"), ("->" + m.group(1).lower() + " " + pipes(s[m.end():])).strip()
+    return None
+
+
 def parse_define(line, reserved=()):
     """(word, meaning) for 'WORD -> meaning' or 'WORD: meaning', else None. The colon form needs a space after the
     colon (so 'def:b' and 'HEAD:arg' stay commands) and a WORD that is not a command word (a core word is let
     through, so its define fails loudly)."""
     s = line.strip()
-    if is_stage(s):
+    if is_stage(s) or (s.split() and is_ticket(s.split()[0])):  # a ticket id is the tracker's, never a word
         return None
     m = ARROW_RE.match(s)
     if m and not m.group(1).startswith("-"):
@@ -76,16 +105,59 @@ def home_file(name):
     return os.path.join(aum_home(), name)
 
 
-def tasks_path(root, env=None):
-    """(path, source) of the task list TASKS / NEXT / TOP / summary read: $AUM_TASKS (a file path) first, else
-    <home>/TASKS.md if it exists, else TASKS.md in the data folder. source: 'AUM_TASKS', 'private' or 'data'."""
+STARTER = "TASKS.starter.md"  # the example list in aum-data: shown only by 'TASKS starter', never as your board
+STARTER_TEXT = "Your own task list (optional). One heading per task:"  # a pre-1.3.1 aum-data/TASKS.md left by a copy-over
+
+
+def is_starter(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return STARTER_TEXT in f.read(400)
+    except OSError:
+        return False
+
+
+def repo_tasks(cwd=None):
+    """TASKS.md in the current repo: the cwd, then each folder up to the git root; outside a repo the cwd only."""
+    d = os.path.realpath(cwd or os.getcwd())
+    chain, top = [], None
+    while True:
+        chain.append(d)
+        if os.path.exists(os.path.join(d, ".git")):
+            top = d
+            break
+        up = os.path.dirname(d)
+        if up == d:
+            break
+        d = up
+    for c in (chain if top else chain[:1]):
+        p = os.path.join(c, "TASKS.md")
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def tasks_path(root, env=None, cwd=None):
+    """(path, source) of the board TASKS / NEXT / TOP / summary read, first that exists: $AUM_TASKS (a file path),
+    <home>/TASKS.md, TASKS.md in the current repo (repo_tasks), TASKS.md in the data folder (not the starter).
+    source: 'AUM_TASKS', 'private', 'repo' or 'data'; (None, 'none') when there is none: the agent asks the
+    tracker (BOARD_HINT). The starter list never stands in for a board."""
     env = os.environ if env is None else env
     if env.get("AUM_TASKS"):
-        return os.path.abspath(os.path.expanduser(env["AUM_TASKS"])), "AUM_TASKS"
+        p = os.path.abspath(os.path.expanduser(env["AUM_TASKS"]))
+        if os.path.isfile(p):
+            return p, "AUM_TASKS"
     p = home_file("TASKS.md")
     if os.path.isfile(p):
         return p, "private"
-    return os.path.join(root, "TASKS.md"), "data"
+    p, data = repo_tasks(cwd), os.path.join(root, "TASKS.md")
+    if p:
+        return p, ("data" if os.path.normcase(os.path.realpath(p)) == os.path.normcase(os.path.realpath(data))
+                   else "repo")
+    p = data
+    if os.path.isfile(p) and not is_starter(p):
+        return p, "data"
+    return None, "none"
 
 
 def local_path(root):

@@ -16,7 +16,7 @@ This folder is one drop-in Agent Skill (works in Codex and Claude Code):
 - `aum_stress.py`, `aum_translit.py`: `aum test stress`, your own fixtures (translit; OCR needs rapidocr)
 - `app/`: the phone app (PWA), served by the Workbench at `/app/`
 - `aum-data/`: the public vocabulary: `spec.md`, `grammar.md` (Lisp form), `words.md` (shared words),
-  `resolution.md`, `vocabularies.md`, `dictionary.md`, `TASKS.md`
+  `resolution.md`, `vocabularies.md`, `dictionary.md`, `TASKS.starter.md` (an example; `TASKS starter`)
 
 ## Install (copy the folder)
 
@@ -33,7 +33,8 @@ Then type `aum` (or `AUM SKILL`) to the agent. Your own words go in your private
 `proposals.md` there (`propose WORD: reading`); `accept WORD` / `reject WORD` decide. See
 [vocabularies.md](aum-data/vocabularies.md). The private home may also hold `grammar.md` (your rules),
 `dictionary.md` (your dictionary table, searched before the public one),
-`TASKS.md` (your task list; `$AUM_TASKS` overrides) and `SKILL.md` (your agent rules); any of its files may be a
+`TASKS.md` (your task list; `$AUM_TASKS` overrides; else the current repo's TASKS.md; none: ticket ids and
+TOP/NEXT/TASKS return PARTIAL and the agent asks your issue tracker) and `SKILL.md` (your agent rules); any of its files may be a
 symlink to a file you already keep (writes go through to the target), and a `words.md` that starts with
 `<PRIVATE` and never closes it is private as a whole. `$AUM_ROOT` points the CLI at another data folder.
 

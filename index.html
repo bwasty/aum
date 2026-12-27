@@ -32,7 +32,7 @@
 
 <section class="hero">
   <div>
-    <div class="kicker">ASCII Ursprache · v1.3.1</div>
+    <div class="kicker">ASCII Ursprache · v1.4.0</div>
     <h1>Talk to your agent like a <em>shell</em>.</h1>
     <p>A few keystrokes, and it does what you mean: <code>s</code> for status, <code>n</code> for the next task, <code>.</code> to approve. Your own words in plain files. Anything public still needs a sentence from you.</p>
     <a href="#install">Install the skill</a>
@@ -97,6 +97,7 @@ aum$ git st   → git status --short --branch
 aum$ du       → du -sk ./*/ | sort -rn | head -5</pre></article>
     <article class="layer"><span class="tag rel">released</span><h3>Workbench</h3>
       <p><code>aum ui</code>: a local web view of the CLI on your machine, bound to 127.0.0.1. It is also the host the phone app talks to: it serves the app at <code>/app/</code>.</p>
+      <p>Workspaces: <code>aum ui --ws code</code> opens several repos at once; <code>TOP</code> and <code>NEXT</code> answer across them, <code>cd NAME</code> steps into one.</p>
       <pre>aum ui → http://127.0.0.1:8765</pre></article>
     <article class="layer"><span class="tag rel">released</span><h3>Forest and stress</h3>
       <p><code>aum forest LINE</code> lists every possible derivation of each word, as an outline or an SVG tree, with no model. <code>aum test stress</code> runs your own fixtures, one PASS or FAIL line each.</p>

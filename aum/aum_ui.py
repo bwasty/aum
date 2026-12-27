@@ -1,6 +1,8 @@
 """aum ui: open the Workbench in the browser.
 
   aum ui [view]                    start workbench.py on 127.0.0.1 if needed, open http://127.0.0.1:8765/#view
+  aum ui --ws NAME [view]          the same in a workspace (workspaces.md in the private home; aum_ws.py)
+  aum ui DIR [view]                DIR as the scope; a DIR holding several git repos is an ad-hoc workspace
   aum ui --static [view]           open workbench.html as a file (previews only, no server)
   aum ui stop                      stop the server aum ui started
 
@@ -19,7 +21,7 @@ SERVER = HERE / "workbench.py"
 VIEWS = ("diff", "composer", "review", "live")  # workbench.html's routes
 NEEDS = {}  # a view that needs a server mode turns it on (none in this edition)
 FLAGS = ()
-USAGE = "ui [view] · ui --static [view] · ui stop"
+USAGE = "ui [view] [--ws NAME | DIR] · ui --static [view] · ui stop"
 
 
 def state_dir():
@@ -79,7 +81,7 @@ def stop():
     return "OK", f"OK · ui stop\n{s['pid']} pid · {s['port']} port · stopped"
 
 
-def start(p, flags, root):
+def start(p, flags, root, ws=None):
     d = state_dir()
     d.mkdir(parents=True, exist_ok=True)
     log = d / "ui.log"
@@ -89,11 +91,13 @@ def start(p, flags, root):
     else:
         kw["start_new_session"] = True
     with open(log, "w") as out:
-        proc = subprocess.Popen([sys.executable, "-B", str(SERVER), "--port", str(p), "--root", str(root), *flags], cwd=str(HERE),
+        proc = subprocess.Popen([sys.executable, "-B", str(SERVER), "--port", str(p), "--root", str(root), *flags,
+                                 *(["--ws", ws] if ws else [])], cwd=str(HERE),
                                 stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, **kw)
     for _ in range(100):
         if probe(p, 0.2):
-            (d / "ui.json").write_text(json.dumps({"pid": proc.pid, "port": p, "flags": flags, "root": str(root)}))
+            (d / "ui.json").write_text(json.dumps({"pid": proc.pid, "port": p, "flags": flags, "root": str(root),
+                                                   "ws": ws}))
             return proc.pid, None
         if proc.poll() is not None:
             break
@@ -108,9 +112,29 @@ def ui(rest=""):
     words = rest.split()
     if words[:1] == ["stop"]:
         return stop() if len(words) == 1 else ("FAIL", f"FAIL · ui stop · takes no arguments · {USAGE}")
+    ws = None
+    if "--ws" in words:
+        i = words.index("--ws")
+        if i + 1 >= len(words):
+            return "FAIL", f"FAIL · ui --ws · needs a NAME · {USAGE}"
+        ws = words[i + 1]
+        words = words[:i] + words[i + 2:]
     static = "--static" in words
     flags = [w for w in FLAGS if w in words]
     other = [w for w in words if w not in FLAGS and w != "--static"]
+    scope = None
+    dirs = [w for w in other if w not in VIEWS and os.path.isdir(os.path.expanduser(w))]
+    if dirs:  # ui DIR: that folder is the scope; one with several git repos is an ad-hoc workspace
+        scope = Path(os.path.expanduser(dirs[0])).resolve()
+        other = [w for w in other if w != dirs[0]]
+    import aum_ws
+    if ws is None and scope is not None and aum_ws.is_multi(str(scope)):
+        ws = str(scope)
+    if ws is not None:
+        w, why = aum_ws.select(ws)
+        if w is None:
+            return "FAIL", f"FAIL · ui · {why}"
+        ws = w.paths[0] if w.adhoc else w.name
     bad = [w for w in other if w.startswith("-")]
     if bad or len(other) > 1:
         return "FAIL", f"FAIL · ui · unknown argument {(bad or other[1:])[0]} · {USAGE}"
@@ -126,9 +150,10 @@ def ui(rest=""):
     if NEEDS.get(view) and NEEDS[view] not in flags:
         flags.append(NEEDS[view])
     flags = [f for f in FLAGS if f in flags]
-    root = Path.cwd().resolve()
+    root = scope or Path.cwd().resolve()
     p, s, how = port(), load(), "running"
-    if s and probe(s["port"]) and (s.get("root") != str(root) or not set(flags) <= set(s.get("flags", []))):
+    if s and probe(s["port"]) and (s.get("root") != str(root) or s.get("ws") != ws
+                                   or not set(flags) <= set(s.get("flags", []))):
         flags = [f for f in FLAGS if f in set(flags) | set(s.get("flags", []))]
         code, message = stop()  # restart for the requested scope and union of modes
         if code == "FAIL":
@@ -137,10 +162,10 @@ def ui(rest=""):
     if s and probe(s["port"]):
         pid, p, flags = s["pid"], s["port"], s.get("flags", [])
     else:
-        pid, why = start(p, flags, root)
+        pid, why = start(p, flags, root, ws)
         if pid is None:
             return "FAIL", f"FAIL · ui · server did not start: {why}"
         how = "started"
     url = f"http://127.0.0.1:{p}/{frag}"
-    mode = " · " + " ".join(flags) if flags else ""
+    mode = (" · " + " ".join(flags) if flags else "") + (f" · ws {Path(ws).name if os.path.isabs(ws) else ws}" if ws else "")
     return "OK", f"OK · ui\n{url}\n{pid} pid · {how}{mode} · {open_url(url)}"

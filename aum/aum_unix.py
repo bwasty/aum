@@ -219,18 +219,72 @@ def find(rest):
     return "OK", f"OK · find {name} · {hit}\n⏎ {nxt}"
 
 
-def cat(rest):
-    """cat PATH for a real file (find's follow-up); None = not a file here, let chat-shell's CAT (SHOW) have it."""
-    p = rest.strip()
-    if not p or not os.path.isfile(p):
-        return None
+def _real_name(path):
+    """True when PATH's last part is spelled as on disk (a case-insensitive file system also opens tasks.md for
+    TASKS.md; that is a match, not the exact name)."""
+    d, name = os.path.split(path)
     try:
-        with open(p, encoding="utf-8", errors="replace") as f:
-            body = f.read()
-    except OSError as e:
-        return "FAIL", f"FAIL · cat · {e}"
+        return name in os.listdir(d or ".")
+    except OSError:
+        return False
+
+
+def cat_resolve(arg, base):
+    """(path, note) for cat ARG inside BASE: the exact name first; else the one file in that folder whose name is
+    ARG (or ARG.md) in any case, noted '(matched NAME)'. (None, why) when absent, ambiguous or outside BASE."""
+    full = os.path.realpath(os.path.expanduser(arg))
+    if not _within(full, base):
+        return None, f"outside the scope ({base})"
+    if os.path.isfile(full) and _real_name(os.path.abspath(os.path.expanduser(arg))):
+        return full, None
+    d, name = os.path.split(os.path.abspath(os.path.expanduser(arg)))
+    try:
+        entries = sorted(os.listdir(d))
+    except OSError:
+        return None, "No such file or directory"
+    want = {name.lower(), name.lower() + ".md"}
+    hits = [e for e in entries if e.lower() in want and os.path.isfile(os.path.join(d, e))]
+    if len(hits) > 1:
+        return None, "ambiguous: " + ", ".join(hits)
+    if hits:
+        p = os.path.realpath(os.path.join(d, hits[0]))
+        if not _within(p, base):
+            return None, f"outside the scope ({base})"
+        return p, f"(matched {hits[0]})"
+    return None, "Is a directory" if os.path.isdir(full) else "No such file or directory"
+
+
+def cat(args, base=None, strict=True):
+    """cat FILE…: the real cat, read-only, confined to BASE (the project, the data root after cd, else the cwd).
+    Exact name first, then one case-insensitive match (.md may be left out) with a '(matched NAME)' note; two
+    matches FAIL with the candidates. Never chat-shell's CAT (SHOW): that is the uppercase register.
+    STRICT=False (several words): None unless every word is a file here, so prose stays prose."""
+    if isinstance(args, str):
+        args = args.split()
+    base = os.path.realpath(base or os.getcwd())
+    word = "cat " + " ".join(args) if args else "cat"
+    if not args:
+        return "FAIL", "FAIL · cat · needs a FILE (read-only: cat FILE…)"
+    if any(a.startswith("-") for a in args):
+        return "FAIL", f"FAIL · {word} · options and stdin are not supported (read-only: cat FILE…)"
+    found = []
+    for a in args:
+        p, note = cat_resolve(a, base)
+        if p is None:
+            return ("FAIL", f"FAIL · {word} · {a}: {note}") if strict else None
+        found.append((p, note))
+    parts, notes = [], []
+    for p, note in found:
+        try:
+            with open(p, encoding="utf-8", errors="replace") as f:
+                parts.append(f.read())
+        except OSError as e:
+            return "FAIL", f"FAIL · {word} · {e}"
+        if note:
+            notes.append(note)
+    body = "".join(parts)
     n = body.count("\n") + (0 if body.endswith("\n") or not body else 1)
-    return "OK", f"OK · cat {p} · {n} lines\n" + body.rstrip("\n")
+    return "OK", "\n".join([f"OK · {word} · {n} lines"] + notes + [body.rstrip("\n")])
 
 
 def _walk_size(path):
@@ -316,7 +370,11 @@ def cd(shell, arg, root):
 
 
 def hud_cwd(shell, root):
-    """' · cwd notes/aum' for the HUD once the session has a cwd, else ''."""
+    """' · cwd notes/aum' for the HUD once the session has a cwd, else ''. In a workspace: ' · NAME:~/project'."""
+    ws = getattr(shell, "ws", None)
+    if ws is not None:
+        p = getattr(shell, "project", None)
+        return f" · {ws.name if len(ws.name) <= 12 else ws.name[:11] + '…'}:~{'/' + p.name if p else ''}"
     c = getattr(shell, "cwd", None)
     if not c:
         return ""
@@ -473,8 +531,10 @@ def route(shell, s, root):
             return git(s[3:].strip())
         if t[0] == "find" and len(t) == 2 or t[0] == "du" and len(t) <= 2 or s == "bashrc":
             return TOOLS[t[0]](s[len(t[0]):].strip())
-        if t[0] == "cat" and len(t) == 2:
-            return cat(t[1])
+        if t[0] == "cat" and len(t) <= 4:  # lowercase cat is cat, never SHOW (TASKS #17)
+            p = getattr(shell, "project", None)
+            base = p.root if p else (root if getattr(shell, "cwd", None) else os.getcwd())
+            return cat(t[1:], base, strict=len(t) <= 2)
         if t[0] in ("head", "tail") and 2 <= len(t) <= 5:
             return (head if t[0] == "head" else tail)(t[1:])
         if t[0] == "make" and len(t) <= 2:

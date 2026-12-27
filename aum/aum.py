@@ -65,6 +65,7 @@ import chatsh  # noqa: E402  the chat-shell dispatch, one source of truth
 import aum_define  # noqa: E402
 import aum_unix  # noqa: E402
 import aum_alias  # noqa: E402
+import aum_ws  # noqa: E402  workspaces: projects, cd/pwd, the global view at ~
 import am  # noqa: E402  the K-inspired dense core
 
 SPEC_V4 = "spec.md"
@@ -938,6 +939,7 @@ class Shell:
         self.accepted = False
         self.frame = []
         self.directive = None
+        self.ws = self.project = self.oldproject = None  # workspace mode (aum_ws): None = one scope, the cwd
 
     def command(self, line, write=None):
         """One turn of the command loop (Emacs command-loop): pre_command_hook, the command, its output (WRITE),
@@ -954,7 +956,7 @@ class Shell:
             line, picked = self.resolve0(line)
         was_more = not picked and line.strip().upper() in ("MORE", "LESS")
         self.cmd_next, self.agent_next = None, None
-        r = self.select(line, picked) if picked else self.run(line)
+        r = self.select(line, picked) if picked else self.run_in_scope(line)
         if r is not None:
             self.last_result = r
             self.transcript += [PROMPT + line.strip()] + r[1].splitlines()
@@ -968,6 +970,14 @@ class Shell:
             run_hooks(self, "post_command_hook")
         self.last_command, self.this_command = line, None
         return r
+
+    def run_in_scope(self, line):
+        """run(LINE); in a workspace project, a per-project word (LS, RG, CAT, status, DIFF, LOG) runs with the
+        project's root as chat-shell's root and the cwd (aum_ws.scoped), so its path rules confine it there."""
+        if self.ws is not None and self.project is not None and aum_ws.scoped_word(line.strip()):
+            with aum_ws.scoped(self.project.root):
+                return self.run(line)
+        return self.run(line)
 
     def suggest(self, line, r, was_more):
         """The next suggestion, first hit wins: did-you-mean, MORE, the command's own next step, the agent's NEXT."""
@@ -1156,13 +1166,13 @@ class Shell:
             for instr in parsed:
                 cmd, adverb = instr['cmd'], instr['adverb']
                 if adverb is None:
-                    result = self.run(cmd)
+                    result = self.run_in_scope(cmd)
                     if result:
                         all_outputs.append(result[1])
                 elif adverb == 'fold':
                     prev_output = None
                     for i in range(am.ADVERB_MAX_ITER):
-                        result = self.run(cmd)
+                        result = self.run_in_scope(cmd)
                         if result is None:
                             break
                         cur_output = result[1]
@@ -1181,6 +1191,13 @@ class Shell:
             return self.done(*aum_alias.command(ROOT, s), s)
         if s.split()[0] == "/t":
             return self.think(s)
+        if s.split()[0] == "ws" and len(s.split()) <= 2:
+            return self.done(*aum_ws.ws_cmd(self, s[2:]), s)
+        w = aum_ws.dispatch(self, s) if self.ws is not None else (aum_ws.pwd(self) if s in ("pwd", "PWD") else None)
+        if w:  # cd / pwd / the views at ~ / a path that would leave the project
+            m = re.search(r"^⏎ (.+)$", w[1], re.M)
+            self.cmd_next = m.group(1).strip() if m else None
+            return self.done(*w, s)
         f = ticket_fallback(s) or board_fallback(s)  # the tracker's: ticket ids, TOP/NEXT/TASKS without a board
         if f:
             return self.done(*f, s)
@@ -1192,6 +1209,8 @@ class Shell:
         r = self.unix(s)
         if r:
             return r
+        if s.split()[0] == "cat":  # lowercase cat never reaches CAT (SHOW, TASKS #17): words that aren't files = prose
+            return self.agent(s)
         v = aum_define.vocab_command(ROOT, s)  # propose WORD: reading · accept WORD · reject WORD
         if v:
             m = re.search(r"^⏎ (.+)$", v[1], re.M)
@@ -1218,7 +1237,7 @@ class Shell:
             return self.agent(s)  # Git actions stay agent-mediated.
         head, _, rest = s.partition(" ")
         if head in ("AUM", "aum") and rest.strip():  # "AUM SKILL", "aum status": the prefix names the shell itself
-            return self.run(rest)
+            return self.run_in_scope(rest)
         if ":" in head and not head.startswith(":") and head.split(":")[0].rstrip("?") in AUM_WORDS:
             h, _, a = head.partition(":")  # head:arg, AU head syntax (def:b)
             head, rest = h, (a + " " + rest).strip()
@@ -1237,7 +1256,7 @@ class Shell:
                 return self.done("OK", f"OK · {word}? · dry run · would run: aum {word} (reads aum-data/)"
                                  " · class: none", s, log=False)
             fn = AUM_WORDS[word]
-            code, text = fn(rest, self) if fn is hud_cmd else fn(rest)
+            code, text = fn(rest, self) if fn in (hud_cmd, ui_cmd) else fn(rest)
             m = re.search(r"\(case carries meaning; (def \S+)\)", text) if fn is define else None
             self.cmd_next = m.group(1) if m else None  # suggestion source 3: the command names its next step
             if fn is define and code == "OK" and "· proposal (private" in text.split("\n", 3)[2]:
@@ -1301,9 +1320,13 @@ class Shell:
         return code, text
 
 
-def ui_cmd(rest=""):
-    """ui [view] / ui --static / ui stop: open the Workbench in the browser (aum_ui.py)."""
+def ui_cmd(rest="", shell=None):
+    """ui [view|DIR] [--ws NAME] / ui --static / ui stop: open the Workbench in the browser (aum_ui.py). A session
+    in a workspace (aum --ws NAME ui) opens the Workbench in that workspace."""
     import aum_ui
+    ws = getattr(shell, "ws", None)
+    if ws is not None and "--ws" not in rest.split() and rest.split()[:1] != ["stop"]:
+        rest = f"{rest} --ws {ws.paths[0] if ws.adhoc else ws.name}".strip()
     return aum_ui.ui(rest)
 
 
@@ -1415,11 +1438,30 @@ def settle_ghost(sh, line, shown):
     sys.stdout.flush()
 
 
-def repl():
+def select_workspace(sh, ws, project):
+    """Put the shell in workspace WS (a name in workspaces.md or a directory), in PROJECT if given.
+    None when fine (or no WS), else the FAIL line."""
+    if not ws:
+        return "FAIL · aum --project · needs a workspace (--ws NAME or $AUM_WS)" if project else None
+    w, why = aum_ws.select(ws)
+    if w is None:
+        return f"FAIL · ws {ws} · {why}"
+    sh.ws = w
+    if project:
+        p, why = w.find(project)
+        if p is None:
+            return f"FAIL · project {project} · {why}"
+        sh.project, sh.cwd = p, p.root
+    return None
+
+
+def repl(base=None):
     tty = sys.stdin.isatty()
     show_hud = tty and sys.stdout.isatty() and os.environ.get("TERM") != "dumb"
     color = show_hud and not os.environ.get("NO_COLOR")
     sh = make_shell(show_hud, color)
+    if base is not None:  # the workspace main() selected (--ws, $AUM_WS)
+        sh.ws, sh.project, sh.cwd = base.ws, base.project, getattr(base, "cwd", None)
     rl = setup_readline() if tty else None
     if show_hud:
         hud_redisplay(sh)  # the first redisplay, before the first command
@@ -1451,17 +1493,32 @@ def main(argv):
     notice = aum_define.migrate(ROOT)  # the first run: aum-data/local/words.md -> the private home, once
     if notice:
         print(notice, file=sys.stderr)
-    if len(argv) <= 1:
-        return repl()
-    if argv[1] == "--sh":  # aumsh: AUM line -> visible bash -> Enter runs (aumsh.py)
+    if len(argv) > 1 and argv[1] == "--sh":  # aumsh: AUM line -> visible bash -> Enter runs (aumsh.py)
         import aumsh
         return aumsh.main(argv[2:])
-    if argv[1] in ("-h", "--help"):
+    if len(argv) > 1 and argv[1] in ("-h", "--help"):
         print(__doc__.strip())
         return 0
-    as_json = argv[1] == "--json"
-    sh = Shell(interactive=False)
-    line = " ".join(argv[2:] if as_json else argv[1:])
+    args, as_json, opts = list(argv[1:]), False, {}
+    while args and args[0] in ("--json", "--ws", "--project"):
+        a = args.pop(0)
+        if a == "--json":
+            as_json = True
+        elif not args:
+            print(f"FAIL · aum {a} · needs a NAME")
+            return 2
+        else:
+            opts[a] = args.pop(0)
+    sh = Shell(interactive=not args)
+    err = select_workspace(sh, opts.get("--ws") or os.environ.get("AUM_WS"),
+                           opts.get("--project") or os.environ.get("AUM_PROJECT"))
+    if err:
+        print(json.dumps({"code": "FAIL", "text": err, "suggestion": None}) if as_json else err)
+        return 2
+    if not args and not as_json:
+        return repl(sh)
+    sh.interactive, sh.json = False, as_json
+    line = " ".join(args)
     if line.strip() == ".":  # aum . : the stored suggestion (or, with none, approve the last line)
         sh.suggestion = load_suggestion()
     sh.frame = aum_alias.load_frame(FRAME_FILE)
@@ -1469,7 +1526,8 @@ def main(argv):
     r = sh.command(line)
     if as_json:
         code, text = r or ("PARTIAL", "PARTIAL · aum · empty line")
-        print(json.dumps({"code": code, "text": text, "suggestion": sh.suggestion if r else None}))
+        print(json.dumps({"code": code, "text": text, "suggestion": sh.suggestion if r else None,
+                          "project": sh.project.name if sh.project else None}))
         return 0
     if r is None:  # aum "": nothing to run
         return 0

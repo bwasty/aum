@@ -406,7 +406,7 @@ Approval   .   approve           Flow    > MORE   * TOP   n NEXT
 Stack      - drop   + add        Query   ? def/HELP   ! SHOW
 Shell      l LS   g RG   s STATUS        AUM     # summary   @ HUD
 Git        d DIFF                        Exit    q quit
-Load       t TOP    p PS   f DF
+Tasks      t TOP (tasks)         Load    p PS   f DF   (top: load)
 
 Adverb: >/ or n/ = fold (repeat until fixed point, max 20)
         \\ = backtrack (reserved, TASKS #16)

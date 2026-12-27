@@ -158,6 +158,8 @@ def describe(word):
     if up in ALIASES and ALIASES[up] != up:
         facets.append(f"{word.lower()} is an alias for ‘{ALIASES[up]}’ in ‘chatsh.py’.")
         up = ALIASES[up]
+    if word in COMMANDS:  # a lowercase command of its own (top): case carries meaning
+        up = word
     c = COMMANDS.get(up)
     if c and not c.get("key_only"):
         facets.append(f"{up} is a chat-shell command in ‘chatsh.py’.\n\n({up}{' ' + c['args'] if c['args'] else ''})\n\n"
@@ -185,8 +187,12 @@ def help_(args):
                             + (f" · did you mean {n[0]}?" if n else " · HELP · MORE lists commands"))
     names = sorted(set(ROUTABLE) | set(ALIASES), key=lambda w: (len(w), w))  # shortest first (FRAME BOUNDS)
     keys = " ".join(f"{k}={c.lower()}" for k, c in sorted(KEYMAP.items()))
-    return "OK", (f"keys: {keys}\n<cmd>? = dry run · q = quit · HEAD:arg = one word\n"
-                   + " ".join(n.lower() for n in names))
+    shown = []
+    for n in names:  # TOP and top are two commands: both shown, as cased
+        n = n if n.lower() in COMMANDS and n.upper() in COMMANDS else n.lower()
+        if n not in shown:
+            shown.append(n)
+    return "OK", (f"keys: {keys}\n<cmd>? = dry run · q = quit · HEAD:arg = one word\n" + " ".join(shown))
 
 
 def find_emacs():
@@ -521,6 +527,44 @@ def tasks_view(args):
     return "OK", f"{shown} · {text.count(chr(10)) + 1} lines\n{text}"
 
 
+def board_items():
+    """(path, items) of the board in use, through the TASKS adapters (aum_tasks: any of its formats). None: no board.
+    Without aum_tasks next to this file: the aum format only."""
+    p = tasks_file()
+    if p is None:
+        return None
+    try:
+        text = open(p, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return p, None
+    try:
+        import aum_tasks
+    except ImportError:
+        return p, [(n, s, title) for n, s, title in re.findall(r"^# (\d+[a-z]?) \[([^\]]*)\]\s*(.*)$", text, re.M)
+                   if not re.search(r"DONE|CLOSED|REJECTED|MOVED", s, re.I)]
+    return p, [(i.id, i.state, i.title) for i in aum_tasks.ranked(aum_tasks.parse(text)[1])]
+
+
+def top_tasks_view(args):
+    """TOP: the board's top open task (TOP PRIO first, then prio: N, then file order); the others via MORE."""
+    if args:
+        return "FAIL", "TOP takes no arguments (lowercase top: load and memory)"
+    b = board_items()
+    if b is None:
+        return "PARTIAL", NO_BOARD
+    p, items = b
+    if items is None:
+        return "FAIL", f"{p} missing"
+    if not items:
+        return "OK", "nothing open"
+    rows = [f"#{n} {title[:70]}" for n, _, title in items]
+    if len(rows) > 1:
+        with open(MORE_FILE, "w") as f:
+            f.write("\n".join(rows[1:]) + "\n")
+        return "OK", "\n".join([rows[0], f"… (+{len(rows) - 1} lines · MORE)"])
+    return "OK", rows[0]
+
+
 def next_view(args):
     p = tasks_file()
     if p is None:
@@ -529,13 +573,17 @@ def next_view(args):
         text = open(p, encoding="utf-8").read()
     except OSError:
         return "FAIL", "TASKS.md missing"
-    items = re.findall(r"^# (\d+[a-z]?) \[([^\]]*)\]\s*(.*)$", text, re.M)
-    out = []
-    for key, label in NEXT_STATES:
-        for num, state, title in items:
-            st = state.upper()
-            if st.startswith(key):
-                out.append(f"#{num} · {label} · {title[:60]}")
+    try:  # the TASKS adapters: DEMO / RUNNING / NEXT first, else the open tasks by priority (any board format)
+        import aum_tasks
+        out = [f"#{i.id} · {label} · {i.title[:60]}" for label, i in aum_tasks.next_items(aum_tasks.parse(text)[1])]
+    except ImportError:
+        items = re.findall(r"^# (\d+[a-z]?) \[([^\]]*)\]\s*(.*)$", text, re.M)
+        out = []
+        for key, label in NEXT_STATES:
+            for num, state, title in items:
+                st = state.upper()
+                if st.startswith(key):
+                    out.append(f"#{num} · {label} · {title[:60]}")
     if not out:
         return "OK", "nothing open"
     if len(out) > 1:
@@ -566,8 +614,10 @@ def show(args):
 COMMANDS = {
     "LS":      {"args": "[path]", "class": "none", "help": "list a directory", "runs": "ls -p", "fn": ls},
     "RG":      {"args": "pattern", "class": "none", "help": "search the workspace", "runs": "rg -n -i <pattern> .", "fn": rg},
-    "TOP":     {"args": "", "class": "none", "help": "load and memory", "runs": "/proc/loadavg; free -m",
-                "fn": lambda a: top_view()},
+    "TOP":     {"args": "", "class": "none", "help": "the board's top open task, the rest via MORE (lowercase top: load and memory)",
+                "runs": "TASKS.md", "fn": lambda a: top_tasks_view(a), "max_args": 0},
+    "top":     {"args": "", "class": "none", "help": "load and memory, like top(1) (uppercase TOP: the top task)",
+                "runs": "/proc/loadavg; free -m", "fn": lambda a: top_view(), "max_args": 0},
     "TIME":    {"args": "", "class": "none", "help": "local time", "runs": "date",
                 "fn": lambda a: ("OK", time.strftime("%a %d %b %H:%M"))},
     "STATUS":  {"args": "", "class": "none", "help": "current Git working tree status", "runs": "git status --short --branch", "fn": status, "max_args": 0},
@@ -620,6 +670,8 @@ def parse(line):
         words = words[1:]
     dry = words[0].endswith("?") or line.strip().endswith("?")
     words = [w.rstrip("?") for w in words]
+    if words[0] == "top":  # case is register: lowercase top is top(1), TOP / t the task view
+        return "top", words[1:], dry
     head = words[0].upper()
     return ALIASES.get(head, head), words[1:], dry
 

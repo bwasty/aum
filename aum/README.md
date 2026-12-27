@@ -8,7 +8,8 @@ This folder is one drop-in Agent Skill (works in Codex and Claude Code):
 
 - `SKILL.md`: the skill
 - `LICENSE`: 0BSD
-- `aum.py` with `chatsh.py`, `aum_define.py`, `aum_unix.py`, `aum_alias.py`: the aum CLI, Python 3.9+, stdlib only
+- `aum.py` with `chatsh.py`, `aum_define.py`, `aum_unix.py`, `aum_alias.py`, `aum_ws.py` (workspaces, cd/pwd),
+  `aum_tasks.py` (TASKS.md in four formats): the aum CLI, Python 3.9+, stdlib only
 - `aum` / `aum.cmd`: launchers (POSIX shell / Windows)
 - `aum_ui.py`, `workbench.py`, `workbench.html`: the Workbench (`aum ui`), a local web page on 127.0.0.1
 - `aumsh` / `aumsh.py`: aumsh, the shell (an AUM line becomes one visible bash line; Enter runs it)

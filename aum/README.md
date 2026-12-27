@@ -27,6 +27,7 @@ Then type `aum` (or `AUM SKILL`) to the agent. Your own words go in your private
 `aum "WORD -> meaning"` writes it, `aum pr WORD` shares it as a draft PR. Agents write only
 `proposals.md` there (`propose WORD: reading`); `accept WORD` / `reject WORD` decide. See
 [vocabularies.md](aum-data/vocabularies.md). The private home may also hold `grammar.md` (your rules),
+`dictionary.md` (your dictionary table, searched before the public one),
 `TASKS.md` (your task list; `$AUM_TASKS` overrides) and `SKILL.md` (your agent rules); any of its files may be a
 symlink to a file you already keep (writes go through to the target), and a `words.md` that starts with
 `<PRIVATE` and never closes it is private as a whole. `$AUM_ROOT` points the shell at another data folder.
@@ -58,6 +59,10 @@ am cheat      # cheat sheet
 ```
 
 Example session: `s` → STATUS, `?DWIM` → def DWIM, `*n` → TOP NEXT.
+
+## Dev-only commands
+
+`aum ui`, `aum forest` and `aum test stress` live in the private dev repo, not in this release.
 
 ## License
 

@@ -110,6 +110,19 @@ class Workspaces(Base):
         self.assertTrue(out.startswith("PARTIAL · ws · no "), out)
         self.assertIn("- **NAME**: PATH", out)
 
+    def test_board_folder_with_nested_repo_is_one_project(self):
+        d = os.path.join(self.tmp, "assistant")
+        os.makedirs(os.path.join(d, "inner"))
+        git_init(os.path.join(d, "inner"))
+        self.write(os.path.join(d, "TASKS.md"), "# 1 [open] board item\n")
+        self.write(os.path.join(self.home, "workspaces.md"), f"- **mix**: {d}\n")
+        code, out, err = self.aum("--ws", "mix", "TOP")
+        self.assertIn("assistant · #1 board item", out)
+        self.assertNotIn("inner", out)
+        self.write(os.path.join(self.home, "workspaces.md"), f"- **mix**: board={d}\n")
+        code, out, err = self.aum("--ws", "mix", "TOP")
+        self.assertIn("board · #1 board item", out)
+
     def test_parse_line(self):
         w = aum_ws.parse_line("- **work**: ~/a, b/* · board: jira ABC DEF", "/base")
         self.assertEqual(w.name, "work")

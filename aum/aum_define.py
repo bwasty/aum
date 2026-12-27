@@ -132,16 +132,24 @@ def _unesc(s):
 
 def read_local(root):
     """[{word, when, line, meaning, n, private}] in file order (n = 1-based line number). private: inside a
-    <PRIVATE ... PRIVATE> block (each marker on a line of its own). Hand-typed entries have when/line None."""
+    <PRIVATE ... PRIVATE> block (each marker on a line of its own). Whole-file private: the first non-empty line
+    starts with <PRIVATE (it may go on: '<PRIVATE my glossary') and no PRIVATE> closes it, so every entry, a
+    later define too, is private; a PRIVATE> as the last line is the same block as before. Hand-typed entries
+    have when/line None."""
     try:
         with open(local_path(root), encoding="utf-8") as f:
             lines = f.read().splitlines()
     except OSError:
         return []
+    first = next((i for i, l in enumerate(lines) if l.strip()), None)
     out, inside = [], False
     for i, l in enumerate(lines):
-        if l.strip() in (PRIVATE_OPEN, PRIVATE_CLOSE):
-            inside = l.strip() == PRIVATE_OPEN
+        s = l.strip()
+        if s == PRIVATE_OPEN or (i == first and s.startswith(PRIVATE_OPEN)):
+            inside = True
+            continue
+        if s == PRIVATE_CLOSE:
+            inside = False
             continue
         m = ENTRY_RE.match(l)
         if m:

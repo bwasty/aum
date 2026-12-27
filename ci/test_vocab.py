@@ -432,6 +432,33 @@ class Vocab(unittest.TestCase):
             self.assertEqual(f.read(), "a\nb\n")
         self.assertEqual(os.listdir(os.path.dirname(p)), ["x.md"])
 
+    # 1.2.1 ticket 6: whole-file <PRIVATE
+
+    def test_whole_file_private(self):
+        for head in ("<PRIVATE", "\n<PRIVATE my whole glossary, never shared"):
+            self.write_private(head + "\n# my glossary\n\n- **BOSS**: my manager\n- **TEAM**: the team\n")
+            for word in ("BOSS", "TEAM"):
+                rc, out, _ = self.aum("def", word)
+                self.assertEqual(rc, 0, out)
+                self.assertIn("· private (never shared) · resolve 2", out.splitlines()[2], (head, word))
+                rc, out, _ = self.aum("pr", word, "--dry-run")
+                self.assertEqual(rc, 2, out)
+                self.assertIn("never shared", out)
+            rc, out, _ = self.aum("SHIP -> merge, then deploy")  # appended at the end: still inside
+            self.assertIn("never shared", out)
+            rc, out, _ = self.aum("pr", "--dry-run")
+            self.assertEqual(rc, 1, out)
+            self.assertIn("no shareable private words", out)
+        self.write_private("<PRIVATE\n- **BOSS**: my manager\nPRIVATE>\n")  # closed at the end: as before
+        rc, out, _ = self.aum("def", "BOSS")
+        self.assertIn("· private (never shared)", out.splitlines()[2])
+        rc, out, _ = self.aum("SHIP -> merge, then deploy")
+        self.assertIn("shareable", out)
+        self.assertNotIn("never shared", out)
+        self.write_private("# mine\n<PRIVATE later on the line\n- **OPEN**: shared\n")  # not the first line
+        rc, out, _ = self.aum("def", "OPEN")
+        self.assertIn("· private (yours; pr shares it)", out.splitlines()[2])
+
     # 1.2.1 ticket 4: the private agent rules
 
     def test_private_skill(self):

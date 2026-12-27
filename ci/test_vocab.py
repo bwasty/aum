@@ -286,6 +286,32 @@ class Vocab(unittest.TestCase):
         self.assertEqual(set(aum_define.CORE_WORDS), set(aum_define.CORE))
         self.assertIn("core word", aum_alias.bad_name("case") or "")
 
+    # 1.2.1 ticket 1: proposals inside the private words.md
+
+    def test_private_words_proposals(self):
+        self.write_private("- **IDEA** (proposal): a maybe word\n"
+                           "- **HYPO**: a reading. Status: proposed (local).\n"
+                           "- **BACK**: was proposed. Status: proposed. Status: defined\n"
+                           "- **GIT**: git status of open branches\n"
+                           "- **WORD**: a plain private word\n")
+        for word in ("IDEA", "HYPO"):
+            rc, out, _ = self.aum("def", word)
+            self.assertEqual(rc, 0, out)
+            head = out.splitlines()[2]
+            self.assertIn("· proposal (in your words.md; not a rule) · resolve 6", head)
+            rc, out, _ = self.aum("pr", word, "--dry-run")
+            self.assertEqual(rc, 2, out)
+            self.assertIn("a proposal", out)
+        for word in ("BACK", "GIT", "WORD"):
+            rc, out, _ = self.aum("def", word)
+            self.assertIn("· private (yours; pr shares it) · resolve 2", out.splitlines()[2], word)
+        rc, out, _ = self.aum("pr", "--dry-run")
+        self.assertNotIn("IDEA", out.splitlines()[0])
+        self.assertNotIn("HYPO", out.splitlines()[0])
+        self.assertIn("WORD", out.splitlines()[0])
+        rc, out, _ = self.aum("NEW -> (proposal) not sure yet")
+        self.assertIn("marked as a proposal", out)
+
 
 if __name__ == "__main__":
     try:

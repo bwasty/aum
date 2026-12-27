@@ -194,14 +194,42 @@ def define_local(root, line, word, meaning, now=None):
     delta = "private ~1 (replaced)" if old else "private +1"
     if hidden:
         return "OK", f"OK · define {word} · {delta} · inside <PRIVATE (never shared)"
-    return "OK", f"OK · define {word} · {delta} · {sum(1 for e in entries if not e['private'])} shareable\n⏎ pr {word}"
+    if is_proposal(new):
+        return "OK", f"OK · define {word} · {delta} · marked as a proposal (not a rule, not shared)"
+    n = sum(1 for e in entries if not e["private"] and not is_proposal(e))
+    return "OK", f"OK · define {word} · {delta} · {n} shareable\n⏎ pr {word}"
+
+
+PRIVATE_STATUS_RE = re.compile(r"Status:\s+(?:back to\s+)?\**([^.\n]*)")
+
+
+def is_proposal(e):
+    """A private entry that is a proposal, read like a public words.md entry: the last 'Status: ...' decides
+    (proposed, hypothesis, open, reopened = a proposal); without one, '(proposal)' near the start. Stricter than
+    the public reading in one point: only 'Status:' with a capital S and a colon counts, so a meaning that merely
+    mentions a status ('git status of open branches') stays a word."""
+    text = e["meaning"]
+    statuses = PRIVATE_STATUS_RE.findall(text)
+    if statuses:
+        s = statuses[-1].replace("*", "").strip()
+        m = re.search(r"(?:^|\s)" + re.escape(e["word"]) + r" (defined|proposed)", s)
+        key = m.group(1) if m else s.split(";")[0].strip().lower()
+        return bool(re.match(r"(proposed|hypothesis|open|reopened)", key))
+    return "(proposal)" in (e["word"] + " " + text)[:100]
+
+
+def local_label(e):
+    if is_proposal(e):
+        return "proposal (in your words.md; not a rule)"  # not '(private': . / Enter must not suggest accept
+    return "private (never shared)" if e["private"] else "private (yours; pr shares it)"
 
 
 def local_hits(root, word):
-    """def WORD: private entries, as (where, label, text) hits; shown before every other source but core."""
+    """def WORD: private entries, as (where, label, text) hits; shown before every other source but core. An entry
+    marked as a proposal ('(proposal)', 'Status: proposed') resolves at the proposal step instead (never a rule)."""
     rel = show_path(local_path(root))
-    return [(f"{rel}:{e['n']}", "private (never shared)" if e["private"] else "private (yours; pr shares it)",
-             f"**{e['word']}** {e['meaning']}") for e in read_local(root) if e["word"] == word]
+    return [(f"{rel}:{e['n']}", local_label(e), f"**{e['word']}** {e['meaning']}")
+            for e in read_local(root) if e["word"] == word]
 
 
 # --- proposals and accepted readings: <home>/proposals.md, <home>/accepted.md --------------------------------
@@ -436,7 +464,7 @@ def pick(root, names):
     """(entries, refused) for pr: NAMES (case-exact), or with none every shareable private word not yet shared.
     Never: words inside <PRIVATE, proposals (proposals.md or a '(proposal)' entry), words that aren't yours."""
     mine, done = read_local(root), shared_keys()
-    is_prop = lambda e: "(proposal)" in e["meaning"][:20]  # noqa: E731
+    is_prop = is_proposal
     if not names:
         return [e for e in mine if not e["private"] and not is_prop(e) and (e["word"], e["meaning"]) not in done], []
     entries, refused = [], []

@@ -46,7 +46,7 @@ const web = {
   async probe() {
     try {
       const r = await fetch("/", { cache: "no-store", credentials: "omit" });
-      const ok = r.status === 200 && (await r.text()).includes("<title>Claw Workbench</title>");
+      const ok = r.status === 200 && (await r.text()).includes(" Workbench</title>");
       return { status: ok ? 200 : 502, body: ok ? "Workbench" : "HTTP " + r.status + ", not a Workbench" };
     } catch (e) { return { status: 0, body: String(e && e.message || e) }; }
   },
@@ -117,7 +117,7 @@ function renderChips() {
   });
 }
 
-// DWIM (t56): an empty send or a lone "." runs the suggestion on screen.
+// DWIM: an empty send or a lone "." runs the suggestion on screen.
 async function send(text, via) {
   const raw = String(text);
   let line = raw.trim();

@@ -72,6 +72,7 @@ To use it in the terminal as well, link the launcher into a folder on your `PATH
 ```sh
 mkdir -p ~/.local/bin
 ln -s ~/.claude/skills/aum/aum ~/.local/bin/aum
+ln -s ~/.claude/skills/aum/aumsh ~/.local/bin/aumsh   # the shell, optional
 ```
 
 ## Try it
@@ -94,6 +95,28 @@ OK · def SHIP · 1 hit (private 1 · words.md 0 · grammar.md 0 · dictionary 0
 ```
 
 `aum SKILL` shows the rules on one screen, `aum HELP` the commands.
+
+### More layers
+
+```
+$ aum ui                    # the Workbench: a local web page (composer, diff, review), 127.0.0.1 only
+$ aumsh                     # the shell: each AUM line becomes one visible bash line, Enter runs it
+$ aumsh -n 'git st'
+→ git status --short --branch
+$ aum forest DWIM --brief   # every possible derivation of each word, no model
+$ aum test stress           # your own fixtures in $AUM_STRESS_DIR
+```
+
+`aum --sh` is the same shell as `aumsh`. Gated lines (rm, kill, mv, cp, git commit) never run on Enter: type `confirm <line>`.
+
+**Phone app.** The Workbench serves the app at `/app/`; the [web demo](https://bwasty.github.io/aum/app/) runs offline. For live mode on your phone, publish the Workbench in your tailnet on its own https port, so whatever already serves 443 stays untouched:
+
+```sh
+AUM_UI_ALLOW_HOST=<your-mac>.<tailnet>.ts.net:8443 aum ui
+tailscale serve --bg --https=8443 8765
+```
+
+Then open `https://<your-mac>.<tailnet>.ts.net:8443/app/` on the phone (iPhone: Share → Add to Home Screen). `AUM_UI_ALLOW_HOST` admits exactly that host:port; the server itself still binds 127.0.0.1.
 
 ## Your words: two vocabularies
 

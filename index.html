@@ -32,7 +32,7 @@
 
 <section class="hero">
   <div>
-    <div class="kicker">ASCII Ursprache · v1.2.2</div>
+    <div class="kicker">ASCII Ursprache · v1.3.0</div>
     <h1>Talk to your agent like a <em>shell</em>.</h1>
     <p>A few keystrokes, and it does what you mean: <code>s</code> for status, <code>n</code> for the next task, <code>.</code> to approve. Your own words in plain files. Anything public still needs a sentence from you.</p>
     <a href="#install">Install the skill</a>
@@ -90,16 +90,20 @@ aum accept GOAL · aum pr SHIP</pre></article>
     <article class="layer"><span class="tag rel">released</span><h3>Stages</h3>
       <p>One principle for every work step: <code>verb: target</code> names an item, <code>-&gt;verb</code> takes the current one. <code>spec:</code> only writes a ticket; <code>groom</code> asks one question at a time; <code>impl</code> ends at a PR; <code>show</code> at something you can look at. Never merges.</p>
       <pre>spec: x -&gt;groom -&gt;impl -&gt;show</pre></article>
-    <article class="layer"><span class="tag dev">dev</span><h3>aumsh, the shell</h3>
+    <article class="layer"><span class="tag rel">released</span><h3>aumsh, the shell</h3>
       <p>A shell in the sense of bash or fish: you start it from your terminal, and every AUM line turns into one visible bash line that runs when you press Enter. <code>d</code> drops it. Deterministic, no model; destructive commands need <code>confirm</code>. The long-term idea: a shell you could log in with.</p>
       <pre>$ aumsh
 aum$ git st   → git status --short --branch
 aum$ du       → du -sk ./*/ | sort -rn | head -5</pre></article>
-    <article class="layer"><span class="tag dev">dev</span><h3>Workbench</h3>
-      <p><code>aum ui</code>: a local web view of the CLI on your machine, bound to 127.0.0.1. It is also the host the phone app talks to.</p>
+    <article class="layer"><span class="tag rel">released</span><h3>Workbench</h3>
+      <p><code>aum ui</code>: a local web view of the CLI on your machine, bound to 127.0.0.1. It is also the host the phone app talks to: it serves the app at <code>/app/</code>.</p>
       <pre>aum ui → http://127.0.0.1:8765</pre></article>
-    <article class="layer"><span class="tag proto">prototype</span><h3>The phone app</h3>
-      <p>A Telegram-style chat with aum. <b>Android:</b> a small APK (debug build, sideloaded). <b>iPhone/iPad:</b> a web app, Add to Home Screen, no store and no fees. Offline it runs a demo that answers like the CLI; live, it talks to your own Workbench.</p>
+    <article class="layer"><span class="tag rel">released</span><h3>Forest and stress</h3>
+      <p><code>aum forest LINE</code> lists every possible derivation of each word, as an outline or an SVG tree, with no model. <code>aum test stress</code> runs your own fixtures, one PASS or FAIL line each.</p>
+      <pre>$ aum forest DWIM --brief
+OK · forest · 1 word · 4 branches · 0 void</pre></article>
+    <article class="layer"><span class="tag rel">released</span><h3>The phone app</h3>
+      <p>A Telegram-style chat with aum. <b>iPhone/iPad and any browser:</b> a web app, Add to Home Screen, no store and no fees. Offline it runs a demo that answers like the CLI; live, your own Workbench serves it over Tailscale on a port of its own (<code>tailscale serve --https=8443</code>, see the README). <b>Android:</b> a small APK, still a prototype and not in the release.</p>
       <pre><a href="app/">bwasty.github.io/aum/app</a>  (demo)</pre></article>
     <article class="layer"><span class="tag proto">prototype</span><h3>Local model (experiment)</h3>
       <p>A small local model (2B, via Ollama) for the gap between the CLI and the big agent: typos and near-miss words. Measured at about 10× the direct path and exact on simple shortcuts; not wired into the release.</p>

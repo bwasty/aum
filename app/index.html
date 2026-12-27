@@ -97,9 +97,9 @@
     <p>The host is the Mac running <code>aum ui</code>. Leave the field empty for demo mode.</p>
     <ul>
       <li><b>USB:</b> on the Mac, <code>aum ui</code>, then <code>adb reverse tcp:8765 tcp:8765</code>. Host: <code>http://127.0.0.1:8765</code>.</li>
-      <li><b>Tailscale:</b> on the Mac, <code>AUM_UI_ALLOW_HOST=&lt;mac&gt;.&lt;tailnet&gt;.ts.net aum ui</code>, then
-        <code>tailscale serve --bg 8765</code>. Host: <code>https://&lt;mac&gt;.&lt;tailnet&gt;.ts.net</code>.</li>
-      <li><b>iPhone/iPad:</b> the same two commands, then open <code>https://&lt;mac&gt;.&lt;tailnet&gt;.ts.net/app/</code> in Safari → Share → Add to Home Screen. The host is the Mac that served the page.</li>
+      <li><b>Tailscale:</b> on the Mac, <code>AUM_UI_ALLOW_HOST=&lt;mac&gt;.&lt;tailnet&gt;.ts.net:8443 aum ui</code>, then
+        <code>tailscale serve --bg --https=8443 8765</code> (its own https port: whatever serves 443 stays untouched). Host: <code>https://&lt;mac&gt;.&lt;tailnet&gt;.ts.net:8443</code>.</li>
+      <li><b>iPhone/iPad:</b> the same two commands, then open <code>https://&lt;mac&gt;.&lt;tailnet&gt;.ts.net:8443/app/</code> in Safari → Share → Add to Home Screen. The host is the Mac that served the page.</li>
     </ul>
     <p>Demo mode works offline and answers exactly like the aum CLI for its offline words (HELP, TOP, MORE, def WORD, marks, a/d, q). Words that need the Mac say so. Nothing leaves the phone in demo mode.</p>
   </div>

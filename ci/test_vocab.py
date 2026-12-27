@@ -13,7 +13,7 @@ sys.dont_write_bytecode = True
 SAFE_HOME = tempfile.mkdtemp(prefix="aum-vocab-safe-")
 os.environ["AUM_HOME"] = SAFE_HOME  # in-process calls too: never the real ~/.config/aum
 CLEAR = ("AUM_ROOT", "CHATSH_ROOT", "CHATSH_HISTORY", "AUM_LOCAL", "AUM_HOME", "XDG_CONFIG_HOME", "AUM_HISTFILE",
-         "AUM_AGENT", "AUM_GH", "AUM_SPEC_REPO", "APPDATA")
+         "AUM_AGENT", "AUM_GH", "AUM_SPEC_REPO", "APPDATA", "AUM_TASKS")
 
 
 class Vocab(unittest.TestCase):
@@ -285,6 +285,197 @@ class Vocab(unittest.TestCase):
         import aum_define, aum_alias
         self.assertEqual(set(aum_define.CORE_WORDS), set(aum_define.CORE))
         self.assertIn("core word", aum_alias.bad_name("case") or "")
+
+    # 1.2.1 ticket 1: proposals inside the private words.md
+
+    def test_private_words_proposals(self):
+        self.write_private("- **IDEA** (proposal): a maybe word\n"
+                           "- **HYPO**: a reading. Status: proposed (local).\n"
+                           "- **BACK**: was proposed. Status: proposed. Status: defined\n"
+                           "- **GIT**: git status of open branches\n"
+                           "- **WORD**: a plain private word\n")
+        for word in ("IDEA", "HYPO"):
+            rc, out, _ = self.aum("def", word)
+            self.assertEqual(rc, 0, out)
+            head = out.splitlines()[2]
+            self.assertIn("· proposal (in your words.md; not a rule) · resolve 6", head)
+            rc, out, _ = self.aum("pr", word, "--dry-run")
+            self.assertEqual(rc, 2, out)
+            self.assertIn("a proposal", out)
+        for word in ("BACK", "GIT", "WORD"):
+            rc, out, _ = self.aum("def", word)
+            self.assertIn("· private (yours; pr shares it) · resolve 2", out.splitlines()[2], word)
+        rc, out, _ = self.aum("pr", "--dry-run")
+        self.assertNotIn("IDEA", out.splitlines()[0])
+        self.assertNotIn("HYPO", out.splitlines()[0])
+        self.assertIn("WORD", out.splitlines()[0])
+        rc, out, _ = self.aum("NEW -> (proposal) not sure yet")
+        self.assertIn("marked as a proposal", out)
+
+    # 1.2.1 ticket 2: the private grammar
+
+    def write_home(self, name, text):
+        os.makedirs(self.home, exist_ok=True)
+        with open(os.path.join(self.home, name), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def test_private_grammar(self):
+        rc, out, _ = self.aum("summary")
+        self.assertNotIn("+ private", out.splitlines()[0])  # missing file: no change
+        self.write_home("grammar.md", "# my grammar\n\nVersion: 0.1\n\n```lisp\n(grammar\n"
+                                      ' (ZORK "my private rule")\n (DWIM "my reading of dwim"))\n```\n')
+        rc, out, _ = self.aum("def", "ZORK")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("private grammar 1", out.splitlines()[0])
+        self.assertIn("grammar.md:7 · private grammar · resolve 2", out.splitlines()[2])
+        rc, out, _ = self.aum("def", "DWIM")  # before the public words.md and grammar
+        self.assertIn("· private grammar · resolve 2", out.splitlines()[2])
+        self.write_private("- **DWIM**: my own word\n")
+        rc, out, _ = self.aum("def", "DWIM")  # private words come first
+        self.assertIn("· private (yours", out.splitlines()[2])
+        rc, out, _ = self.aum("summary", "--all")
+        self.assertRegex(out.splitlines()[0], r"grammar \d+\.\d+\.\d+ \+ private ·")
+        self.assertIn("2 entries", out)
+
+    # 1.2.1 ticket 3: the private task list, $AUM_TASKS first
+
+    def test_private_tasks(self):
+        rc, out, _ = self.aum("summary", "--all")
+        self.assertIn("tasks       TASKS.md\n", out)
+        self.write_home("TASKS.md", "# Mine\n\n# 7 [NEXT] TOP PRIO the private thing\n")
+        rc, out, _ = self.aum("summary", "--all")
+        self.assertIn("TOP PRIO 1", out.splitlines()[0])
+        self.assertIn("#7 TOP PRIO the private thing", out)
+        self.assertIn("tasks       private · ", out)
+        rc, out, _ = self.aum("summary")
+        self.assertIn("TOP         #7 TOP PRIO the private thing", out)
+        rc, out, _ = self.aum("NEXT")
+        self.assertIn("#7 · next · TOP PRIO the private thing", out)
+        rc, out, _ = self.aum("TASKS")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("aumhome/TASKS.md · 3 lines", out)
+        rc, out, _ = self.aum("HUD")
+        self.assertIn("TOP #7 TOP PRIO the private thing", out)
+        other = os.path.join(self.tmp, "elsewhere.md")
+        with open(other, "w", encoding="utf-8") as f:
+            f.write("# 9 [RUNNING] TOP PRIO from AUM_TASKS\n")
+        self.env["AUM_TASKS"] = other
+        rc, out, _ = self.aum("summary", "--all")
+        self.assertIn("#9 TOP PRIO from AUM_TASKS", out)
+        self.assertNotIn("#7", out)
+        self.assertIn("tasks       $AUM_TASKS · ", out)
+        rc, out, _ = self.aum("NEXT")
+        self.assertIn("#9 · running", out)
+
+    # 1.2.1 ticket 5: symlinks in the home are written through, never replaced
+
+    def link(self, name, target):
+        os.makedirs(self.home, exist_ok=True)
+        try:
+            os.symlink(target, os.path.join(self.home, name))
+        except (OSError, NotImplementedError, AttributeError) as e:  # Windows without the privilege
+            self.skipTest(f"no symlinks here: {e}")
+        return os.path.join(self.home, name)
+
+    def test_symlink_write_through(self):
+        elsewhere = os.path.join(self.tmp, "elsewhere")
+        os.makedirs(elsewhere)
+        target = os.path.join(elsewhere, "glossary.md")
+        with open(target, "w", encoding="utf-8") as f:
+            f.write("# my big glossary\n\n- **OLD**: kept as it is\n")
+        words = self.link("words.md", target)
+        rc, out, _ = self.aum("SHIP -> merge, then deploy")
+        self.assertEqual(rc, 0, out)
+        self.assertTrue(os.path.islink(words))
+        with open(target, encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("- **OLD**: kept as it is", text)
+        self.assertIn("- **SHIP** (private, ", text)
+        self.assertEqual([n for n in os.listdir(elsewhere) if n != "glossary.md"], [])  # no temp file left
+        self.aum("SHIP -> merge, deploy, announce")  # a replace goes through too
+        self.assertTrue(os.path.islink(words))
+        with open(target, encoding="utf-8") as f:
+            self.assertIn("merge, deploy, announce", f.read())
+        # proposals, accepted, shared: dangling links get their targets created, the links stay
+        links = {n: self.link(n, os.path.join(elsewhere, n)) for n in ("proposals.md", "accepted.md")}
+        self.aum("propose ZAP: delete the scratch branch")
+        self.aum("propose KEEP: one")
+        self.assertEqual(self.aum("accept", "ZAP")[0], 0)
+        self.assertEqual(self.aum("reject", "KEEP")[0], 0)
+        for n, p in links.items():
+            self.assertTrue(os.path.islink(p), n)
+            self.assertTrue(os.path.isfile(os.path.join(elsewhere, n)), n)
+        with open(os.path.join(elsewhere, "accepted.md"), encoding="utf-8") as f:
+            self.assertIn("ZAP: delete the scratch branch", f.read())
+        with open(target, encoding="utf-8") as f:
+            self.assertIn("**ZAP** (private", f.read())
+
+    def test_symlink_migration(self):
+        os.makedirs(os.path.join(self.root, "local"))
+        with open(os.path.join(self.root, "local", "words.md"), "w", encoding="utf-8") as f:
+            f.write('- **OLD** (local, 2026-12-01 10:00, verbatim "OLD -> kept"): kept\n')
+        target = os.path.join(self.tmp, "elsewhere", "words.md")
+        words = self.link("words.md", target)  # dangling: its folder doesn't even exist yet
+        rc, out, err = self.aum("def", "OLD")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("moved your words", err)
+        self.assertTrue(os.path.islink(words))
+        with open(target, encoding="utf-8") as f:
+            self.assertIn("**OLD**", f.read())
+
+    def test_plain_write_atomic(self):
+        import aum_define as d
+        p = os.path.join(self.tmp, "plain", "x.md")
+        d._write_lines(p, ["a", "b"])
+        self.assertFalse(os.path.islink(p))
+        with open(p, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "a\nb\n")
+        self.assertEqual(os.listdir(os.path.dirname(p)), ["x.md"])
+
+    # 1.2.1 ticket 6: whole-file <PRIVATE
+
+    def test_whole_file_private(self):
+        for head in ("<PRIVATE", "\n<PRIVATE my whole glossary, never shared"):
+            self.write_private(head + "\n# my glossary\n\n- **BOSS**: my manager\n- **TEAM**: the team\n")
+            for word in ("BOSS", "TEAM"):
+                rc, out, _ = self.aum("def", word)
+                self.assertEqual(rc, 0, out)
+                self.assertIn("· private (never shared) · resolve 2", out.splitlines()[2], (head, word))
+                rc, out, _ = self.aum("pr", word, "--dry-run")
+                self.assertEqual(rc, 2, out)
+                self.assertIn("never shared", out)
+            rc, out, _ = self.aum("SHIP -> merge, then deploy")  # appended at the end: still inside
+            self.assertIn("never shared", out)
+            rc, out, _ = self.aum("pr", "--dry-run")
+            self.assertEqual(rc, 1, out)
+            self.assertIn("no shareable private words", out)
+        self.write_private("<PRIVATE\n- **BOSS**: my manager\nPRIVATE>\n")  # closed at the end: as before
+        rc, out, _ = self.aum("def", "BOSS")
+        self.assertIn("· private (never shared)", out.splitlines()[2])
+        rc, out, _ = self.aum("SHIP -> merge, then deploy")
+        self.assertIn("shareable", out)
+        self.assertNotIn("never shared", out)
+        self.write_private("# mine\n<PRIVATE later on the line\n- **OPEN**: shared\n")  # not the first line
+        rc, out, _ = self.aum("def", "OPEN")
+        self.assertIn("· private (yours; pr shares it)", out.splitlines()[2])
+
+    # 1.2.1 ticket 4: the private agent rules
+
+    def test_private_skill(self):
+        rc, out, _ = self.aum("SKILL")
+        self.aum("MORE")
+        self.assertNotIn("Your rules", out)
+        self.write_home("SKILL.md", "# my rules\n\n- answer in German\n")
+        rc, out, _ = self.aum("SKILL")
+        self.assertEqual(rc, 0, out)
+        self.assertTrue(out.startswith("OK · SKILL · aum"), out)
+        rc, more, _ = self.aum("MORE")
+        self.assertEqual(rc, 0, more)
+        self.assertIn("spec    aum-data/spec.md", more)
+        self.assertRegex(more, r"\nYour rules \(\S*aumhome/SKILL.md\)\n# my rules\n\n- answer in German")
+        self.assertLess(more.index("spec    aum-data"), more.index("Your rules"))
+        with open(os.path.join(REPO, "aum", "SKILL.md"), encoding="utf-8") as f:
+            self.assertIn("`$AUM_HOME/SKILL.md`) exists, read it after this file", f.read())
 
 
 if __name__ == "__main__":

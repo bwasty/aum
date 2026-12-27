@@ -14,11 +14,11 @@ Two vocabularies, private and public, plus a core flag (Benjamin 2026-12-26: opt
 ## Resolution order (first hit wins)
 
 1. core words (a private define of a core word fails)
-2. private `words.md`
+2. private `words.md`, then private `grammar.md` (a rules layer, labelled `private grammar`)
 3. public `words.md` + `grammar.md` rules
 4. man page (2–4-letter Linux/git words)
 5. loanword (`dictionary.md`, tag `acro`)
-6. proposal (private `proposals.md`, then public entries marked `(proposal)`), always shown as a proposal
+6. proposal (private `proposals.md`, then entries marked `(proposal)` or `Status: proposed`, private `words.md` first, then public), always shown as a proposal
 7. last accepted reading (private `accepted.md`)
 
 A plain sentence from the user beats all of these.
@@ -49,4 +49,19 @@ Migration: on the first run, an existing `aum-data/local/words.md` is moved ther
   proposals.md   agents' readings, labelled, append only (propose WORD: reading)
   accepted.md    one WORD: reading (date) per line (accept WORD)
   shared.md      what pr sent, so it is not sent twice
+  grammar.md     optional: your rules, a ```lisp block, read right after words.md (def: private grammar)
+  TASKS.md       optional: your task list for TASKS, NEXT, summary's TOP PRIO and the HUD ($AUM_TASKS wins)
+  SKILL.md       optional: your agent rules, shown by SKILL after the public ones; they override them,
+                 except core words and the Public rule
 ```
+
+**One source of truth.** Any of these files may be a symlink (`words.md -> ~/notes/glossary.md`). Every write
+(define, accept, reject, propose, pr's `shared.md`, the migration) goes through to the link's target, atomically
+(a temp file in the target's folder, then a rename onto the target); the link itself is never replaced.
+
+**Whole-file private.** A `words.md` whose first non-empty line starts with `<PRIVATE` and that has no `PRIVATE>`
+is private as a whole: every entry, later defines too, is `private (never shared)` and `pr` refuses all of them.
+A `PRIVATE>` as the last line is the ordinary block (a define after it is shareable).
+
+**Proposals in your words.** An entry in your `words.md` marked `(proposal)` or `Status: proposed` (the last
+`Status:` decides, as in the public `words.md`) resolves at step 6, labelled a proposal, never a rule; `pr` refuses it.

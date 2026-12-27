@@ -114,14 +114,20 @@ A few public words are marked **core** and can't be redefined, not even privatel
   proposals.md   an agent's readings of your words  written by agents, always labelled
   accepted.md    proposals you approved, with date  written by agents when you approve
   shared.md      what pr already sent               written by pr
+  grammar.md     optional: your own rules (Lisp)    read right after your words
+  TASKS.md       optional: your task list           TASKS, NEXT and summary read it ($AUM_TASKS wins)
+  SKILL.md       optional: your agent rules         shown after the public rules; yours win on conflict
 ```
+
+Any of these can be a symlink to a file you already keep (`words.md -> ~/notes/glossary.md`): aum writes through
+to the target and never replaces the link, so there is one source of truth.
 
 The folder is `$AUM_HOME` if set, else `$XDG_CONFIG_HOME/aum`, else `~/.config/aum` (`%APPDATA%\aum` on Windows).
 
 - **You define:** `aum "SHIP -> merge, then deploy"` adds SHIP to `words.md`. You can also edit the file by hand.
 - **An agent proposes:** when an agent meets a word you haven't defined, it runs `aum "propose WORD: reading"`, which appends to `proposals.md`, and says so in one line. A proposal is never treated as a rule.
 - **You approve:** `aum accept WORD` (or `.` right after the proposal is shown) moves it to `words.md`, and `accepted.md` records when. `aum reject WORD` drops it.
-- **Keep it private:** words between `<PRIVATE` and `PRIVATE>` in `words.md` never leave your machine, not even with `pr`. Use this for names, work terms, anything personal.
+- **Keep it private:** words between `<PRIVATE` and `PRIVATE>` in `words.md` never leave your machine, not even with `pr`. Use this for names, work terms, anything personal. A file that starts with `<PRIVATE` and never closes it is private as a whole.
 
 ### Sharing a word
 

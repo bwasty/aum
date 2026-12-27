@@ -108,10 +108,18 @@ def comment_label(comment):
     return None
 
 
-def grammar_lines():
+def private_grammar():
+    """The private grammar's text (<home>/grammar.md, a rules layer read right after the private words), or None."""
+    p = aum_define.home_file(GRAMMAR)
+    lines = aum_define._lines(p) if os.path.isfile(p) else None
+    return None if lines is None else "\n".join(lines) + "\n"
+
+
+def grammar_lines(text=False):
     """[(line_no, words, comment, entry)] for the ```lisp block. entry = {head, label} of the top-level
-    entry the line belongs to (label as au-grammar-provenance: first-line comment, else the closing line's)."""
-    text = read(GRAMMAR)
+    entry the line belongs to (label as au-grammar-provenance: first-line comment, else the closing line's).
+    TEXT: another grammar's text (the private one); default the public grammar.md."""
+    text = read(GRAMMAR) if text is False else text
     if text is None:
         return None
     lines = text.splitlines()
@@ -175,25 +183,30 @@ def grammar_lines():
     return out
 
 
-def grammar_entries():
+def grammar_entries(text=False):
     seen, out = set(), []
-    for _, _, _, e in grammar_lines() or []:
+    for _, _, _, e in grammar_lines(text) or []:
         if e is not None and id(e) not in seen:
             seen.add(id(e))
             out.append(e)
     return out
 
 
-def grammar_hits(word):
-    """Lines whose code (not comment) has WORD as an atom or a string, exactly (case-sensitive)."""
-    lines = read(GRAMMAR)
-    raw = lines.splitlines() if lines else []
+def grammar_hits(word, private=False):
+    """Lines whose code (not comment) has WORD as an atom or a string, exactly (case-sensitive). PRIVATE: the
+    private grammar (<home>/grammar.md), every hit labelled 'private grammar' (resolve step 2, after your words)."""
+    lines = private_grammar() if private else read(GRAMMAR)
+    if lines is None:
+        return []
+    raw = lines.splitlines()
+    src = aum_define.show_path(aum_define.home_file(GRAMMAR)) if private else "grammar.md"
     hits = []
-    for n, toks, comment, e in grammar_lines() or []:
+    for n, toks, comment, e in grammar_lines(lines) or []:
         if any(t == word or (len(t) > 1 and t[0] == t[-1] == '"' and t[1:-1] == word) for t in toks):
-            label = comment_label(comment) or (e["label"] if e else None) or "unlabelled"
+            label = "private grammar" if private else (comment_label(comment) or (e["label"] if e else None)
+                                                       or "unlabelled")
             where = f" in ({e['head']} …)" if e and e["head"] and e["head"].strip('"') != word else ""
-            hits.append((f"grammar.md:{n}{where}", label, raw[n - 1].rstrip()))
+            hits.append((f"{src}:{n}{where}", label, raw[n - 1].rstrip()))
     return hits
 
 
@@ -300,6 +313,18 @@ def dict_count():
 
 # --- TASKS.md -------------------------------------------------------------------------------------
 
+def tasks_file():
+    """(path, shown) of the task list in use ($AUM_TASKS > <home>/TASKS.md > the data's TASKS.md)."""
+    path, src = aum_define.tasks_path(ROOT)
+    if src == "data":
+        return path, TASKS
+    return path, f"{'$AUM_TASKS' if src == 'AUM_TASKS' else 'private'} · {aum_define.show_path(path)}"  # label first: cut
+
+
+def read_tasks():
+    return read(tasks_file()[0])  # an absolute path: os.path.join(ROOT, abs) is abs
+
+
 def top_task():
     tops = top_prio()
     if not tops:
@@ -323,7 +348,7 @@ def page_more(first, rest):
 def top_prio():
     """Open tasks whose heading says TOP PRIO: [(id, title, state)]."""
     out = []
-    for l in (read(TASKS) or "").splitlines():
+    for l in (read_tasks() or "").splitlines():
         m = re.match(r"^#\s*(\d+\w*)\s+(.*)$", l)
         if not m or "TOP PRIO" not in m.group(2):
             continue
@@ -353,12 +378,13 @@ def status_lines():
     spec, gram = read(SPEC_V4), read(GRAMMAR)
     sv, gv = field(spec, "Version"), field(gram, "Version")
     dname, dn = dict_count()
-    tasks = read(TASKS)
+    tasks, (_, tasks_shown) = read_tasks(), tasks_file()
     tops = top_prio()
     found = [spec is not None, gram is not None, dname is not None, tasks is not None]
     code = "OK" if all(found) else ("PARTIAL" if any(found) else "FAIL")
-    summary = (f"{code} · aum · spec-v4 {sv or '?'} · grammar {gv or '?'} · dict {dname or '?'} {dn}"
-               f" · TOP PRIO {len(tops)}")
+    pgram = private_grammar()
+    summary = (f"{code} · aum · spec-v4 {sv or '?'} · grammar {gv or '?'}{' + private' if pgram is not None else ''}"
+               f" · dict {dname or '?'} {dn} · TOP PRIO {len(tops)}")
     out = [summary]
     out.append(f"spec-v4     {sv or '?':7}{SPEC_V4}" if spec else f"spec-v4     missing ({SPEC_V4})")
     if gram is not None:
@@ -369,6 +395,10 @@ def status_lines():
                    + (f" · {n('local')} local" if n('local') else ""))
     else:
         out.append(f"grammar     missing ({GRAMMAR})")
+    if pgram is not None:
+        pv = field(pgram, "Version")
+        out.append(cut(f"  private   {(pv or '–'):7}{len(grammar_entries(pgram))} entries · "
+                       f"{aum_define.show_path(aum_define.home_file(GRAMMAR))} (read after your words)"))
     if dname:
         out.append(f"dictionary  {dname:7}{dn} entries (candidates; definitions only by your word)")
         log = (read(DICT_LOG) or "").strip().splitlines()
@@ -378,6 +408,7 @@ def status_lines():
         out.append("dictionary  none yet (primary-dictionary-v0/v1.md)")
     gl = chatsh.glossary_entries()
     out.append(f"glossary    {len(gl)} entries" if gl else f"glossary    missing ({GLOSSARY})")
+    out.append(cut(f"tasks       {tasks_shown}" + ("" if tasks is not None else " · missing")))
     if tasks is None:
         out.append("TOP PRIO    TASKS.md missing")
     for i, (tid, title, _) in enumerate(tops or [("", "none", "")] if tasks is not None else []):
@@ -491,7 +522,7 @@ def other_cases(word):
     lw, out = word.lower(), set()
     for _, _, bold, _ in chatsh.glossary_entries():
         out |= {n for n in chatsh.glossary_names(bold, keep_case=True) if n.lower() == lw}
-    for _, toks, _, _ in grammar_lines() or []:
+    for _, toks, _, _ in (grammar_lines() or []) + (grammar_lines(private_grammar()) or []):
         out |= {t.strip('"') for t in toks if t.strip('"').lower() == lw}
     out |= {w for w, _, _ in dict_rows()[1] if w.lower() == lw}
     out |= {w for _, w, _, _ in accepted_entries() if w.lower() == lw}
@@ -503,12 +534,13 @@ def define(rest):
     word = rest.strip()
     if not word:
         return "FAIL", "FAIL · def · needs a word: def WORD (case-sensitive)"
-    groups = [("private", aum_define.local_hits(ROOT, word)), ("proposals", aum_define.proposal_hits(word)),
+    groups = [("private", aum_define.local_hits(ROOT, word)), ("private grammar", grammar_hits(word, private=True)),
+              ("proposals", aum_define.proposal_hits(word)),
               ("words.md", glossary_hits(word)),
               ("grammar.md", grammar_hits(word)), ("man", man_hits(word)),
               ("dictionary", dict_hits(word)), ("accepted", accepted_hits(word))]
     n = sum(len(h) for _, h in groups)
-    counts = " · ".join(f"{g} {len(h)}" for g, h in groups if h or g not in ("man", "accepted", "private", "proposals"))
+    counts = " · ".join(f"{g} {len(h)}" for g, h in groups if h or g not in ("man", "accepted", "private", "private grammar", "proposals"))
     if not n:
         alt = other_cases(word)
         return "PARTIAL", (f"PARTIAL · def {word} · no hits ({counts})"
@@ -567,6 +599,10 @@ def skill_lines():
             "RESTART recover handoff and current state after a break; check usage; resume next authorized action when available; no paid extra usage",
             "agent   other lines (2+ words): $AUM_AGENT / claude -p / codex exec, one turn",
             "spec    aum-data/spec.md, resolution.md, grammar.md (Lisp form)"]
+    p = aum_define.home_file("SKILL.md")  # the user's own rules: after the public ones, override them on conflict
+    mine = aum_define._lines(p) if os.path.isfile(p) else None
+    if mine is not None:
+        more += ["", f"Your rules ({aum_define.show_path(p)})"] + [l.rstrip() for l in mine]
     return first, more
 
 

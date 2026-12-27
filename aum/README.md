@@ -26,7 +26,10 @@ Then type `aum` (or `AUM SKILL`) to the agent. Your own words go in your private
 `~/.config/aum/words.md` (`$AUM_HOME`, else `$XDG_CONFIG_HOME/aum`; `%APPDATA%\aum` on Windows):
 `aum "WORD -> meaning"` writes it, `aum pr WORD` shares it as a draft PR. Agents write only
 `proposals.md` there (`propose WORD: reading`); `accept WORD` / `reject WORD` decide. See
-[vocabularies.md](aum-data/vocabularies.md). `$AUM_ROOT` points the shell at another data folder.
+[vocabularies.md](aum-data/vocabularies.md). The private home may also hold `grammar.md` (your rules),
+`TASKS.md` (your task list; `$AUM_TASKS` overrides) and `SKILL.md` (your agent rules); any of its files may be a
+symlink to a file you already keep (writes go through to the target), and a `words.md` that starts with
+`<PRIVATE` and never closes it is private as a whole. `$AUM_ROOT` points the shell at another data folder.
 
 **Optional global install** (symlink into your PATH):
 

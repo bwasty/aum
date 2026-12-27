@@ -150,3 +150,11 @@ To specify before implementing:
 - What constitutes a "choice point" in AUM's execution model?
 - How does state restoration work with the stack registers (A, U, M)?
 - Edge cases: backtrack at top level, backtrack through side effects
+
+# 17 [open] Lowercase `cat FILE` maps to SHOW instead of real cat
+Added 2026-12-27 (v1.3.1). `aum cat tasks.md` run in the repo root gives:
+```
+FAIL · SHOW
+tasks: no such spec
+```
+Expected per the spec's case rule: lowercase `cat` is the actual bash `cat` (or the closest analog), so it should print the file; `CAT` is the higher register. Also, `tasks.md` vs `TASKS.md`: on a case-sensitive FS real cat would fail too, so decide whether the closest analog may match case-insensitively when exactly one file matches. Lowercase sibling of #3.

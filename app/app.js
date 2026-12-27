@@ -167,7 +167,7 @@ if (sameOrigin) {  // PWA live mode: the host is the origin that served this pag
 } else if (!native) {  // a public demo copy (e.g. github.io): no host to set here, live mode lives on your own Workbench
   $("host").value = "demo only · live: open /app/ on your Workbench";
   $("host").readOnly = true;
-  $("save").style.display = "none";
+  $("save").hidden = true; if ($("save").style) $("save").style.display = "none";
 }
 // PWA: offline shell (sw.js). Not in the Android WebView (file://) and harmless where unsupported.
 if (!native && "serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {

@@ -2,7 +2,7 @@
 // It handles only GETs of the app's own files inside its scope: network first (a fresh page whenever the Mac
 // answers), the cached copy when offline or after 4 s. Everything else, POST /command and the GET / probe
 // included, never reaches respondWith: straight to the network, never cached. Bump VERSION when FILES change.
-const VERSION = "aum-app-2";
+const VERSION = "aum-app-3";
 const FILES = ["./", "index.html", "app.js", "aum-demo.js", "aum-demo-data.js",
                "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
 const SHELL = new Set(FILES.map(f => new URL(f, self.registration.scope).href));

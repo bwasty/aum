@@ -46,7 +46,10 @@
   "alias",
   "unalias",
   "/t",
-  "define"
+  "define",
+  "ui",
+  "test",
+  "forest"
  ],
  "aumWords": [
   "summary",
@@ -56,7 +59,10 @@
   "HUD",
   "hud",
   "SKILL",
-  "skill"
+  "skill",
+  "ui",
+  "test",
+  "forest"
  ],
  "commandWords": [
   ")))",
@@ -110,6 +116,7 @@
   "df",
   "diff",
   "el",
+  "forest",
   "grep",
   "help",
   "hist",
@@ -132,8 +139,10 @@
   "t",
   "tag",
   "tasks",
+  "test",
   "time",
   "top",
+  "ui",
   "unalias",
   "undo",
   "wc"
@@ -936,7 +945,7 @@
   "tag",
   "top"
  ],
- "version": "aum skill 1.0.0",
+ "version": "aum skill 1.3.0",
  "workflow": [
   ".D",
   "PR",

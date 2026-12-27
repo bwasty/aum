@@ -10,6 +10,10 @@
   aum WORD -> meaning a private word (~/.config/aum/words.md, $AUM_HOME); aum pr WORD shares it as a draft PR
   aum .               run the stored suggestion (Enter = . in the REPL); none: approve the last output
   aum --json LINE     one-shot as JSON {code, text, suggestion}
+  aum ui [view]       the Workbench in the browser, 127.0.0.1 only (aum_ui.py); ui --static · ui stop
+  aum --sh            aumsh: AUM line -> one visible bash line -> Enter runs it (the aumsh launcher is the same)
+  aum forest LINE     every possible derivation per word, a parse forest (--brief, --svg FILE); no model
+  aum test stress     your stress fixtures in $AUM_STRESS_DIR, one PASS|FAIL line each
   aum <sentence>      any other line goes to an agent CLI, one turn ($AUM_AGENT, else claude -p / codex exec)
 
 Stdlib only; runs on macOS python3 (3.9+) and in the container. Read-only, except the history files, local/
@@ -589,16 +593,21 @@ def other_cases(word):
     return sorted(out)
 
 
+def def_groups(word):
+    """[(group, hits)] for WORD over every tier def reads, in the resolve order (def and forest share it)."""
+    return [("private", aum_define.local_hits(ROOT, word)), ("private grammar", grammar_hits(word, private=True)),
+            ("proposals", aum_define.proposal_hits(word)),
+            ("words.md", glossary_hits(word)),
+            ("grammar.md", grammar_hits(word)), ("man", man_hits(word)),
+            ("private dictionary", private_dict_hits(word)),
+            ("dictionary", dict_hits(word)), ("accepted", accepted_hits(word))]
+
+
 def define(rest):
     word = rest.strip()
     if not word:
         return "FAIL", "FAIL · def · needs a word: def WORD (case-sensitive)"
-    groups = [("private", aum_define.local_hits(ROOT, word)), ("private grammar", grammar_hits(word, private=True)),
-              ("proposals", aum_define.proposal_hits(word)),
-              ("words.md", glossary_hits(word)),
-              ("grammar.md", grammar_hits(word)), ("man", man_hits(word)),
-              ("private dictionary", private_dict_hits(word)),
-              ("dictionary", dict_hits(word)), ("accepted", accepted_hits(word))]
+    groups = def_groups(word)
     n = sum(len(h) for _, h in groups)
     counts = " · ".join(f"{g} {len(h)}" for g, h in groups
                         if h or g not in ("man", "accepted", "private", "private grammar", "proposals",
@@ -1260,6 +1269,21 @@ class Shell:
         return code, text
 
 
+def ui_cmd(rest=""):
+    """ui [view] / ui --static / ui stop: open the Workbench in the browser (aum_ui.py)."""
+    import aum_ui
+    return aum_ui.ui(rest)
+
+
+AUM_WORDS["ui"] = ui_cmd
+AUM_HELP["ui"] = "ui [view] · ui --static · ui stop: the Workbench in the browser, 127.0.0.1 only"
+AUM_WORDS["test"] = lambda rest: __import__("aum_stress").run(rest.split()[1:]) if rest.split()[:1] == ["stress"] \
+    else ("FAIL", "FAIL · test · usage: test stress [name]")
+AUM_HELP["test"] = "test stress [name]: your fixtures in $AUM_STRESS_DIR (default ~/.local/share/aum/stress), one PASS|FAIL line each"
+AUM_WORDS["forest"] = lambda rest: __import__("aum_forest").run(rest, sys.modules[__name__])
+AUM_HELP["forest"] = "forest LINE [--brief] [--svg FILE]: every possible derivation per word (parse forest, org + SVG), no model"
+
+
 def command_words():
     """What the first word can be: chat-shell commands and aliases (both registers), the aum words, C and )))."""
     return (set(chatsh.COMMANDS) | {c.lower() for c in chatsh.ROUTABLE} | set(chatsh.ALIASES)
@@ -1397,6 +1421,9 @@ def main(argv):
         print(notice, file=sys.stderr)
     if len(argv) <= 1:
         return repl()
+    if argv[1] == "--sh":  # aumsh: AUM line -> visible bash -> Enter runs (aumsh.py)
+        import aumsh
+        return aumsh.main(argv[2:])
     if argv[1] in ("-h", "--help"):
         print(__doc__.strip())
         return 0

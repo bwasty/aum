@@ -1,6 +1,6 @@
 # AUM vocabularies (spec)
 
-Two vocabularies, private and public, plus a core flag (Benjamin 2026-12-26: option 1, no separate "global"). Derived from Factor's vocabulary system. Factor groups words into vocabularies under roots (`core`, `basis`, `extra`, `work`), imports them with `USING:` (the search order), and hides internals between `<PRIVATE` and `PRIVATE>`.
+Two vocabularies, private and public, plus a core flag (no separate "global" vocabulary). Derived from Factor's vocabulary system. Factor groups words into vocabularies under roots (`core`, `basis`, `extra`, `work`), imports them with `USING:` (the search order), and hides internals between `<PRIVATE` and `PRIVATE>`.
 
 | Factor | AUM |
 |---|---|

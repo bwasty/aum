@@ -1209,6 +1209,8 @@ class Shell:
         r = self.unix(s)
         if r:
             return r
+        if s.split()[0] == "cat":  # lowercase cat never reaches CAT (SHOW, TASKS #17): words that aren't files = prose
+            return self.agent(s)
         v = aum_define.vocab_command(ROOT, s)  # propose WORD: reading · accept WORD · reject WORD
         if v:
             m = re.search(r"^⏎ (.+)$", v[1], re.M)

@@ -312,6 +312,31 @@ class Vocab(unittest.TestCase):
         rc, out, _ = self.aum("NEW -> (proposal) not sure yet")
         self.assertIn("marked as a proposal", out)
 
+    # 1.2.1 ticket 2: the private grammar
+
+    def write_home(self, name, text):
+        os.makedirs(self.home, exist_ok=True)
+        with open(os.path.join(self.home, name), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def test_private_grammar(self):
+        rc, out, _ = self.aum("summary")
+        self.assertNotIn("+ private", out.splitlines()[0])  # missing file: no change
+        self.write_home("grammar.md", "# my grammar\n\nVersion: 0.1\n\n```lisp\n(grammar\n"
+                                      ' (ZORK "my private rule")\n (DWIM "my reading of dwim"))\n```\n')
+        rc, out, _ = self.aum("def", "ZORK")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("private grammar 1", out.splitlines()[0])
+        self.assertIn("grammar.md:7 · private grammar · resolve 2", out.splitlines()[2])
+        rc, out, _ = self.aum("def", "DWIM")  # before the public words.md and grammar
+        self.assertIn("· private grammar · resolve 2", out.splitlines()[2])
+        self.write_private("- **DWIM**: my own word\n")
+        rc, out, _ = self.aum("def", "DWIM")  # private words come first
+        self.assertIn("· private (yours", out.splitlines()[2])
+        rc, out, _ = self.aum("summary", "--all")
+        self.assertRegex(out.splitlines()[0], r"grammar \d+\.\d+\.\d+ \+ private ·")
+        self.assertIn("2 entries", out)
+
 
 if __name__ == "__main__":
     try:

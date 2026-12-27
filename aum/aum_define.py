@@ -110,8 +110,9 @@ def migrate(root):
     if not os.path.isfile(old) or os.path.exists(new):
         return None
     try:
-        os.makedirs(os.path.dirname(new), exist_ok=True)
-        shutil.move(old, new)
+        dest = write_target(new)  # a dangling symlink: the words go to its target, the link stays
+        os.makedirs(os.path.dirname(os.path.abspath(dest)), exist_ok=True)
+        shutil.move(old, dest)
     except OSError as e:
         return f"aum · not moved {show_path(old)} → {show_path(new)} · {e}"
     try:
@@ -262,10 +263,39 @@ def _lines(path):
         return None
 
 
+def write_target(path):
+    """Where a write into the home goes: a symlinked file (words.md -> your big glossary) is written through to
+    its target, so the link stays a link and the target stays the one source of truth. Not a link (or Windows
+    without links): the path itself."""
+    return os.path.realpath(path) if os.path.islink(path) else path
+
+
 def _write_lines(path, lines):
-    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write("".join(l + "\n" for l in lines))
+    """Write LINES atomically: a temp file in the target's own folder, then os.replace onto the target (never onto
+    a symlink). The target keeps its permission bits."""
+    real = write_target(path)
+    folder = os.path.dirname(os.path.abspath(real))
+    os.makedirs(folder, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".aum-", suffix=".tmp", dir=folder)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write("".join(l + "\n" for l in lines))
+        try:
+            if os.path.exists(real):
+                shutil.copymode(real, tmp)
+            else:  # a new file: the mode open() would have given it, not mkstemp's 0600
+                mask = os.umask(0)
+                os.umask(mask)
+                os.chmod(tmp, 0o666 & ~mask)
+        except OSError:
+            pass
+        os.replace(tmp, real)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def _append_line(path, head, line):

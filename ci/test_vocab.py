@@ -367,6 +367,71 @@ class Vocab(unittest.TestCase):
         rc, out, _ = self.aum("NEXT")
         self.assertIn("#9 · running", out)
 
+    # 1.2.1 ticket 5: symlinks in the home are written through, never replaced
+
+    def link(self, name, target):
+        os.makedirs(self.home, exist_ok=True)
+        try:
+            os.symlink(target, os.path.join(self.home, name))
+        except (OSError, NotImplementedError, AttributeError) as e:  # Windows without the privilege
+            self.skipTest(f"no symlinks here: {e}")
+        return os.path.join(self.home, name)
+
+    def test_symlink_write_through(self):
+        elsewhere = os.path.join(self.tmp, "elsewhere")
+        os.makedirs(elsewhere)
+        target = os.path.join(elsewhere, "glossary.md")
+        with open(target, "w", encoding="utf-8") as f:
+            f.write("# my big glossary\n\n- **OLD**: kept as it is\n")
+        words = self.link("words.md", target)
+        rc, out, _ = self.aum("SHIP -> merge, then deploy")
+        self.assertEqual(rc, 0, out)
+        self.assertTrue(os.path.islink(words))
+        with open(target, encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("- **OLD**: kept as it is", text)
+        self.assertIn("- **SHIP** (private, ", text)
+        self.assertEqual([n for n in os.listdir(elsewhere) if n != "glossary.md"], [])  # no temp file left
+        self.aum("SHIP -> merge, deploy, announce")  # a replace goes through too
+        self.assertTrue(os.path.islink(words))
+        with open(target, encoding="utf-8") as f:
+            self.assertIn("merge, deploy, announce", f.read())
+        # proposals, accepted, shared: dangling links get their targets created, the links stay
+        links = {n: self.link(n, os.path.join(elsewhere, n)) for n in ("proposals.md", "accepted.md")}
+        self.aum("propose ZAP: delete the scratch branch")
+        self.aum("propose KEEP: one")
+        self.assertEqual(self.aum("accept", "ZAP")[0], 0)
+        self.assertEqual(self.aum("reject", "KEEP")[0], 0)
+        for n, p in links.items():
+            self.assertTrue(os.path.islink(p), n)
+            self.assertTrue(os.path.isfile(os.path.join(elsewhere, n)), n)
+        with open(os.path.join(elsewhere, "accepted.md"), encoding="utf-8") as f:
+            self.assertIn("ZAP: delete the scratch branch", f.read())
+        with open(target, encoding="utf-8") as f:
+            self.assertIn("**ZAP** (private", f.read())
+
+    def test_symlink_migration(self):
+        os.makedirs(os.path.join(self.root, "local"))
+        with open(os.path.join(self.root, "local", "words.md"), "w", encoding="utf-8") as f:
+            f.write('- **OLD** (local, 2026-12-01 10:00, verbatim "OLD -> kept"): kept\n')
+        target = os.path.join(self.tmp, "elsewhere", "words.md")
+        words = self.link("words.md", target)  # dangling: its folder doesn't even exist yet
+        rc, out, err = self.aum("def", "OLD")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("moved your words", err)
+        self.assertTrue(os.path.islink(words))
+        with open(target, encoding="utf-8") as f:
+            self.assertIn("**OLD**", f.read())
+
+    def test_plain_write_atomic(self):
+        import aum_define as d
+        p = os.path.join(self.tmp, "plain", "x.md")
+        d._write_lines(p, ["a", "b"])
+        self.assertFalse(os.path.islink(p))
+        with open(p, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "a\nb\n")
+        self.assertEqual(os.listdir(os.path.dirname(p)), ["x.md"])
+
     # 1.2.1 ticket 4: the private agent rules
 
     def test_private_skill(self):

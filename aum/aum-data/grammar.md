@@ -146,7 +146,8 @@ One top-level form per rule. Add your own forms; `;his` after a form marks it as
 
  (resolve first-hit
   (core fixed)
-  (private-words verbatim private-grammar (marked-proposal as proposal))
+  (private-words verbatim private-grammar private-dictionary
+   (marked-proposal mine reading-mine as proposal))
   (public-words verbatim grammar)
   (man-page (words 2-4))
   (loanword verbatim)

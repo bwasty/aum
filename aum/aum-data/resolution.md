@@ -5,11 +5,11 @@ How a word is read. Grammar form: `(resolve first-hit …)` in `grammar.md`. The
 ## Order: first hit wins
 
 1. **Core words**: `.` `..` `...` `d` `q` `//`, `Public`/`public` and `case` (the `CORE` set in `aum_define.py`). Fixed for everyone: a private define, proposal or alias of one fails.
-2. **Your private words**: `words.md` in your private home (`$AUM_HOME`, else `$XDG_CONFIG_HOME/aum` or `~/.config/aum`; `%APPDATA%\aum` on Windows), verbatim, then your private `grammar.md` (a ```lisp block, labelled `private grammar`). Words inside `<PRIVATE … PRIVATE>` (or a whole file opened by `<PRIVATE` on its first line) resolve the same way; `pr` never shares them. A private entry marked `(proposal)` or `Status: proposed` resolves at step 6 instead.
+2. **Your private words**: `words.md` in your private home (`$AUM_HOME`, else `$XDG_CONFIG_HOME/aum` or `~/.config/aum`; `%APPDATA%\aum` on Windows), verbatim, then your private `grammar.md` (a ```lisp block, labelled `private grammar`), then your private `dictionary.md` (its table, labelled `private dictionary`, before the public one). Words inside `<PRIVATE … PRIVATE>` (or a whole file opened by `<PRIVATE` on its first line) resolve the same way; `pr` never shares them. A private entry marked `(proposal)` or `Status: proposed` resolves at step 6 instead.
 3. **Public words + grammar**: the public `words.md` (entries without `(proposal)`), plus the rules in `grammar.md`.
 4. **Man page**: for 2–4-letter Linux/git command words (`man -f WORD`, `man -f git-WORD`). Skipped where `man` doesn't exist (e.g. Windows).
 5. **Loanword**: an existing term used verbatim (`dictionary.md` rows tagged `acro`: DWIM, GIGO, BIBO).
-6. **Proposal**: an agent's reading in your private `proposals.md` (newest first), then a private `words.md` entry or a public entry marked `(proposal)` / `Status: proposed`. Always shown as a proposal, never as a rule. `accept WORD` moves it into your `words.md`, `reject WORD` drops it.
+6. **Proposal**: an agent's reading in your private `proposals.md` (newest first), then a private `words.md` entry or a public entry marked `(proposal)` / `Status: proposed`, a private `grammar.md` line whose first label is `;mine` (`private grammar · proposal`) and a private `dictionary.md` row saying `reading mine` (`private dictionary · reading`). Always shown as a proposal, never as a rule. `accept WORD` moves it into your `words.md`, `reject WORD` drops it.
 7. **Last accepted reading**: `accepted.md` in your private home, one `WORD: reading (date)` per line; the last line wins.
 
 After these, `aum def` also lists plain dictionary rows (standard meanings) for reference.

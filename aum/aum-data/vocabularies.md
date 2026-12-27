@@ -14,11 +14,12 @@ Two vocabularies, private and public, plus a core flag (Benjamin 2026-12-26: opt
 ## Resolution order (first hit wins)
 
 1. core words (a private define of a core word fails)
-2. private `words.md`, then private `grammar.md` (a rules layer, labelled `private grammar`)
+2. private `words.md`, then private `grammar.md` (a rules layer, labelled `private grammar`), then private
+   `dictionary.md` (labelled `private dictionary`, before the public `dictionary.md`)
 3. public `words.md` + `grammar.md` rules
 4. man page (2–4-letter Linux/git words)
 5. loanword (`dictionary.md`, tag `acro`)
-6. proposal (private `proposals.md`, then entries marked `(proposal)` or `Status: proposed`, private `words.md` first, then public), always shown as a proposal
+6. proposal (private `proposals.md`, then entries marked `(proposal)` or `Status: proposed`, private `words.md` first, then public; private `grammar.md` lines whose first label is `;mine`, `private grammar · proposal`; private `dictionary.md` rows saying `reading mine`, `private dictionary · reading`), always shown as a proposal
 7. last accepted reading (private `accepted.md`)
 
 A plain sentence from the user beats all of these.
@@ -50,6 +51,8 @@ Migration: on the first run, an existing `aum-data/local/words.md` is moved ther
   accepted.md    one WORD: reading (date) per line (accept WORD)
   shared.md      what pr sent, so it is not sent twice
   grammar.md     optional: your rules, a ```lisp block, read right after words.md (def: private grammar)
+  dictionary.md  optional: your dictionary, a table found by header names (word, tag, meaning; source, #),
+                 extra columns allowed; def: private dictionary, before the public dictionary.md
   TASKS.md       optional: your task list for TASKS, NEXT, summary's TOP PRIO and the HUD ($AUM_TASKS wins)
   SKILL.md       optional: your agent rules, shown by SKILL after the public ones; they override them,
                  except core words and the Public rule

@@ -48,7 +48,7 @@ to an existing AU/M word. Learnability over terseness: `am expand` always shows 
 | `d` | `DIFF` | `DIFF X` | chatsh: DIFF |
 | `#` | `summary` | — | aum: summary |
 | `@` | `HUD` | `HUD X` | aum: HUD |
-| `t` | `TOP` | — | chatsh: TOP (same as `*`; `t` matches the AUM shortcut) |
+| `t` | `TOP` | — | chatsh: TOP (same as `*`; `t` matches the AUM shortcut; the task view, load is lowercase `top`) |
 | `p` | `PS` | — | chatsh: PS |
 | `f` | `DF` | — | chatsh: DF |
 
@@ -183,7 +183,7 @@ Approval   .   approve           Flow    > MORE   * TOP   n NEXT
 Stack      - drop   + add        Query   ? def/HELP   ! SHOW
 Shell      l LS   g RG   s STATUS        AUM     # summary   @ HUD
 Git        d DIFF                        Exit    q quit
-Load       t TOP    p PS   f DF
+Tasks      t TOP (tasks)         Load    p PS   f DF   (top: load)
 
 Adverb: >/ or n/ = fold (repeat until fixed point, max 20)
         \ = backtrack (reserved, TASKS #16)

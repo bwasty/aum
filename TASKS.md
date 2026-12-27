@@ -35,7 +35,7 @@ case-insensitive (#2), and either define `st` → `git st` or leave it out.
 `cat`, `head` (suggests `head README.md +11`), `tail`, `find` (suggests `cat` on the hit), `du` (sorted, suggests next
 dir), `DF`, `git st` / `git status`, `MORE`, `help`, `summary`, `def`.
 
-# 8 [open] `TOP` means two different things depending on the last output
+# 8 [DONE 2026-12-27] `TOP` means two different things depending on the last output
 Found 2026-12-25. Right after `summary` (whose output has a `TOP no open TOP PRIO task` line), `TOP` bound to that
 label: "OK · TOP · last output: PRIO none". Later, with no such line in the last output, both `TOP` and `top` gave
 load and memory ("OK · TOP / 0.02 0.07 0.04 / Mem: 16002 total · 974 used · …", from `chatsh.py`). So the same word
@@ -44,6 +44,7 @@ switches between the TOP PRIO task and Unix `top` with no visible cue, and upper
 TOP PRIO task (as in `summary`), lowercase `top` stays load and memory (man-page tier), and `help` says so.
 Revised 2026-12-26: `TOP` (UPPERCASE, LLM register) may depend on context. Remaining bug: lowercase `top` must always
 be Unix `top` (load and memory), and `help` should describe both registers.
+Done 2026-12-27 (1.4.0): `TOP`/`t` = the board's top open task, `top` = load and memory; `HELP` lists both.
 
 # 9 [idea] Hebrew transliteration as an AUM layer beyond PIE
 Seen 2026-12-26 on worship-song subtitles. One line shows five layers: Hebrew script `אני כל כך אוהב אותך`, a Cyrillic

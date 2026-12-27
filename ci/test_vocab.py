@@ -367,6 +367,24 @@ class Vocab(unittest.TestCase):
         rc, out, _ = self.aum("NEXT")
         self.assertIn("#9 · running", out)
 
+    # 1.2.1 ticket 4: the private agent rules
+
+    def test_private_skill(self):
+        rc, out, _ = self.aum("SKILL")
+        self.aum("MORE")
+        self.assertNotIn("Your rules", out)
+        self.write_home("SKILL.md", "# my rules\n\n- answer in German\n")
+        rc, out, _ = self.aum("SKILL")
+        self.assertEqual(rc, 0, out)
+        self.assertTrue(out.startswith("OK · SKILL · aum"), out)
+        rc, more, _ = self.aum("MORE")
+        self.assertEqual(rc, 0, more)
+        self.assertIn("spec    aum-data/spec.md", more)
+        self.assertRegex(more, r"\nYour rules \(\S*aumhome/SKILL.md\)\n# my rules\n\n- answer in German")
+        self.assertLess(more.index("spec    aum-data"), more.index("Your rules"))
+        with open(os.path.join(REPO, "aum", "SKILL.md"), encoding="utf-8") as f:
+            self.assertIn("`$AUM_HOME/SKILL.md`) exists, read it after this file", f.read())
+
 
 if __name__ == "__main__":
     try:

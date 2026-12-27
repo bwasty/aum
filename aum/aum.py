@@ -599,6 +599,10 @@ def skill_lines():
             "RESTART recover handoff and current state after a break; check usage; resume next authorized action when available; no paid extra usage",
             "agent   other lines (2+ words): $AUM_AGENT / claude -p / codex exec, one turn",
             "spec    aum-data/spec.md, resolution.md, grammar.md (Lisp form)"]
+    p = aum_define.home_file("SKILL.md")  # the user's own rules: after the public ones, override them on conflict
+    mine = aum_define._lines(p) if os.path.isfile(p) else None
+    if mine is not None:
+        more += ["", f"Your rules ({aum_define.show_path(p)})"] + [l.rstrip() for l in mine]
     return first, more
 
 

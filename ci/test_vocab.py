@@ -373,6 +373,20 @@ class Vocab(unittest.TestCase):
         with open(target, encoding="utf-8") as f:
             self.assertEqual(f.read(), self.PDICT)  # read only
 
+    # 1.2.2 ticket 2: ;mine lines of the private grammar are proposals
+
+    def test_private_grammar_mine(self):
+        self.write_home("grammar.md", "# my grammar\n\n```lisp\n(grammar\n"
+                                      ' (ZORK "a reading")   ;mine: by analogy\n'
+                                      ' (HOP -> WATCHER) ;his "," 16:47, reading mine\n'
+                                      ' (FROB "no label"))\n```\n')
+        rc, out, _ = self.aum("def", "ZORK")
+        self.assertIn("grammar.md:5 · private grammar · proposal · resolve 6", out.splitlines()[2])
+        rc, out, _ = self.aum("def", "WATCHER")
+        self.assertIn("grammar.md:6 in (HOP …) · private grammar · resolve 2", out.splitlines()[2])
+        rc, out, _ = self.aum("def", "FROB")
+        self.assertIn("grammar.md:7 · private grammar · resolve 2", out.splitlines()[2])
+
     # 1.2.1 ticket 3: the private task list, $AUM_TASKS first
 
     def test_private_tasks(self):

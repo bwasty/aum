@@ -194,7 +194,8 @@ def grammar_entries(text=False):
 
 def grammar_hits(word, private=False):
     """Lines whose code (not comment) has WORD as an atom or a string, exactly (case-sensitive). PRIVATE: the
-    private grammar (<home>/grammar.md), every hit labelled 'private grammar' (resolve step 2, after your words)."""
+    private grammar (<home>/grammar.md), every hit labelled 'private grammar' (resolve step 2, after your words);
+    a line whose comment's first label is ;mine is a reading: 'private grammar · proposal' (the proposal step)."""
     lines = private_grammar() if private else read(GRAMMAR)
     if lines is None:
         return []
@@ -203,8 +204,10 @@ def grammar_hits(word, private=False):
     hits = []
     for n, toks, comment, e in grammar_lines(lines) or []:
         if any(t == word or (len(t) > 1 and t[0] == t[-1] == '"' and t[1:-1] == word) for t in toks):
-            label = "private grammar" if private else (comment_label(comment) or (e["label"] if e else None)
-                                                       or "unlabelled")
+            if private:
+                label = "private grammar · proposal" if comment_label(comment) == "mine" else "private grammar"
+            else:
+                label = comment_label(comment) or (e["label"] if e else None) or "unlabelled"
             where = f" in ({e['head']} …)" if e and e["head"] and e["head"].strip('"') != word else ""
             hits.append((f"{src}:{n}{where}", label, raw[n - 1].rstrip()))
     return hits

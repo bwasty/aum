@@ -46,7 +46,7 @@ through the tool it already has. aum itself never talks to the tracker and holds
 - **Short.** `.` approves, `n` takes the next task, `^` picks the item above, `d` undoes the last one, `MORE` pages. Works from a phone keyboard as well as from a terminal.
 - **Your words, your meanings.** `SHIP -> merge, then deploy` defines a word. When the agent meets a word you haven't defined, it writes down its reading as a proposal and says so in one line. A proposal only becomes a rule when you accept it. The vocabulary grows out of how you already talk.
 - **Safe by construction.** Marks never replace words: anything public or irreversible needs a confirmation in words, every time. A few core words (`.` `..` `...` `d` `q` `//`) mean the same for everyone and can't be redefined.
-- **Built on what engineers already know.** Lowercase runs the real tool (`top`, `status`); UPPERCASE asks the agent to play it. Short Linux and git words resolve through their man pages. `d` is Factor's `drop`. The syntax is EBNF; the rules are Lisp.
+- **Built on what engineers already know.** Lowercase runs the real tool (`top`, `status`, `cat`); UPPERCASE asks the agent to play it. Short Linux and git words resolve through their man pages. `d` is Factor's `drop`. The syntax is EBNF; the rules are Lisp.
 - **Plain files.** Every definition is a line of Markdown you can read, diff and share by pull request. No hidden memory.
 - **Portable.** One folder: a skill for Claude Code and Codex, and a command-line tool. Python 3.9+, nothing else.
 
@@ -125,6 +125,43 @@ tailscale serve --bg --https=8443 8765
 
 Then open `https://<your-mac>.<tailnet>.ts.net:8443/app/` on the phone (iPhone: Share → Add to Home Screen). `AUM_UI_ALLOW_HOST` admits exactly that host:port; the server itself still binds 127.0.0.1.
 
+## Workspaces
+
+Start aum with a context, several projects at once: your private repos, an agent's workspace, a work folder. One line
+per workspace in `~/.config/aum/workspaces.md`:
+
+```
+- **code**: ~/code/*
+- **work**: ~/work/api, ~/work/web · board: jira ABC
+- **notes**: ~/notes
+```
+
+`PATH/*` makes every git repo directly inside it a project; a plain PATH is one project (a folder with git repos in
+it but none of its own counts as `PATH/*`). The optional `· board: jira KEY` says where the tasks live when a project
+has no TASKS.md.
+
+```
+$ aum --ws code              # the REPL in a workspace; aum ui --ws code, or AUM_WS=code, does the same
+aum> TOP                     # at ~: each project's top open task
+OK · TOP · ~ · code · 3 projects
+api · #12 rate-limit the upload
+site · —
+tools · #3 TOP PRIO release script
+aum> NEXT                    # the one task to do next, across the workspace
+OK · NEXT · api · #12 rate-limit the upload
+⏎ cd api
+aum> cd api                  # Enter takes the suggestion; cd ~ or cd .. goes back
+aum> pwd
+OK · pwd · ~/api
+```
+
+At `~`, `TASKS` counts open/done per project, `LS` lists the projects and `s` shows each one's git status. Inside a
+project (`cd NAME`, a unique prefix is enough) `LS`, `cat`, `RG`, `s`, `TASKS`, `TOP`, `NEXT`, `DIFF` and `LOG` work on
+that project only and never leave its folder. TASKS.md may be aum's `# 12 [open] title`, `### #12 title`, a
+`- [ ]` checklist or plain headings. One-shot: `aum --ws code --project api TOP`. `aum ui DIR` on a folder of repos is
+a workspace without a file. Without a workspace aum works as before, in the current folder. Case still counts:
+`TOP` (or `t`) is the task view, `top` is load and memory.
+
 ## Your words: two vocabularies
 
 AUM reads every word from two vocabularies. Yours comes first:
@@ -147,6 +184,7 @@ A few public words are marked **core** and can't be redefined, not even privatel
   grammar.md     optional: your own rules (Lisp)    read right after your words
   TASKS.md       optional: your task list           TASKS, NEXT and summary read it ($AUM_TASKS wins, then
                                                     this one, then the repo's TASKS.md; none: the tracker)
+  workspaces.md  optional: your workspaces          aum --ws NAME, aum ui --ws NAME (see Workspaces)
   SKILL.md       optional: your agent rules         shown after the public rules; yours win on conflict
 ```
 

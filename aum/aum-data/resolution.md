@@ -24,6 +24,12 @@ Two things are the issue tracker's, not the vocabulary's (grammar `(ticket …)`
 - **No board**: `TOP`, `NEXT` and `TASKS` read the first TASKS.md that exists: `$AUM_TASKS`, your private home, the
   current repo (cwd up to the git root), the data folder. With none, they return `PARTIAL · … · no TASKS.md here`;
   the starter list (`aum-data/TASKS.starter.md`) shows only with `TASKS starter`.
+- **Workspaces** (`aum --ws NAME`, grammar `(workspace …)`): inside a project these words read that project's
+  TASKS.md (any case; aum, `### #N`, checkbox or heading format) and nothing else; at `~` they read every project's,
+  and a project without one shows `—`, or `via tracker` when the workspace line has `· board: …`.
+- **Case**: `TOP` and `t` are the task view, lowercase `top` is load and memory (top(1)), whatever the last output.
+  Lowercase `cat FILE` is cat (read-only, the scope only; one case-insensitive match allowed, `.md` optional);
+  `CAT` is the higher register and may read a spec (SHOW).
 
 aum never talks to a tracker and holds no token: the agent answers with its own tracker tool (SKILL.md).
 

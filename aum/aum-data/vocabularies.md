@@ -57,6 +57,8 @@ Migration: on the first run, an existing `aum-data/local/words.md` is moved ther
                  then this one, then TASKS.md in the current repo; none: TOP/NEXT/TASKS ask the tracker)
   SKILL.md       optional: your agent rules, shown by SKILL after the public ones; they override them,
                  except core words and the Public rule
+  workspaces.md  optional: one line per workspace, - **NAME**: PATH[, PATH…][ · board: jira KEY]; PATH/* =
+                 every git repo inside; aum --ws NAME / aum ui --ws NAME / $AUM_WS (README: Workspaces)
 ```
 
 **One source of truth.** Any of these files may be a symlink (`words.md -> ~/notes/glossary.md`). Every write

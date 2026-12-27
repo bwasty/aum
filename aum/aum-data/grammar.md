@@ -19,6 +19,11 @@ field   ::= word ("." word)*                 /* proposal: "." = space inside a f
 chain   ::= (head text)? ("->" word)+ expect? /* spec: x ->groom ->impl ->show; head = verb: target */
 expect  ::= "// expecting: " text            /* the artefact that ends the stage */
 ticket  ::= [A-Z][A-Z0-9]{1,9} "-" [0-9]+    /* ABC-123: an issue-tracker id, never a defined word */
+cd      ::= "cd" (" " place)?                /* in a workspace; no place = ~ */
+place   ::= "~" | ".." | "-" | "~/"? word    /* a project: its folder name, or a unique prefix */
+pwd     ::= "pwd"                            /* ~ or ~/project, then the real path */
+wsline  ::= "- **" word "**: " path (", " path)* (" · board: " word (" " word)*)? /* workspaces.md */
+path    ::= [^,#xA]+ ("/*")?                 /* a trailing slash-star: every git repo inside */
 word    ::= [A-Za-z0-9_/-]+                  /* UPPER and lower are different words */
 text    ::= [^#xA]*
 ```
@@ -105,6 +110,16 @@ One top-level form per rule. Add your own forms; `;his` after a form marks it as
   (board New Ready-for-Dev In-Development Done))
  (ticket (id "ABC-123") (resolve tracker-via-agent) (writes need-words)) ; aum holds no tracker: PARTIAL, the agent's tool answers
  (no-board (TOP NEXT TASKS) (resolve tracker-via-agent)) ; no TASKS.md anywhere: open tickets, most important first
+ (workspace                                 ; <home>/workspaces.md, one line each; aum --ws NAME, ui --ws, $AUM_WS
+  (projects (PATH/* each-git-repo-inside) (PATH one-project))
+  (root "~" global-view)                    ; TOP: each project's top · NEXT: one item, then cd · TASKS: open/done
+  (home "~/NAME" project-root confined)     ; LS cat RG s TASKS TOP NEXT DIFF LOG: that project only
+  (cd NAME "~" ".." "-") (pwd place real-path)
+  (board-suffix tracker-hint)               ; "· board: jira KEY": no TASKS.md = via tracker
+  (none current-folder))                    ; no workspace: as before
+ (cat                                       ; case is register
+  (cat  real-cat read-only confined (match exact case-insensitive-one ".md"-optional))
+  (CAT  higher-register))
  ("// expecting:" artefact)                 ; the result that ends the stage
  (LOOP
   (loop   until-done-or-cap)                ; lowercase: a literal repeat

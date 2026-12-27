@@ -65,6 +65,7 @@ import chatsh  # noqa: E402  the chat-shell dispatch, one source of truth
 import aum_define  # noqa: E402
 import aum_unix  # noqa: E402
 import aum_alias  # noqa: E402
+import aum_ws  # noqa: E402  workspaces: projects, cd/pwd, the global view at ~
 import am  # noqa: E402  the K-inspired dense core
 
 SPEC_V4 = "spec.md"
@@ -938,6 +939,7 @@ class Shell:
         self.accepted = False
         self.frame = []
         self.directive = None
+        self.ws = self.project = self.oldproject = None  # workspace mode (aum_ws): None = one scope, the cwd
 
     def command(self, line, write=None):
         """One turn of the command loop (Emacs command-loop): pre_command_hook, the command, its output (WRITE),
@@ -1181,6 +1183,8 @@ class Shell:
             return self.done(*aum_alias.command(ROOT, s), s)
         if s.split()[0] == "/t":
             return self.think(s)
+        if s.split()[0] == "ws" and len(s.split()) <= 2:
+            return self.done(*aum_ws.ws_cmd(self, s[2:]), s)
         f = ticket_fallback(s) or board_fallback(s)  # the tracker's: ticket ids, TOP/NEXT/TASKS without a board
         if f:
             return self.done(*f, s)
@@ -1237,7 +1241,7 @@ class Shell:
                 return self.done("OK", f"OK · {word}? · dry run · would run: aum {word} (reads aum-data/)"
                                  " · class: none", s, log=False)
             fn = AUM_WORDS[word]
-            code, text = fn(rest, self) if fn is hud_cmd else fn(rest)
+            code, text = fn(rest, self) if fn in (hud_cmd, ui_cmd) else fn(rest)
             m = re.search(r"\(case carries meaning; (def \S+)\)", text) if fn is define else None
             self.cmd_next = m.group(1) if m else None  # suggestion source 3: the command names its next step
             if fn is define and code == "OK" and "· proposal (private" in text.split("\n", 3)[2]:
@@ -1301,9 +1305,13 @@ class Shell:
         return code, text
 
 
-def ui_cmd(rest=""):
-    """ui [view] / ui --static / ui stop: open the Workbench in the browser (aum_ui.py)."""
+def ui_cmd(rest="", shell=None):
+    """ui [view|DIR] [--ws NAME] / ui --static / ui stop: open the Workbench in the browser (aum_ui.py). A session
+    in a workspace (aum --ws NAME ui) opens the Workbench in that workspace."""
     import aum_ui
+    ws = getattr(shell, "ws", None)
+    if ws is not None and "--ws" not in rest.split() and rest.split()[:1] != ["stop"]:
+        rest = f"{rest} --ws {ws.paths[0] if ws.adhoc else ws.name}".strip()
     return aum_ui.ui(rest)
 
 
@@ -1415,11 +1423,30 @@ def settle_ghost(sh, line, shown):
     sys.stdout.flush()
 
 
-def repl():
+def select_workspace(sh, ws, project):
+    """Put the shell in workspace WS (a name in workspaces.md or a directory), in PROJECT if given.
+    None when fine (or no WS), else the FAIL line."""
+    if not ws:
+        return "FAIL · aum --project · needs a workspace (--ws NAME or $AUM_WS)" if project else None
+    w, why = aum_ws.select(ws)
+    if w is None:
+        return f"FAIL · ws {ws} · {why}"
+    sh.ws = w
+    if project:
+        p, why = w.find(project)
+        if p is None:
+            return f"FAIL · project {project} · {why}"
+        sh.project, sh.cwd = p, p.root
+    return None
+
+
+def repl(base=None):
     tty = sys.stdin.isatty()
     show_hud = tty and sys.stdout.isatty() and os.environ.get("TERM") != "dumb"
     color = show_hud and not os.environ.get("NO_COLOR")
     sh = make_shell(show_hud, color)
+    if base is not None:  # the workspace main() selected (--ws, $AUM_WS)
+        sh.ws, sh.project, sh.cwd = base.ws, base.project, getattr(base, "cwd", None)
     rl = setup_readline() if tty else None
     if show_hud:
         hud_redisplay(sh)  # the first redisplay, before the first command
@@ -1451,17 +1478,32 @@ def main(argv):
     notice = aum_define.migrate(ROOT)  # the first run: aum-data/local/words.md -> the private home, once
     if notice:
         print(notice, file=sys.stderr)
-    if len(argv) <= 1:
-        return repl()
-    if argv[1] == "--sh":  # aumsh: AUM line -> visible bash -> Enter runs (aumsh.py)
+    if len(argv) > 1 and argv[1] == "--sh":  # aumsh: AUM line -> visible bash -> Enter runs (aumsh.py)
         import aumsh
         return aumsh.main(argv[2:])
-    if argv[1] in ("-h", "--help"):
+    if len(argv) > 1 and argv[1] in ("-h", "--help"):
         print(__doc__.strip())
         return 0
-    as_json = argv[1] == "--json"
-    sh = Shell(interactive=False)
-    line = " ".join(argv[2:] if as_json else argv[1:])
+    args, as_json, opts = list(argv[1:]), False, {}
+    while args and args[0] in ("--json", "--ws", "--project"):
+        a = args.pop(0)
+        if a == "--json":
+            as_json = True
+        elif not args:
+            print(f"FAIL · aum {a} · needs a NAME")
+            return 2
+        else:
+            opts[a] = args.pop(0)
+    sh = Shell(interactive=not args)
+    err = select_workspace(sh, opts.get("--ws") or os.environ.get("AUM_WS"),
+                           opts.get("--project") or os.environ.get("AUM_PROJECT"))
+    if err:
+        print(json.dumps({"code": "FAIL", "text": err, "suggestion": None}) if as_json else err)
+        return 2
+    if not args and not as_json:
+        return repl(sh)
+    sh.interactive = False
+    line = " ".join(args)
     if line.strip() == ".":  # aum . : the stored suggestion (or, with none, approve the last line)
         sh.suggestion = load_suggestion()
     sh.frame = aum_alias.load_frame(FRAME_FILE)
@@ -1469,7 +1511,8 @@ def main(argv):
     r = sh.command(line)
     if as_json:
         code, text = r or ("PARTIAL", "PARTIAL · aum · empty line")
-        print(json.dumps({"code": code, "text": text, "suggestion": sh.suggestion if r else None}))
+        print(json.dumps({"code": code, "text": text, "suggestion": sh.suggestion if r else None,
+                          "project": sh.project.name if sh.project else None}))
         return 0
     if r is None:  # aum "": nothing to run
         return 0

@@ -94,7 +94,7 @@ def shell_result(workspace, line):
     return status.split(" · ")[0], body.strip()
 
 
-def aum_line(root, workspace, state, line):
+def aum_line(root, workspace, state, line, ws=None):
     """any other composer line runs as one aum one-shot (aum.py --json). aum's Shell computes the suggestion
     (did-you-mean, MORE, the command's next step), so the UI never re-implements it. State (history, MORE pages)
     lives in the server's scratch dir. No agent turns: no TTY and no AUM_AGENT_YES, so aum's y/N gate refuses."""
@@ -105,6 +105,10 @@ def aum_line(root, workspace, state, line):
     env.pop("CHATSH_PAGE", None)  # aum pages as it does off a terminal; the rest is a MORE away
     if workspace is not None:
         env["AUM_ROOT"] = str(workspace)
+    for key in ("AUM_WS", "AUM_PROJECT"):
+        env.pop(key, None)
+    if ws:  # aum ui --ws NAME: every line runs in that workspace
+        env["AUM_WS"] = ws
     result = subprocess.run([sys.executable, "-I", "-B", str(HERE / "aum.py"), "--json", line],
                             env=env, cwd=root, stdin=subprocess.DEVNULL,
                             capture_output=True, text=True, timeout=65, check=False)
@@ -118,7 +122,7 @@ def aum_line(root, workspace, state, line):
             "message": body.strip(), "suggestion": data.get("suggestion") or None}
 
 
-def command(root, workspace, line, state=None):
+def command(root, workspace, line, state=None, ws=None):
     words = shlex.split(line)
     if not words:
         raise ValueError("Enter DIFF or r <repo>.")
@@ -127,12 +131,12 @@ def command(root, workspace, line, state=None):
         words[1:1] = [argument]
     if head.casefold() in ALIASES:
         return review(root, words[1:])
-    if head.casefold() in FAVORITES:
+    if head.casefold() in FAVORITES and not ws:  # in a workspace LS/RG/... are aum's (the project's scope)
         status, body = shell_result(root, line)
         return {"status": status, "kind": "text", "heading": f"{status} · {head.upper()}",
                 "context": str(root), "message": body}
     if state is not None:
-        return aum_line(root, workspace, state, line)
+        return aum_line(root, workspace, state, line, ws)
     raise ValueError("Try DIFF, r, LS, RG, LOG, or SHOW.")
 
 
@@ -230,7 +234,8 @@ class Workbench(BaseHTTPRequestHandler):
                 raise ValueError("The Workbench scope changed. Reload this page before running commands.")
             action = payload.get("action", "command")
             if action == "command":
-                result = command(self.server.repo_root, self.server.workspace, line, self.server.aum_state)
+                result = command(self.server.repo_root, self.server.workspace, line, self.server.aum_state,
+                                 self.server.ws)
             else:
                 raise ValueError("Unknown request.")
         except (ValueError, UnicodeError, subprocess.SubprocessError) as error:
@@ -245,6 +250,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, help="Repository scope (default: the current directory)")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--ws", help="Workspace: a NAME in workspaces.md or a directory of git repos")
     options = parser.parse_args()
     root = (options.root or Path.cwd()).expanduser().resolve()
     if not root.is_dir():
@@ -255,6 +261,7 @@ def main():
         server.aum_state = aum_state  # the composer's aum history, MORE pages and suggestion
         server.repo_root = root
         server.workspace = None
+        server.ws = options.ws
         server.allow_hosts = allowed_hosts(os.environ.get("AUM_UI_ALLOW_HOST", ""))
         print(f"http://127.0.0.1:{server.server_port}/", flush=True)
         server.serve_forever()

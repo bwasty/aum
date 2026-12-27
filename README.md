@@ -3,7 +3,7 @@
 **Talk to your coding agent the way you'd use a shell: a few keystrokes, and it does what you mean.**
 
 ```
-you:    s
+you:    t
 agent:  TOP · 3 open · next: fix flaky upload test
 you:    n
 agent:  OK · upload test: retry on 503, 12/12 green · ⏎ pr

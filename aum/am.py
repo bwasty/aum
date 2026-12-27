@@ -33,7 +33,7 @@ AM_PRIMS = {
     'd': {'m': 'DIFF', 'd': 'DIFF', 'src': 'chatsh', 'targets': ['DIFF']},
     '#': {'m': 'summary', 'd': None, 'src': 'aum', 'targets': ['summary']},
     '@': {'m': 'HUD', 'd': 'HUD', 'src': 'aum', 'targets': ['HUD']},
-    't': {'m': 'TIME', 'd': None, 'src': 'chatsh', 'targets': ['TIME']},
+    't': {'m': 'TOP', 'd': None, 'src': 'chatsh', 'targets': ['TOP']},
     'p': {'m': 'PS', 'd': None, 'src': 'chatsh', 'targets': ['PS']},
     'f': {'m': 'DF', 'd': None, 'src': 'chatsh', 'targets': ['DF']},
 }
@@ -406,7 +406,7 @@ Approval   .   approve           Flow    > MORE   * TOP   n NEXT
 Stack      - drop   + add        Query   ? def/HELP   ! SHOW
 Shell      l LS   g RG   s STATUS        AUM     # summary   @ HUD
 Git        d DIFF                        Exit    q quit
-Time/load  t TIME   p PS   f DF
+Load       t TOP    p PS   f DF
 
 Adverb: >/ or n/ = fold (repeat until fixed point, max 20)
         \\ = backtrack (reserved, TASKS #16)
@@ -428,7 +428,7 @@ EXAMPLES = [
     (';l', 'LS'),
     (';l aum', 'LS aum'),
     (';q', 'q'),
-    (';t', 'TIME'),
+    (';t', 'TOP'),
     (';p', 'PS'),
     (';f', 'DF'),
     (';n', 'NEXT'),

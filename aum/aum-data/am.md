@@ -48,7 +48,7 @@ to an existing AU/M word. Learnability over terseness: `am expand` always shows 
 | `d` | `DIFF` | `DIFF X` | chatsh: DIFF |
 | `#` | `summary` | — | aum: summary |
 | `@` | `HUD` | `HUD X` | aum: HUD |
-| `t` | `TIME` | — | chatsh: TIME |
+| `t` | `TOP` | — | chatsh: TOP (same as `*`; `t` matches the AUM shortcut) |
 | `p` | `PS` | — | chatsh: PS |
 | `f` | `DF` | — | chatsh: DF |
 
@@ -85,7 +85,7 @@ Running `am` with no arguments starts a dense REPL:
 ;l          → LS              list directory
 ;l aum      → LS aum          list aum/
 ;q          → q               quit
-;t          → TIME            current time
+;t          → TOP             same as ;*, like the AUM shortcut t
 ;p          → PS              running processes
 ;f          → DF              disk free
 ;n          → NEXT            next task
@@ -183,7 +183,7 @@ Approval   .   approve           Flow    > MORE   * TOP   n NEXT
 Stack      - drop   + add        Query   ? def/HELP   ! SHOW
 Shell      l LS   g RG   s STATUS        AUM     # summary   @ HUD
 Git        d DIFF                        Exit    q quit
-Time/load  t TIME   p PS   f DF
+Load       t TOP    p PS   f DF
 
 Adverb: >/ or n/ = fold (repeat until fixed point, max 20)
         \ = backtrack (reserved, TASKS #16)

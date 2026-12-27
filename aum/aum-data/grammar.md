@@ -9,7 +9,7 @@ What can be written. This part is formal: a message either matches it or it does
 
 ```ebnf
 message ::= mark | line+                     /* a mark counts only as the whole message */
-mark    ::= "." | ".." | "..." | "^" | "d" | "n" | "s" | "q"
+mark    ::= "." | ".." | "..." | "^" | "d" | "n" | "s" | "t" | "q"
 line    ::= head? text comment? #xA
 head    ::= word ": "                        /* prelim: stance: scientific-mode: ... */
 comment ::= "//" text                        /* aside, not content */
@@ -46,8 +46,12 @@ One top-level form per rule. Add your own forms; `;his` after a form marks it as
  (TOP                                       ; the one view to start from
   (top    (if terminal) top-1)              ; process table
   (TOP    (else) tasks-view)                ; implicit TASKS list, one item per page
-  (s TOP)                                   ; shortcut
+  (t TOP)                                   ; shortcut
   (MORE next-page))
+
+ (STATUS                                    ; where the current folder stands
+  (status git-working-tree)
+  (s STATUS))                               ; shortcut
 
  (NEXT                                      ; working pointers into TASKS
   (n NEXT)                                  ; take the next open item, no question asked

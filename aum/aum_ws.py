@@ -337,6 +337,108 @@ def unix_shape(toks):
             or w in ("du", "make") and n <= 2 or w == "cat" and n <= 4 or w in ("head", "tail") and 2 <= n <= 5)
 
 
+# --- the board words: TOP, NEXT, TASKS per project and across the workspace at ~ ---------------------------------
+
+BOARD = {"TOP": "TOP", "t": "TOP", "T": "TOP", "NEXT": "NEXT", "next": "NEXT", "n": "NEXT",
+         "TASKS": "TASKS", "tasks": "TASKS"}  # lowercase top is top(1), load and memory, everywhere
+W = 76
+
+
+def _cut(s, n=W):
+    return s if len(s) <= n else s[:n - 1] + "…"
+
+
+def _board(p):
+    import aum_tasks
+    return aum_tasks.load(p.root)
+
+
+def _tracker(ws):
+    b = ws.board
+    return f"{b['kind']}{' ' + ' '.join(b['args']) if b['args'] else ''}" if b else None
+
+
+def _more(first, rest):
+    """TOP PER PAGE: FIRST lines, the REST in the MORE file behind one pager line."""
+    import chatsh
+    if not rest:
+        return "\n".join(first)
+    os.makedirs(os.path.dirname(chatsh.MORE_FILE) or ".", exist_ok=True)
+    with open(chatsh.MORE_FILE, "w", encoding="utf-8") as f:
+        f.write("\n".join(rest) + "\n")
+    return "\n".join(first + [f"… (+{len(rest)} lines · MORE)"])
+
+
+def _no_board(word, shell):
+    import aum_define
+    tr = _tracker(shell.ws)
+    if tr:
+        return "PARTIAL", f"PARTIAL · {word} · {where(shell)} · via tracker ({tr}) · {aum_define.TRACKER_HINT}"
+    return "PARTIAL", f"PARTIAL · {word} · {where(shell)} · {aum_define.BOARD_HINT}"
+
+
+def project_board(shell, word):
+    """TOP / NEXT / TASKS inside a project: its own board (aum_tasks), whatever its format."""
+    import aum_tasks, chatsh
+    path, fmt, items = _board(shell.project)
+    if path is None:
+        return _no_board(word, shell)
+    here = where(shell)
+    if word == "TASKS":
+        text = (aum_tasks.read_board(path) or "").rstrip()
+        c = aum_tasks.counts(items)
+        head = (f"OK · TASKS · {here}/{os.path.basename(path)} · {text.count(chr(10)) + 1} lines · "
+                f"{c['open']} open/{c['done']} done" + (f" · {c['blocked']} blocked" if c["blocked"] else ""))
+        return "OK", head + "\n" + chatsh.page(text)
+    if word == "TOP":
+        r = aum_tasks.ranked(items)
+        if not r:
+            return "OK", f"OK · TOP · {here}\nnothing open"
+        rows = [_cut(f"#{i.id} {i.title}") for i in r]
+        return "OK", _more([f"OK · TOP · {here}", rows[0]], rows[1:])
+    nx = aum_tasks.next_items(items)
+    if not nx:
+        return "OK", f"OK · NEXT · {here}\nnothing open"
+    rows = [_cut(f"#{i.id} · {label} · {i.title}") for label, i in nx]
+    return "OK", _more([f"OK · NEXT · {here}", rows[0], "⏎ ."], rows[1:])
+
+
+def global_board(shell, word):
+    """At ~: TOP = one line per project (its top open item), NEXT = the one item across the workspace (workspace
+    order, then the project's priority) with ⏎ cd NAME, TASKS = open/done per project."""
+    import aum_tasks, aum_define
+    ws = shell.ws
+    boards = [(p,) + _board(p) for p in ws.projects]
+    tr = _tracker(ws)
+    if word == "NEXT":
+        for p, path, fmt, items in boards:
+            nx = aum_tasks.next_items(items)
+            if nx:
+                label, i = nx[0]
+                return "OK", _cut(f"OK · NEXT · {p.name} · #{i.id} {i.title}") + f"\n⏎ cd {p.name}"
+        tail = f" · via tracker ({tr}) · {aum_define.TRACKER_HINT}" if tr else ""
+        return "PARTIAL", f"PARTIAL · NEXT · ~ · nothing open in {len(boards)} projects{tail}"
+    rows, found, via = [], 0, []
+    for p, path, fmt, items in boards:
+        if path is None:
+            if tr:
+                via.append(p.name)
+            rows.append(f"{p.name} · via tracker" if tr else f"{p.name} · —")
+        elif word == "TOP":
+            r = aum_tasks.ranked(items)
+            found += bool(r)
+            rows.append(_cut(f"{p.name} · #{r[0].id} {r[0].title}") if r else f"{p.name} · nothing open")
+        else:
+            c = aum_tasks.counts(items)
+            found += 1
+            rows.append(f"{p.name} · {c['open']} open/{c['done']} done" + (f" · {c['blocked']} blocked"
+                                                                            if c["blocked"] else ""))
+    if via:
+        rows.append(f"via tracker ({tr}): {aum_define.TRACKER_HINT}")  # whole: the agent reads it
+    code = "OK" if found or via else "PARTIAL"
+    return code, "\n".join([f"{code} · {word} · ~ · {ws.name} · {len(boards)} projects"] + rows)
+
+
 def dispatch(shell, s):
     """The workspace's own handling of a line: cd, pwd, the views at ~, the confinement checks in a project.
     (code, text) or None (the line runs as usual, scoped to the project when it is a per-project word)."""
@@ -344,6 +446,8 @@ def dispatch(shell, s):
     if not toks:
         return None
     w = toks[0]
+    if s in BOARD:
+        return project_board(shell, BOARD[s]) if shell.project else global_board(shell, BOARD[s])
     if w == "cd" and len(toks) <= 2:
         return cd(shell, toks[1] if len(toks) == 2 else "")
     if s in ("pwd", "PWD"):

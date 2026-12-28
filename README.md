@@ -2,6 +2,8 @@
 
 **Talk to your coding agent the way you'd use a shell: a few keystrokes, and it does what you mean.**
 
+Website: **[bwasty.github.io/aum](https://bwasty.github.io/aum/)** · [phone app demo](https://bwasty.github.io/aum/app/)
+
 ```
 you:    t
 agent:  TOP · 3 open · next: fix flaky upload test

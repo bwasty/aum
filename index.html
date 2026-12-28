@@ -22,12 +22,27 @@
 .path h3{margin:0 0 6px;font-size:19px}.path p{color:var(--muted);margin:4px 0;font-size:15px}
 .path code,.layer code,.lede code{font:13px ui-monospace,monospace;color:var(--accent)}
 .lede{color:var(--muted);max-width:760px;font-size:17px}
-@media(max-width:900px){.hero{grid-template-columns:1fr}.chain{grid-template-columns:1fr}.hop:not(:last-child)::after{content:"↓";right:auto;left:50%;top:auto;bottom:-16px}.layers,.paths{grid-template-columns:1fr}}
+.oneline{font:15px ui-monospace,monospace;color:var(--accent);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:18px 0;overflow-x:auto;white-space:nowrap}
+.layer h3 code{font-size:20px}
+.stage-n{font:12px ui-monospace,monospace;color:var(--muted);letter-spacing:.08em}
+.board{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.col{border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:12px;padding:14px;background:var(--panel)}
+.col b{display:block;font-size:15px}.col small{color:var(--muted);font-size:13px;display:block;margin-top:4px;line-height:1.45}
+.col code{font:12.5px ui-monospace,monospace;color:var(--accent)}
+.cmp-wrap{overflow-x:auto;margin-top:8px}
+.cmp{width:100%;border-collapse:collapse;font-size:15px;min-width:620px}
+.cmp th,.cmp td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+.cmp thead th{font:12px ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.cmp tbody th{font-weight:550;color:var(--text);width:22%}
+.cmp td{color:var(--muted)}.cmp td:last-child,.cmp thead th:last-child{color:var(--accent)}
+.cmp code{font:14px ui-monospace,monospace;color:var(--text)}.cmp td:last-child code{color:var(--accent)}
+.punch{font-size:22px;letter-spacing:-.02em;margin:18px 0 0}.punch em{font-family:Georgia,serif;color:var(--accent)}
+@media(max-width:900px){.hero{grid-template-columns:1fr}.chain{grid-template-columns:1fr}.hop:not(:last-child)::after{content:"↓";right:auto;left:50%;top:auto;bottom:-16px}.layers,.paths,.board{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <header><div class="nav"><a class="brand" href="#">AUM</a>
-<nav class="links"><a href="#chain">The chain</a><a href="#layers">Layers</a><a href="#origins">Origins</a><a href="#paths">Where you use it</a><a href="#install">Install</a><a href="https://github.com/bwasty/aum">GitHub</a></nav></div></header>
+<nav class="links"><a href="#chain">The chain</a><a href="#layers">Layers</a><a href="#stages">Stages</a><a href="#am">am</a><a href="#origins">Origins</a><a href="#paths">Where you use it</a><a href="#install">Install</a><a href="https://github.com/bwasty/aum">GitHub</a></nav></div></header>
 <main>
 
 <section class="hero">
@@ -110,6 +125,52 @@ OK · forest · 1 word · 4 branches · 0 void</pre></article>
       <p>A small local model (2B, via Ollama) for the gap between the CLI and the big agent: typos and near-miss words. Measured at about 10× the direct path and exact on simple shortcuts; not wired into the release.</p>
       <pre>direct ~40 ms · local model ~400 ms</pre></article>
   </div>
+</section>
+
+<section class="section" id="stages">
+  <div class="kicker">Stages</div>
+  <h2>From idea to demo, in one line</h2>
+  <p class="lede">A shorthand for a whole feature. Each word after an arrow is one stage: it takes the item from the stage before, like a pipe in a Unix shell, and stops at a result you can check.</p>
+  <div class="oneline">spec: dark mode -&gt;groom -&gt;impl -&gt;show</div>
+  <div class="layers">
+    <article class="layer"><div class="stage-n">1 · write it down</div><h3><code>spec:</code></h3>
+      <p>Puts one ticket on the board: the idea in a few lines. Nothing else happens yet, no branch and no code.</p></article>
+    <article class="layer"><div class="stage-n">2 · make it clear</div><h3><code>-&gt;groom</code></h3>
+      <p>The agent asks you one question at a time, and you answer with a number or a short line. It ends with a spec, smaller tickets and estimates, ready to build.</p></article>
+    <article class="layer"><div class="stage-n">3 · build it</div><h3><code>-&gt;impl</code></h3>
+      <p>The agent builds it on its own branch, with tests, and stops at a pull request: a proposed change that you read and accept or reject.</p></article>
+    <article class="layer"><div class="stage-n">4 · see it</div><h3><code>-&gt;show</code></h3>
+      <p>Shows you the result: a running preview, a screenshot or an opened PDF.</p></article>
+  </div>
+  <p class="lede">No stage merges or publishes. <code>-&gt;groom</code> alone works on the current item; <code>groom: #12</code> names one.</p>
+  <h3 style="margin:30px 0 4px;font-size:22px;font-weight:550;letter-spacing:-.03em">The board</h3>
+  <p class="lede">The tickets live on a board with four columns: a <code>TASKS.md</code> file in your repo, or your own issue tracker through your agent's tool. <code>TOP</code> and <code>NEXT</code> read from it.</p>
+  <div class="board">
+    <div class="col"><b>New</b><small>An idea with a short spec. <code>spec:</code> puts it here.</small></div>
+    <div class="col"><b>Ready for Dev</b><small>Groomed: questions answered, estimated.</small></div>
+    <div class="col"><b>In Development</b><small>An agent works on it, one pull request per ticket.</small></div>
+    <div class="col"><b>Done</b><small>Merged, after checks and a review.</small></div>
+  </div>
+</section>
+
+<section class="section" id="am">
+  <div class="kicker">am, the dense mode</div>
+  <h2>am next to APL and K</h2>
+  <p class="lede">APL and K are array languages where one character does a lot of work. am borrows their look for AUM commands: <code>;s</code> is STATUS, <code>;*n</code> is TOP NEXT.</p>
+  <div class="cmp-wrap"><table class="cmp">
+    <thead><tr><th></th><th>APL</th><th>K</th><th>am</th></tr></thead>
+    <tbody>
+      <tr><th>Who, when</th><td>Kenneth Iverson, 1960s</td><td>Arthur Whitney, 1990s</td><td>Benjamin, December 2026</td></tr>
+      <tr><th>Alphabet</th><td>its own symbols: <code>⍳ ⍴ ⌽</code></td><td>plain ASCII</td><td>plain ASCII</td></tr>
+      <tr><th>One symbol is</th><td>an operation on a whole array</td><td>the same</td><td>one AUM command</td></tr>
+      <tr><th>Two meanings, by argument count</th><td>yes</td><td>yes</td><td>5 of 19 symbols</td></tr>
+      <tr><th>Modifiers</th><td>operators: <code>+/</code> sums a list</td><td>adverbs: <code>+/</code> sums a list</td><td>adverbs: <code>&gt;/</code> repeats MORE until nothing changes</td></tr>
+      <tr><th>Reading order</th><td>right to left</td><td>right to left</td><td>left to right</td></tr>
+      <tr><th>Data</th><td>arrays of any shape</td><td>lists, dictionaries, tables</td><td>none</td></tr>
+      <tr><th>Sum of 1 to 10</th><td><code>+/⍳10</code></td><td><code>+/1+!10</code></td><td>not possible</td></tr>
+    </tbody>
+  </table></div>
+  <p class="punch">am has K's notation <em>without K's arrays.</em></p>
 </section>
 
 <section class="section" id="origins">

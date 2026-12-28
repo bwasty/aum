@@ -713,16 +713,29 @@ def skill_cmd(rest=""):
     return "OK", page_more(first, more)
 
 
+def version_cmd(rest="", word="version"):
+    """version: the installed skill's version, from the VERSION file next to aum.py."""
+    p = os.path.join(HERE, "VERSION")
+    try:
+        with open(p, encoding="utf-8") as f:
+            v = f.read().strip()
+    except OSError:
+        v = ""
+    return ("OK", f"OK · {word} · {v}") if v else ("FAIL", f"FAIL · {word} · no VERSION file in {HERE}")
+
+
 def am_cmd(rest):
     """am: the K-inspired dense core. am expand LINE | am prims | am cheat | am help"""
     args = rest.strip().split() if rest.strip() else []
     return am.run_command(args)
 
 
-AUM_WORDS = {"summary": summary, "SUMMARY": summary, "def": define, "DEF": define, "HUD": hud_cmd, "hud": hud_cmd, "SKILL": skill_cmd, "skill": skill_cmd, "am": am_cmd, "AM": am_cmd}
+AUM_WORDS = {"summary": summary, "SUMMARY": summary, "def": define, "DEF": define, "HUD": hud_cmd, "hud": hud_cmd, "SKILL": skill_cmd, "skill": skill_cmd, "am": am_cmd, "AM": am_cmd,
+             "version": version_cmd, "VERSION": lambda rest="": version_cmd(rest, "VERSION")}
 AUM_HELP = {"summary": "one screen: spec-v4, grammar, dictionary, glossary, TOP PRIO tasks (first line = summary)",
             "def": "def WORD: WORD in words.md (verbatim), grammar.md, primary dictionary; labelled by tier",
             "SKILL": "describe-mode: one screen of the active AUM rules, rest via MORE",
+            "version": "the installed skill version, from aum/VERSION (aum version or aum VERSION)",
             "HUD": "the one-line summary above the prompt; HUD on / HUD off (REPL)",
             "am": "K-inspired dense core: am expand LINE shows AU/M form; am prims lists primitives; am cheat shows cheat sheet",
             "C": "close: show this session's output window, then close",

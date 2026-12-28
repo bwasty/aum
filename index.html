@@ -27,7 +27,7 @@
 </head>
 <body>
 <header><div class="nav"><a class="brand" href="#">AUM</a>
-<nav class="links"><a href="#chain">The chain</a><a href="#layers">Layers</a><a href="#paths">Where you use it</a><a href="#install">Install</a><a href="https://github.com/bwasty/aum">GitHub</a></nav></div></header>
+<nav class="links"><a href="#chain">The chain</a><a href="#layers">Layers</a><a href="#origins">Origins</a><a href="#paths">Where you use it</a><a href="#install">Install</a><a href="https://github.com/bwasty/aum">GitHub</a></nav></div></header>
 <main>
 
 <section class="hero">
@@ -109,6 +109,30 @@ OK · forest · 1 word · 4 branches · 0 void</pre></article>
     <article class="layer"><span class="tag proto">prototype</span><h3>Local model (experiment)</h3>
       <p>A small local model (2B, via Ollama) for the gap between the CLI and the big agent: typos and near-miss words. Measured at about 10× the direct path and exact on simple shortcuts; not wired into the release.</p>
       <pre>direct ~40 ms · local model ~400 ms</pre></article>
+  </div>
+</section>
+
+<section class="section" id="origins">
+  <div class="kicker">Origins</div>
+  <h2>Four old ideas behind it</h2>
+  <p class="lede">You need none of them to use AUM. They explain why it looks the way it does.</p>
+  <div class="layers">
+    <article class="layer"><h3><a href="https://en.wikipedia.org/wiki/Lisp_(programming_language)" style="color:inherit">Lisp</a> <small>1958</small></h3>
+      <p>Lisp writes programs and data the same way: lists in parentheses. A program is something another program can read, change and run. Hence the old joke: “Any sufficiently complicated C or Fortran program contains an ad hoc, informally-specified, bug-ridden, slow implementation of half of Common Lisp” (Philip Greenspun).</p>
+      <pre>(+ 1 2)   ; a list, and also the sum 3</pre>
+      <p><b>In AUM:</b> the rules are one Lisp list, so an agent reads them as data, not as prose.</p></article>
+    <article class="layer"><h3><a href="https://www.gnu.org/software/emacs/" style="color:inherit">Emacs</a> <small>1976</small></h3>
+      <p>A text editor that is really a small Lisp computer. Every key runs a named command, you can call any command by its name, and you write new ones while you work. People run mail, calendars and to-do lists in it.</p>
+      <pre>M-x comment-dwim   ; "do what I mean"</pre>
+      <p><b>In AUM:</b> everything is a short named command, and a few words count as intent: DWIM, do what I mean.</p></article>
+    <article class="layer"><h3><a href="https://factorcode.org/" style="color:inherit">Factor</a> <small>2003</small></h3>
+      <p>A <i>concatenative</i> language. Picture a stack of plates: numbers go on top, and each word takes what it needs from the top and puts its result back. A program is just words in a row, so joining two programs means joining two lines of text.</p>
+      <pre>2 3 + 4 *   ; 2 3 → 5, then 5 4 → 20</pre>
+      <p><b>In AUM:</b> your messages are read the same way, word after word. <code>d</code> is Factor's <code>drop</code>: it takes back your last word and undoes it. Private and public word lists come from Factor too.</p></article>
+    <article class="layer"><h3><a href="https://en.wikipedia.org/wiki/P%C4%81%E1%B9%87ini" style="color:inherit">Sanskrit</a> <small>~400 BCE</small></h3>
+      <p>Pāṇini described the whole language in about 4,000 short rules. Words are built from roots and endings, one rewrite step at a time, and a few rules say how to apply the others. To stay short, a rule leaves out what the rules before it already said; the reader carries it forward. In 1967 a computer scientist proposed naming BNF, the standard way to write down a programming language's syntax, “Pāṇini-Backus Form”.</p>
+      <pre>bhū + a + ti → bhavati   ; "is, becomes"</pre>
+      <p><b>In AUM:</b> the syntax is written in EBNF, and the name: A-U-M is the syllable Om, whose last sound fades into silence.</p></article>
   </div>
 </section>
 

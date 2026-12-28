@@ -16,6 +16,7 @@ PYTHONPYCACHEPREFIX=$(mktemp -d) python3 -m py_compile "$root"/aum/*.py && ok "p
 PYTHONPYCACHEPREFIX=$(mktemp -d) python3 -I "$root/ci/test_vocab.py" 2>&1 | tail -1 | grep -q '^OK' && ok "vocabularies (ci/test_vocab.py)" || bad "vocabularies (python3 -I ci/test_vocab.py)"
 PYTHONPYCACHEPREFIX=$(mktemp -d) python3 -I "$root/ci/test_tracker.py" 2>&1 | tail -1 | grep -q '^OK' && ok "tracker fallback (ci/test_tracker.py)" || bad "tracker fallback (python3 -I ci/test_tracker.py)"
 PYTHONPYCACHEPREFIX=$(mktemp -d) python3 -I "$root/ci/test_workspaces.py" 2>&1 | tail -1 | grep -q '^OK' && ok "workspaces (ci/test_workspaces.py)" || bad "workspaces (python3 -I ci/test_workspaces.py)"
+PYTHONPYCACHEPREFIX=$(mktemp -d) python3 -I "$root/ci/test_version.py" 2>&1 | tail -1 | grep -q '^OK' && ok "version word (ci/test_version.py)" || bad "version word (python3 -I ci/test_version.py)"
 
 home=$(mktemp -d); cwd=$(mktemp -d)
 export AUM_HOME="$home/.config/aum"  # never the real private vocabulary

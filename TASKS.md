@@ -213,3 +213,7 @@ Fit to the SpaceXSI Forward Deployed Engineer listing: agents and tool-calling, 
 5. MCP: the window lists the `mcp/` server's tools and can call them.
 Brew follow-up (Claw #93): ship the macOS `aum-desk` binary alongside `aum` in the formula, or provide a cask with the desk binary on PATH. The Linux formula can keep shipping the CLI alone.
 Keep the existing palette, history, stage view. Tauri build on the Mac only. Done when Benjamin runs `aum ui`, has one agent turn with an approval, sees its trace, and runs a small eval from the window.
+
+# 25 [done 2026-12-29] The window hosts the phone app (`aum serve`)
+Benjamin: PWA for all phones, APK retired for now; "the window takes over the hosting and serves /app/ over Tailscale ... let's just resolve that immediately". Rust `aum serve [--port N]`: the Workbench's host contract (GET /app/ embedded PWA files, POST /command = `aum --json LINE`, probe page, 127.0.0.1 only, Host/Origin checks, AUM_UI_ALLOW_HOST). `aum ui` on macOS starts it in the background unless port 8765 already answers. The Python Workbench stays for the Python release. Not ported: the Workbench's own desktop page (DIFF/review UI) and `--ws` workspaces.
+

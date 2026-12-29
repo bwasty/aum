@@ -197,6 +197,13 @@ tailscale serve --bg --https=8443 8765
 
 Then open `https://<your-mac>.<tailnet>.ts.net:8443/app/` on the phone (iPhone: Share → Add to Home Screen). `AUM_UI_ALLOW_HOST` admits exactly that host:port; the server itself still binds 127.0.0.1.
 
+With the Rust build the host is `aum serve` (same contract, same port, same `AUM_UI_ALLOW_HOST`), and `aum ui` starts it in the background when it opens the window, so one command gives you the desktop window and the phone host:
+
+```sh
+AUM_UI_ALLOW_HOST=<your-mac>.<tailnet>.ts.net:8443 aum ui     # or: aum serve [--port N]
+tailscale serve --bg --https=8443 8765
+```
+
 ## Workspaces
 
 Start aum with a context, several projects at once: your private repos, an agent's workspace, a work folder. One line

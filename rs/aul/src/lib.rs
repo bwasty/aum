@@ -1,5 +1,6 @@
 //! Shared AU/M core.
 pub mod am;
+pub mod shell;
 
 pub const VERSION: &str = concat!("aum skill ", env!("CARGO_PKG_VERSION"));
 
@@ -20,3 +21,6 @@ pub fn skeleton(tool: &str, args: &[String]) -> i32 {
         }
     }
 }
+pub mod am_cli;
+pub mod board;
+pub mod core;

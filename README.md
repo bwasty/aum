@@ -105,23 +105,31 @@ ln -s ~/.claude/skills/aum/aumsh ~/.local/bin/aumsh   # the shell, optional
 
 ### From source (latest)
 
-Experimental Rust binaries (M1a; requires [Rust](https://www.rust-lang.org)).
-Install into a separate root so the working Python launchers remain untouched:
+Native Rust binaries (M2; requires [Rust](https://www.rust-lang.org)).
 
 ```sh
-cargo install --root ~/.local/aum-rs --git https://github.com/bwasty/aum.git --branch rust-m1a aum aumsh aum-am
-~/.local/aum-rs/bin/am expand ';*n'
+cargo install --git https://github.com/bwasty/aum.git aum aumsh aum-am
 ```
 
 The Cargo package `aum-am` installs the binary `am`; the other two packages and
-binaries are both named `aum` and `aumsh`. After the branch is merged, omit
-`--branch rust-m1a`. To try the Rust binaries first on your PATH, use
-`export PATH="$HOME/.local/aum-rs/bin:$PATH"` in a separate terminal.
+binaries are both named `aum` and `aumsh`. Install latest main globally.
+Test an unmerged branch in an isolated root instead of replacing that install:
 
-M1a ports the dense parser and its one-shot commands (except Python-source
-introspection via `am validate`). The REPL and shell execution are deferred to
-the shell port. `aum` and `aumsh` only support version commands for now. The
-Python skill remains the reference and the normal installation.
+```sh
+cargo install --root /tmp/aum-rs-test --git https://github.com/bwasty/aum.git --branch rust-m2 aum aumsh aum-am
+/tmp/aum-rs-test/bin/am expand ';*n'
+/tmp/aum-rs-test/bin/am
+/tmp/aum-rs-test/bin/aumsh
+```
+
+M2 implements the shared fixture-covered AUM commands, task board, dense parser
+and native REPLs. The Rust binaries never invoke Python. The Python skill is
+still the reference implementation. The Rust REPLs use standard terminal
+input and append history; tab completion and interactive history recall are
+not yet implemented. Source introspection (`am validate`), workspaces, the
+agent gate, workbench, parse forest, proposal/PR workflows and other commands
+outside the shared fixtures are not yet fully ported. Use the Python skill
+for those features until they are ported.
 
 ## Try it
 

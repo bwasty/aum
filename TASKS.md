@@ -167,3 +167,30 @@ tasks: no such spec
 ```
 Expected per the spec's case rule: lowercase `cat` is the actual bash `cat` (or the closest analog), so it should print the file; `CAT` is the higher register. Also, `tasks.md` vs `TASKS.md`: on a case-sensitive FS real cat would fail too, so decide whether the closest analog may match case-insensitively when exactly one file matches. Lowercase sibling of #3.
 Done 2026-12-27 (1.4.0): lowercase `cat` is cat (read-only, confined); exact name first, else one case-insensitive match (`.md` optional) noted `(matched TASKS.md)`, two matches FAIL with both; `CAT` stays the higher register.
+
+# 18 [DONE 2026-12-29] Approve the local harness backend allowlist
+Approved backends are Codex, Grok Build and Claude Code. Codex already uses the
+[local app-server over stdio](https://learn.chatgpt.com/docs/app-server)
+in [PR #29](https://github.com/bwasty/aum/pull/29). See #19 and #20 for the remaining adapters.
+
+Agents can implement, review and test these adapters locally without another design approval. Each adapter launches its
+official CLI as a child process. The CLI owns sign-in, credentials, billing, sandboxing and permission decisions. AUM
+shows approval requests and returns the user's answer to the originating session. Surface authentication and quota
+failures, and ask before switching backends or using paid extra usage. Keep the scope to user-driven local sessions.
+
+For each adapter, test prompt streaming, approval responses and interruption against a protocol stub. When the CLI is
+available and signed in, run one small read-only live turn. Run the existing shared fixtures, Rust tests and Clippy.
+
+# 19 [open] Add the Grok Build adapter over ACP
+Use the official [`grok agent stdio` interface](https://docs.grok.com/build/agents-window/integrations/jetbrains)
+and expose it as `aum --agent grok`. Put shared ACP handling behind the existing backend interface and use the Grok Build
+CLI's login. Done when a local prompt streams its reply and the harness can show and answer a native tool permission
+request, interrupt the turn and record the transcript. Follow #18.
+
+# 20 [later] Add the Claude Code adapter once the harness is stable
+Expose Claude Code as `aum --agent claude` using the unmodified
+[Claude Code CLI in print mode](https://code.claude.com/docs/en/headless)
+with stream JSON and its documented permission-host interface. Use the user's existing CLI sign-in for local testing.
+Done when the adapter handles streamed replies, an inline tool permission request, interruption and the session
+transcript. Follow #18 and check [Anthropic's integration terms](https://code.claude.com/docs/en/legal-and-compliance)
+before advertising subscription support in a public integration.

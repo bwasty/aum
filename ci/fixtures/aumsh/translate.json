@@ -1,0 +1,481 @@
+{
+  "tool": "aumsh",
+  "note": "aumsh -n LINE: the AUM line -> bash translation only (nothing runs); the REPL is not covered",
+  "cases": [
+    {
+      "name": "n.git_st",
+      "argv": [
+        "-n",
+        "git st"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ git status --short --branch"
+      ]
+    },
+    {
+      "name": "n.git_st_minusv",
+      "argv": [
+        "-n",
+        "git st -v"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ git status --short --branch -v"
+      ]
+    },
+    {
+      "name": "n.find_notesdottxt",
+      "argv": [
+        "-n",
+        "find notes.txt"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ find . -name .git -prune -o -name notes.txt -print"
+      ]
+    },
+    {
+      "name": "n.find",
+      "tags": [
+        "path"
+      ],
+      "argv": [
+        "-n",
+        "find"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ find"
+      ]
+    },
+    {
+      "name": "n.du",
+      "argv": [
+        "-n",
+        "du"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ du -sk ./*/ | sort -rn | head -5"
+      ]
+    },
+    {
+      "name": "n.du_src",
+      "argv": [
+        "-n",
+        "du src"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ du -sk src/*/ | sort -rn | head -5"
+      ]
+    },
+    {
+      "name": "n.LS",
+      "argv": [
+        "-n",
+        "LS"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ ls -p"
+      ]
+    },
+    {
+      "name": "n.LS_src",
+      "argv": [
+        "-n",
+        "LS src"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ ls -p src"
+      ]
+    },
+    {
+      "name": "n.ls",
+      "tags": [
+        "path"
+      ],
+      "argv": [
+        "-n",
+        "ls"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ ls"
+      ]
+    },
+    {
+      "name": "n.RG_pat",
+      "argv": [
+        "-n",
+        "RG pat"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ rg -n -i pat ."
+      ]
+    },
+    {
+      "name": "n.RG_two_words",
+      "argv": [
+        "-n",
+        "RG two words"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ rg -n -i two words ."
+      ]
+    },
+    {
+      "name": "n.STATUS",
+      "argv": [
+        "-n",
+        "STATUS"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ git status --short --branch"
+      ]
+    },
+    {
+      "name": "n.s",
+      "argv": [
+        "-n",
+        "s"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ git status --short --branch"
+      ]
+    },
+    {
+      "name": "n.TOP",
+      "argv": [
+        "-n",
+        "TOP"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ cat /proc/loadavg; free -m"
+      ]
+    },
+    {
+      "name": "n.TIME",
+      "argv": [
+        "-n",
+        "TIME"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ date"
+      ]
+    },
+    {
+      "name": "n.DF",
+      "argv": [
+        "-n",
+        "DF"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ df -h; du -sh"
+      ]
+    },
+    {
+      "name": "n.SHOW_notesdottxt",
+      "argv": [
+        "-n",
+        "SHOW notes.txt"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ cat notes.txt"
+      ]
+    },
+    {
+      "name": "n.HISTORY",
+      "argv": [
+        "-n",
+        "HISTORY"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ tail -n 20 {TMP}/state/chatsh_history"
+      ]
+    },
+    {
+      "name": "n.HISTORY_5",
+      "argv": [
+        "-n",
+        "HISTORY 5"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ tail -n 5 {TMP}/state/chatsh_history"
+      ]
+    },
+    {
+      "name": "n.WC_notesdottxt",
+      "argv": [
+        "-n",
+        "WC notes.txt"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ wc -lw notes.txt"
+      ]
+    },
+    {
+      "name": "n.TAG",
+      "argv": [
+        "-n",
+        "TAG"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ git tag -l"
+      ]
+    },
+    {
+      "name": "n.def_BLINK",
+      "argv": [
+        "-n",
+        "def BLINK"
+      ],
+      "exit": 1,
+      "stdout": [
+        "FAIL · def · aum word, no bash form (run it in aum)"
+      ]
+    },
+    {
+      "name": "n.summary",
+      "argv": [
+        "-n",
+        "summary"
+      ],
+      "exit": 1,
+      "stdout": [
+        "FAIL · summary · aum word, no bash form (run it in aum)"
+      ]
+    },
+    {
+      "name": "n.MORE",
+      "argv": [
+        "-n",
+        "MORE"
+      ],
+      "exit": 1,
+      "stdout": [
+        "FAIL · MORE · aum word, no bash form (run it in aum)"
+      ]
+    },
+    {
+      "name": "n.slasht_max",
+      "argv": [
+        "-n",
+        "/t max"
+      ],
+      "exit": 1,
+      "stdout": [
+        "FAIL · /t max · agent directive (aum), no bash form"
+      ]
+    },
+    {
+      "name": "n.SU",
+      "argv": [
+        "-n",
+        "SU"
+      ],
+      "exit": 1,
+      "stdout": [
+        "FAIL · SU · agent directive (aum), no bash form"
+      ]
+    },
+    {
+      "name": "n.echo_hi_there",
+      "argv": [
+        "-n",
+        "echo hi there"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ echo hi there"
+      ]
+    },
+    {
+      "name": "n.cd_slashtmp",
+      "argv": [
+        "-n",
+        "cd /tmp"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ cd /tmp"
+      ]
+    },
+    {
+      "name": "n.pwd",
+      "argv": [
+        "-n",
+        "pwd"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ pwd"
+      ]
+    },
+    {
+      "name": "n.export_A=1",
+      "argv": [
+        "-n",
+        "export A=1"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ export A=1"
+      ]
+    },
+    {
+      "name": "n.frobnicate",
+      "tags": [
+        "difflib"
+      ],
+      "argv": [
+        "-n",
+        "frobnicate"
+      ],
+      "exit": 1,
+      "stdout": [
+        "FAIL · aumsh: frobnicate: command not found · guess: git"
+      ]
+    },
+    {
+      "name": "n.Frobnicate",
+      "tags": [
+        "difflib"
+      ],
+      "argv": [
+        "-n",
+        "Frobnicate"
+      ],
+      "exit": 1,
+      "stdout": [
+        "FAIL · aumsh: Frobnicate: command not found · guess: git"
+      ]
+    },
+    {
+      "name": "n.rm_minusrf_build",
+      "tags": [
+        "path"
+      ],
+      "argv": [
+        "-n",
+        "rm -rf build"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ rm -rf build   [gated: type: confirm rm -rf build]"
+      ]
+    },
+    {
+      "name": "n.git_commit_minusm_x",
+      "tags": [
+        "path"
+      ],
+      "argv": [
+        "-n",
+        "git commit -m x"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ git commit -m x   [gated: type: confirm git commit -m x]"
+      ]
+    },
+    {
+      "name": "n.git_log",
+      "tags": [
+        "path"
+      ],
+      "argv": [
+        "-n",
+        "git log"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ git log"
+      ]
+    },
+    {
+      "name": "n.padded",
+      "argv": [
+        "-n",
+        "  LS  "
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ ls -p"
+      ]
+    },
+    {
+      "name": "n.split_argv",
+      "note": "argv after -n is joined with single spaces",
+      "argv": [
+        "-n",
+        "git",
+        "st"
+      ],
+      "exit": 0,
+      "stdout": [
+        "→ git status --short --branch"
+      ]
+    },
+    {
+      "name": "n.empty",
+      "argv": [
+        "-n",
+        ""
+      ],
+      "exit": 1,
+      "stdout": [
+        "FAIL · aumsh · empty line"
+      ]
+    },
+    {
+      "name": "n.missing",
+      "argv": [
+        "-n"
+      ],
+      "exit": 2,
+      "stdout": [
+        "usage: aumsh -n LINE"
+      ]
+    },
+    {
+      "name": "usage",
+      "tags": [
+        "helptext"
+      ],
+      "argv": [
+        "--bogus"
+      ],
+      "exit": 2,
+      "stdout": [
+        "aumsh: AUM line -> one visible bash line -> Enter runs it.",
+        "",
+        "  aumsh                 REPL: each line prints '→ <bash>'; Enter or '.' runs it, 'd' drops it, q quits",
+        "  aumsh -n LINE         translate only: print '→ <bash>' (or the FAIL line) and exit",
+        "  aum --sh              the same REPL",
+        "",
+        "Translation, first hit wins, deterministic (no model anywhere in this path):",
+        "  aliases (the aum_alias table) -> the Unix words (git st, find NAME, du [DIR])",
+        "  -> a lowercase word on PATH or a bash builtin: passed through as typed -> chat-shell words (LS, RG, TOP, s, ...)",
+        "  -> aum words without a bash form: FAIL, use aum -> unknown: 'command not found' + one guess (never silent).",
+        "Gated lines (rm, kill, mv, cp, git commit) never run on Enter: type 'confirm <bash>' exactly.",
+        "Exit codes of -n: 0 translated · 1 not translatable · 2 usage."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "tool": "am",
+  "note": "am with no arguments: the dense REPL on a non-terminal stdin",
+  "cases": [
+    {
+      "name": "repl.no_input",
+      "note": "no arguments: the REPL; stdin is empty, so it ends at once",
+      "tags": [
+        "repl"
+      ],
+      "argv": [],
+      "exit": 0,
+      "stdout": [
+        "{HH:MM} · reg – · dict v1 4/100 · TOP –"
+      ]
+    },
+    {
+      "name": "repl.quit",
+      "tags": [
+        "repl"
+      ],
+      "argv": [],
+      "stdin": "q\n",
+      "exit": 0,
+      "stdout": [
+        "{HH:MM} · reg – · dict v1 4/100 · TOP –"
+      ]
+    },
+    {
+      "name": "repl.blank_lines",
+      "tags": [
+        "repl"
+      ],
+      "argv": [],
+      "stdin": "\n   \n\nq\n",
+      "exit": 0,
+      "stdout": [
+        "{HH:MM} · reg – · dict v1 4/100 · TOP –"
+      ]
+    },
+    {
+      "name": "repl.error",
+      "tags": [
+        "repl"
+      ],
+      "argv": [],
+      "stdin": "x\nq\n",
+      "exit": 0,
+      "stdout": [
+        "{HH:MM} · reg – · dict v1 4/100 · TOP –",
+        "FAIL · am · FAIL at position 0: unexpected argument 'x' (no preceding primitive)"
+      ]
+    },
+    {
+      "name": "repl.error_then_eof",
+      "tags": [
+        "repl"
+      ],
+      "argv": [],
+      "stdin": "+\n;s/\n",
+      "exit": 0,
+      "stdout": [
+        "{HH:MM} · reg – · dict v1 4/100 · TOP –",
+        "FAIL · am · FAIL at position 0: primitive '+' has no monadic form (argument required)",
+        "FAIL · am · FAIL at position 0: unexpected argument ';s' (no preceding primitive)"
+      ]
+    },
+    {
+      "name": "repl.status",
+      "note": "every line is dense; the expansion runs in the aum shell",
+      "tags": [
+        "repl",
+        "aum",
+        "git"
+      ],
+      "argv": [],
+      "stdin": "s\nq\n",
+      "home": "repo",
+      "git": "commit",
+      "exit": 0,
+      "stdout": [
+        "{HH:MM} · reg – · dict v1 4/100 · TOP –",
+        "→ STATUS",
+        "OK · STATUS",
+        "## main"
+      ]
+    },
+    {
+      "name": "repl.escape",
+      "note": "a leading backslash: a plain AUM line",
+      "tags": [
+        "repl",
+        "aum"
+      ],
+      "argv": [],
+      "stdin": "\\version\nq\n",
+      "exit": 0,
+      "stdout": [
+        "{HH:MM} · reg – · dict v1 4/100 · TOP –",
+        "OK · version · aum skill 1.5.0"
+      ]
+    },
+    {
+      "name": "repl.lines_after_q",
+      "tags": [
+        "repl"
+      ],
+      "argv": [],
+      "stdin": "q\nx\n",
+      "exit": 0,
+      "stdout": [
+        "{HH:MM} · reg – · dict v1 4/100 · TOP –"
+      ]
+    }
+  ]
+}

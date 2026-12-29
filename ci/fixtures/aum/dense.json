@@ -1,0 +1,191 @@
+{
+  "tool": "aum",
+  "note": "am inside aum: ;LINE runs dense mode, aum am ... the am subcommands",
+  "cases": [
+    {
+      "name": "dense.status",
+      "tags": [
+        "git"
+      ],
+      "argv": [
+        ";s"
+      ],
+      "home": "repo",
+      "git": "commit",
+      "exit": 0,
+      "stdout": [
+        "am · ;s → STATUS",
+        "OK · STATUS",
+        "## main"
+      ]
+    },
+    {
+      "name": "dense.top_next",
+      "argv": [
+        ";*n"
+      ],
+      "exit": 0,
+      "stdout": [
+        "am · ;*n → TOP NEXT",
+        "PARTIAL · TOP · no TASKS.md here (agent: ask the tracker for my open tickets, most important first)",
+        "PARTIAL · NEXT · no TASKS.md here (agent: ask the tracker for my open tickets, most important first)"
+      ]
+    },
+    {
+      "name": "dense.top_next_board",
+      "argv": [
+        ";*n"
+      ],
+      "home": "board",
+      "exit": 0,
+      "stdout": [
+        "am · ;*n → TOP NEXT",
+        "OK · TOP",
+        "#7 TOP PRIO Repaint the hallway",
+        "… (+6 lines · MORE)",
+        "OK · NEXT",
+        "#7 · next · TOP PRIO Repaint the hallway",
+        "⏎ .",
+        "… (+6 · MORE)"
+      ]
+    },
+    {
+      "name": "dense.fold_more",
+      "argv": [
+        ";>/"
+      ],
+      "exit": 0,
+      "stdout": [
+        "am · ;>/ → MORE /fold (until fixed point, max 20)",
+        "MORE /fold (2 iterations)",
+        "PARTIAL · MORE",
+        "nothing more"
+      ]
+    },
+    {
+      "name": "dense.error",
+      "argv": [
+        ";x"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am · FAIL at position 0: unexpected argument 'x' (no preceding primitive)"
+      ]
+    },
+    {
+      "name": "dense.escape",
+      "argv": [
+        ";;literal"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · ;literal · not found"
+      ]
+    },
+    {
+      "name": "dense.def",
+      "argv": [
+        ";?BLINK"
+      ],
+      "exit": 0,
+      "stdout": [
+        "am · ;?BLINK → def BLINK",
+        "OK · def BLINK · 4 hits (words.md 1 · grammar.md 2 · dictionary 1)",
+        "",
+        "words.md:6 · public · resolve 3",
+        "**BLINK** show the newest line of the log once, then stop.",
+        "… (+8 lines · MORE)"
+      ]
+    },
+    {
+      "name": "dense.summary",
+      "argv": [
+        ";#"
+      ],
+      "exit": 0,
+      "stdout": [
+        "am · ;# → summary",
+        "OK · aum · spec-v4 9.9.0 · grammar 9.9.1 · dict v1 4 · TOP PRIO 0",
+        "TOP         no TASKS.md here (ask the tracker)",
+        "… (+6 lines · MORE)"
+      ]
+    },
+    {
+      "name": "am.expand",
+      "argv": [
+        "am",
+        "expand",
+        ";s"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";s",
+        "→ STATUS"
+      ]
+    },
+    {
+      "name": "am.prims",
+      "argv": [
+        "am",
+        "prims"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am prims",
+        "| Prim | Monadic | Dyadic | Source |",
+        "|------|---------|--------|--------|",
+        "| `#` | `summary` | `—` | aum |",
+        "| `@` | `HUD` | `HUD X` | aum |",
+        "| `!` | `SHOW` | `SHOW X` | chatsh |",
+        "| `*` | `TOP` | `—` | chatsh |",
+        "| `+` | `—` | `a: X` | chatsh |",
+        "| `>` | `MORE` | `—` | chatsh |",
+        "| `d` | `DIFF` | `DIFF X` | chatsh |",
+        "| `f` | `DF` | `—` | chatsh |",
+        "| `g` | `—` | `RG X` | chatsh |",
+        "| `l` | `LS` | `LS X` | chatsh |",
+        "| `n` | `NEXT` | `—` | chatsh |",
+        "| `p` | `PS` | `—` | chatsh |",
+        "| `s` | `STATUS` | `—` | chatsh |",
+        "| `t` | `TOP` | `—` | chatsh |",
+        "| `?` | `HELP` | `def X` | chatsh+aum |",
+        "| `-` | `d` | `—` | grammar |",
+        "| `.` | `.` | `—` | grammar |",
+        "| `:` | `::` | `—` | grammar |",
+        "| `q` | `q` | `—` | grammar |",
+        "",
+        "**Adverbs** (postfix after primitive):",
+        "| Adverb | Name | Meaning |",
+        "|--------|------|---------|",
+        "| `/` | fold | repeat until fixed point (max 20) |",
+        "| `\\` | backtrack | **reserved** (TASKS #16) |"
+      ]
+    },
+    {
+      "name": "am.unknown",
+      "argv": [
+        "am",
+        "frob"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am frob · unknown subcommand (expand | prims | cheat | validate | test | help)"
+      ]
+    },
+    {
+      "name": "AM.expand",
+      "argv": [
+        "AM",
+        "expand",
+        ";*n"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";*n",
+        "→ TOP NEXT"
+      ]
+    }
+  ]
+}

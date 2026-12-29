@@ -18,6 +18,9 @@ PYTHONPYCACHEPREFIX=$(mktemp -d) python3 -I "$root/ci/test_tracker.py" 2>&1 | ta
 PYTHONPYCACHEPREFIX=$(mktemp -d) python3 -I "$root/ci/test_tasks_view.py" 2>&1 | tail -1 | grep -q '^OK' && ok "tasks view (ci/test_tasks_view.py)" || bad "tasks view (python3 -I ci/test_tasks_view.py)"
 PYTHONPYCACHEPREFIX=$(mktemp -d) python3 -I "$root/ci/test_workspaces.py" 2>&1 | tail -1 | grep -q '^OK' && ok "workspaces (ci/test_workspaces.py)" || bad "workspaces (python3 -I ci/test_workspaces.py)"
 PYTHONPYCACHEPREFIX=$(mktemp -d) python3 -I "$root/ci/test_version.py" 2>&1 | tail -1 | grep -q '^OK' && ok "version word (ci/test_version.py)" || bad "version word (python3 -I ci/test_version.py)"
+# The shared, language-independent fixtures (ci/fixtures/README.md) against the Python reference
+fx=$(python3 -I -B "$root/ci/run_fixtures.py" 2>&1 | tail -1)
+case "$fx" in "OK · fixtures · "*) ok "$fx" ;; *) bad "shared fixtures · $fx (python3 -I ci/run_fixtures.py)" ;; esac
 
 home=$(mktemp -d); cwd=$(mktemp -d)
 export AUM_HOME="$home/.config/aum"  # never the real private vocabulary

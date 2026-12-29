@@ -1,0 +1,242 @@
+{
+  "tool": "am",
+  "note": "am's subcommands besides expand",
+  "cases": [
+    {
+      "name": "prims",
+      "argv": [
+        "prims"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am prims",
+        "| Prim | Monadic | Dyadic | Source |",
+        "|------|---------|--------|--------|",
+        "| `#` | `summary` | `—` | aum |",
+        "| `@` | `HUD` | `HUD X` | aum |",
+        "| `!` | `SHOW` | `SHOW X` | chatsh |",
+        "| `*` | `TOP` | `—` | chatsh |",
+        "| `+` | `—` | `a: X` | chatsh |",
+        "| `>` | `MORE` | `—` | chatsh |",
+        "| `d` | `DIFF` | `DIFF X` | chatsh |",
+        "| `f` | `DF` | `—` | chatsh |",
+        "| `g` | `—` | `RG X` | chatsh |",
+        "| `l` | `LS` | `LS X` | chatsh |",
+        "| `n` | `NEXT` | `—` | chatsh |",
+        "| `p` | `PS` | `—` | chatsh |",
+        "| `s` | `STATUS` | `—` | chatsh |",
+        "| `t` | `TOP` | `—` | chatsh |",
+        "| `?` | `HELP` | `def X` | chatsh+aum |",
+        "| `-` | `d` | `—` | grammar |",
+        "| `.` | `.` | `—` | grammar |",
+        "| `:` | `::` | `—` | grammar |",
+        "| `q` | `q` | `—` | grammar |",
+        "",
+        "**Adverbs** (postfix after primitive):",
+        "| Adverb | Name | Meaning |",
+        "|--------|------|---------|",
+        "| `/` | fold | repeat until fixed point (max 20) |",
+        "| `\\` | backtrack | **reserved** (TASKS #16) |"
+      ]
+    },
+    {
+      "name": "prims.extra_args",
+      "note": "arguments after a subcommand that takes none are ignored",
+      "argv": [
+        "prims",
+        "extra"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am prims",
+        "| Prim | Monadic | Dyadic | Source |",
+        "|------|---------|--------|--------|",
+        "| `#` | `summary` | `—` | aum |",
+        "| `@` | `HUD` | `HUD X` | aum |",
+        "| `!` | `SHOW` | `SHOW X` | chatsh |",
+        "| `*` | `TOP` | `—` | chatsh |",
+        "| `+` | `—` | `a: X` | chatsh |",
+        "| `>` | `MORE` | `—` | chatsh |",
+        "| `d` | `DIFF` | `DIFF X` | chatsh |",
+        "| `f` | `DF` | `—` | chatsh |",
+        "| `g` | `—` | `RG X` | chatsh |",
+        "| `l` | `LS` | `LS X` | chatsh |",
+        "| `n` | `NEXT` | `—` | chatsh |",
+        "| `p` | `PS` | `—` | chatsh |",
+        "| `s` | `STATUS` | `—` | chatsh |",
+        "| `t` | `TOP` | `—` | chatsh |",
+        "| `?` | `HELP` | `def X` | chatsh+aum |",
+        "| `-` | `d` | `—` | grammar |",
+        "| `.` | `.` | `—` | grammar |",
+        "| `:` | `::` | `—` | grammar |",
+        "| `q` | `q` | `—` | grammar |",
+        "",
+        "**Adverbs** (postfix after primitive):",
+        "| Adverb | Name | Meaning |",
+        "|--------|------|---------|",
+        "| `/` | fold | repeat until fixed point (max 20) |",
+        "| `\\` | backtrack | **reserved** (TASKS #16) |"
+      ]
+    },
+    {
+      "name": "cheat",
+      "argv": [
+        "cheat"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am cheat",
+        "am cheat sheet",
+        "─────────────",
+        "Approval   .   approve           Flow    > MORE   * TOP   n NEXT",
+        "Stack      - drop   + add        Query   ? def/HELP   ! SHOW",
+        "Shell      l LS   g RG   s STATUS        AUM     # summary   @ HUD",
+        "Git        d DIFF                        Exit    q quit",
+        "Tasks      t TOP (tasks)         Load    p PS   f DF   (top: load)",
+        "",
+        "Adverb: >/ or n/ = fold (repeat until fixed point, max 20)",
+        "        \\ = backtrack (reserved, TASKS #16)",
+        "Comment: // to end of line     Escape: ;; at start = literal ;",
+        "REPL: am (no args) = dense mode, \\cmd = plain AUM, q = quit",
+        ""
+      ]
+    },
+    {
+      "name": "help",
+      "argv": [
+        "help"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am help",
+        "am: AUM Minimal — K-inspired dense core for AUM.",
+        "",
+        "Each primitive is a single ASCII character that expands mechanically to an existing AU/M word.",
+        "Entry: a line starting with ';' is in dense mode. ';;' at line start = literal ';' (not dense).",
+        "",
+        "Usage:",
+        "  am expand LINE   show the AU/M expansion (no execution)",
+        "  am prims         print the primitive table",
+        "  am validate      check that all expansion targets exist in their sources",
+        "  ;LINE            (via aum shell) run LINE in dense mode"
+      ]
+    },
+    {
+      "name": "HELP",
+      "argv": [
+        "HELP"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am help",
+        "am: AUM Minimal — K-inspired dense core for AUM.",
+        "",
+        "Each primitive is a single ASCII character that expands mechanically to an existing AU/M word.",
+        "Entry: a line starting with ';' is in dense mode. ';;' at line start = literal ';' (not dense).",
+        "",
+        "Usage:",
+        "  am expand LINE   show the AU/M expansion (no execution)",
+        "  am prims         print the primitive table",
+        "  am validate      check that all expansion targets exist in their sources",
+        "  ;LINE            (via aum shell) run LINE in dense mode"
+      ]
+    },
+    {
+      "name": "test",
+      "argv": [
+        "test"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am test · 33/33 passed",
+        "OK   ;s → STATUS",
+        "OK   ;?foo → def foo",
+        "OK   ;g pat → RG pat",
+        "OK   ;!spec → SHOW spec",
+        "OK   ;. → .",
+        "OK   ;- → d",
+        "OK   ;> → MORE",
+        "OK   ;# → summary",
+        "OK   ;l → LS",
+        "OK   ;l aum → LS aum",
+        "OK   ;q → q",
+        "OK   ;t → TOP",
+        "OK   ;p → PS",
+        "OK   ;f → DF",
+        "OK   ;n → NEXT",
+        "OK   ;* → TOP",
+        "OK   ;+item → a:item",
+        "OK   ;@ → HUD",
+        "OK   ;*n → TOP NEXT",
+        "OK   ;s> → STATUS MORE",
+        "OK   ;sn → STATUS NEXT",
+        "OK   ;l> → LS MORE",
+        "OK   ;*> → TOP MORE",
+        "OK   ;.- → . d",
+        "OK   ;>/ → MORE /fold (until fixed point, max 20)",
+        "OK   ;n/ → NEXT /fold (until fixed point, max 20)",
+        "OK   ;s> // status then more → STATUS MORE  // status then more",
+        "OK   ;# // just a summary → summary  // just a summary",
+        "OK   ;;foo is NOT an am-line (literal escape)",
+        "OK   ;foo IS an am-line",
+        "OK   ;;foo unescapes to ;foo",
+        "OK   ;n\\ FAILs (backtrack reserved)",
+        "OK   ;?foo/ FAILs (? not iterable)"
+      ]
+    },
+    {
+      "name": "validate",
+      "note": "checks the targets against grammar.md, words.md, chatsh.py and aum.py next to am.py (the reference's sources)",
+      "tags": [
+        "introspection"
+      ],
+      "argv": [
+        "validate"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am validate",
+        "OK   '!' → SHOW (found in chatsh)",
+        "OK   '#' → summary (found in aum)",
+        "OK   '*' → TOP (found in chatsh)",
+        "OK   '+' → ADD (found in chatsh)",
+        "OK   '-' → d (found in grammar)",
+        "OK   '.' → . (found in grammar)",
+        "OK   ':' → :: (found in grammar)",
+        "OK   '>' → MORE (found in chatsh)",
+        "OK   '?' → HELP (found in chatsh+aum)",
+        "OK   '?' → def (found in chatsh+aum)",
+        "OK   '@' → HUD (found in aum)",
+        "OK   'd' → DIFF (found in chatsh)",
+        "OK   'f' → DF (found in chatsh)",
+        "OK   'g' → RG (found in chatsh)",
+        "OK   'l' → LS (found in chatsh)",
+        "OK   'n' → NEXT (found in chatsh)",
+        "OK   'p' → PS (found in chatsh)",
+        "OK   'q' → q (found in grammar)",
+        "OK   's' → STATUS (found in chatsh)",
+        "OK   't' → TOP (found in chatsh)"
+      ]
+    },
+    {
+      "name": "unknown",
+      "argv": [
+        "frobnicate"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am frobnicate · unknown subcommand (expand | prims | cheat | validate | test | help)"
+      ]
+    },
+    {
+      "name": "unknown.empty_word",
+      "argv": [
+        ""
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am  · unknown subcommand (expand | prims | cheat | validate | test | help)"
+      ]
+    }
+  ]
+}

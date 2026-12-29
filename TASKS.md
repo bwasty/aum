@@ -201,6 +201,14 @@ From Sage's list (claw mailbox 2026-12-29-1925): 1 MCP server (TypeScript), 2 ev
 # 22 [open] MCP approvals must reach the human
 `aum_approve` currently accepts a confirmation string from the model and executes nothing. Route approvals through MCP elicitation (or rely on the client's tool-permission prompt) so `.`/`..`/`...` and "confirm in words" come from the person. Then make approved actions actually run.
 
-# 23 [decision: Benjamin] desk (#37) vs aum ui (#34)
-Two desktop windows now exist: desk (Tauri 2 + Vite, one-shot AUM commands via aul, palette/history/approval buttons) and aum ui S1 (#34, Wry/Tao inside the `aum` binary, the agent harness). #99's grooming chose one window opened by `aum ui`, no separate app bundle. Alethe's recommendation: keep #34 as the window, move desk's palette, history and approval buttons into it as S2 work, and keep `desk/` as a reference prototype until then.
+# 23 [decided 2026-12-29] One Tauri window, opened by `aum ui`
+Benjamin: "for now i want one tauri window triggered by aum ui that is most fitting to the xAI job requirements" (#23 desk vs aum ui: "dunno, don't care"). So: `desk/` (Tauri 2 + TypeScript, Rust core via aul) becomes the `aum ui` window; PR #34 (Wry/Tao) stays open as reference, unmerged. Work: #24.
 
+# 24 [open] `aum ui` = the desk window as an agent workbench (FDE fit)
+Fit to the SpaceXSI Forward Deployed Engineer listing: agents and tool-calling, approvals, evals, tracing, MCP, TypeScript, production quality.
+1. `aum ui` launches the desk app (binary on PATH or a `ui` feature); Linux/container: "not built with ui".
+2. Harness pane: the #97 session engine (Codex app-server over stdio) in the window: streamed replies, inline tool calls with approve/decline (`.` `..` `...` buttons), interrupt, sessions as JSONL.
+3. Trace pane: per turn latency, tokens, tool calls, approvals; export a run as JSON.
+4. Evals pane: run `evals/` cases with `claude-cli`/`codex-cli`, show pass rate, safety violations, p50/p95.
+5. MCP: the window lists the `mcp/` server's tools and can call them.
+Keep the existing palette, history, stage view. Tauri build on the Mac only. Done when Benjamin runs `aum ui`, has one agent turn with an approval, sees its trace, and runs a small eval from the window.

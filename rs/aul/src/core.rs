@@ -2,7 +2,7 @@ use crate::{am, board, shell, VERSION};
 use std::{
     env, fs,
     io::{self, IsTerminal, Write},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::Command,
 };
 
@@ -552,16 +552,34 @@ fn define(w: &str) -> String {
 }
 const BOARD_HINT: &str =
     "no TASKS.md here (agent: ask the tracker for my open tickets, most important first)";
+/// Render the session's ranked board without changing the state of MORE.
+pub fn tasks_preview(cwd: &Path) -> String {
+    let path = env::var_os("AUM_TASKS")
+        .map(|path| cwd.join(path))
+        .or_else(|| {
+            let project = cwd
+                .ancestors()
+                .find(|dir| dir.join(".git").exists())
+                .unwrap_or(cwd);
+            cwd.ancestors()
+                .take_while(|dir| dir.starts_with(project))
+                .map(|dir| dir.join("TASKS.md"))
+                .find(|path| path.is_file())
+        });
+    let Some(path) = path else {
+        return "No TASKS.md in this directory or project.".into();
+    };
+    match fs::read_to_string(&path) {
+        Ok(text) => ranked_tasks(&board::parse(&text), false),
+        Err(error) => format!("Could not read {}: {error}", board::shown(&path)),
+    }
+}
+
 fn tasks(s: &str) -> String {
-    tasks_view(s, true, true)
+    tasks_view(s, true)
 }
 
-/// Render the ranked board without changing the state of MORE.
-pub fn tasks_preview() -> String {
-    tasks_view("tasks", false, false)
-}
-
-fn tasks_view(s: &str, watch: bool, paginate: bool) -> String {
+fn tasks_view(s: &str, watch: bool) -> String {
     if matches!(s, "tasks starter" | "TASKS starter") {
         let t = read("TASKS.starter.md");
         let text = if t.is_empty() {
@@ -669,7 +687,11 @@ fn tasks_view(s: &str, watch: bool, paginate: bool) -> String {
     if !args.is_empty() {
         return format!("FAIL · {s} · TASKS [#N | --watch [SECONDS] | --raw | starter]");
     }
-    let rows = board::ranked(&t);
+    ranked_tasks(&t, true)
+}
+
+fn ranked_tasks(tickets: &[board::Ticket], paginate: bool) -> String {
+    let rows = board::ranked(tickets);
     let cols = env::var("COLUMNS")
         .ok()
         .and_then(|x| x.parse().ok())
@@ -936,7 +958,7 @@ fn dispatch_with(line: &str, local: bool) -> String {
         )
         || (matches!(w, "show" | "SHOW") && arg.starts_with('#'))
     {
-        return tasks_view(line, !local, true);
+        return tasks_view(line, !local);
     }
     match w {
         "version" | "VERSION" => format!("OK · {w} · {VERSION}"),

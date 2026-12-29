@@ -104,7 +104,7 @@ impl Session {
     }
 
     fn refresh_tasks(&mut self) {
-        self.tasks = aul::core::tasks_preview();
+        self.tasks = aul::core::tasks_preview(&self.cwd);
     }
 
     fn submit(&mut self, line: String) -> io::Result<()> {

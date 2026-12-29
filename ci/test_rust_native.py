@@ -63,6 +63,10 @@ def check_pty(env, tool, keys, expected, recalled, *args):
 
 def check_harness(env, home, project):
     """Drive the TUI against a deterministic Codex protocol stub."""
+    (home / "TASKS.md").write_text("# 999 [open] Global board probe\n")
+    (project / ".git").touch()
+    launch_dir = project / "nested"
+    launch_dir.mkdir()
     stub = home / "codex"
     stub.write_text("""#!/usr/bin/env python3
 import json
@@ -99,7 +103,7 @@ for line in sys.stdin:
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 120, 0, 0))
     original = termios.tcgetattr(slave)
-    proc = subprocess.Popen([BIN / "aum"], cwd=project, stdin=slave, stdout=slave,
+    proc = subprocess.Popen([BIN / "aum"], cwd=launch_dir, stdin=slave, stdout=slave,
                             stderr=slave, env=env)
     data = b""
 
@@ -114,6 +118,7 @@ for line in sys.stdin:
     try:
         wait_for(b"Conversation")
         wait_for(b"#1")
+        assert b"#999" not in data
         os.write(master, b";s\r")
         wait_for(b"STATUS")
         os.write(master, b"Please test the approval.\r")

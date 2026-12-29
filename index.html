@@ -224,7 +224,10 @@ OK · forest · 1 word · 4 branches · 0 void</pre></article>
   <div class="layer"><pre>mkdir -p ~/.claude/skills
 curl -fsSL -o /tmp/aum-skill.zip https://github.com/bwasty/aum/releases/latest/download/aum-skill.zip
 unzip -q /tmp/aum-skill.zip -d ~/.claude/skills
-ln -s ~/.claude/skills/aum/aum ~/.local/bin/aum   # optional: the terminal</pre>
+ln -s ~/.claude/skills/aum/aum ~/.local/bin/aum   # optional: the terminal
+
+# optional, native Rust build (harness, aum serve, aumsh, am):
+cargo install --locked --git https://github.com/bwasty/aum.git --tag v1.5.0 aum aumsh aum-am</pre>
   <p>For Codex use <code>~/.codex/skills</code>. Then start a new chat and type <code>aum</code>. <a href="https://github.com/bwasty/aum#readme" style="color:var(--accent)">README</a> · <a href="https://github.com/bwasty/aum/releases" style="color:var(--accent)">releases</a> · 0BSD.</p></div>
 </section>
 

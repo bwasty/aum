@@ -286,6 +286,7 @@ $ aum pr SHIP
 - [Shared test fixtures](ci/fixtures/README.md): language-independent cases (input → exit code and output) that any
   implementation of `am`, `aum` and `aumsh` runs with `python3 -I ci/run_fixtures.py --tool am --impl "<command>"`
 - [AUM desk](desk/README.md): prototype Tauri 2 desktop app (TypeScript + Vite frontend, reuses the Rust `aul` library)
+- [Evaluation harness](evals/README.md): prototype TypeScript harness for testing LLM interpretation of AUM commands
 
 Updating replaces the files in `aum-data/`. If you edited `words.md` there, save a copy first. Words you defined with
 `WORD -> meaning` are in your private home (`~/.config/aum/`) and stay. An older `aum-data/local/words.md` is moved

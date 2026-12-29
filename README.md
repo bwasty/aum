@@ -46,7 +46,7 @@ through the tool it already has. aum itself never talks to the tracker and holds
 
 ```
 $ aum tasks                  # every open ticket in TASKS.md, most urgent first
-OK · tasks · 6 not done · DOING 1 · TOP 1 · NEXT 1 · WAITING 1 · NEW 1 · LATER 1
+OK · TASKS · 6 NOT DONE · DOING 1 · TOP 1 · NEXT 1 · WAITING 1 · NEW 1 · LATER 1
 DOING   #12   Dark mode toggle in settings
 TOP     #14   TOP PRIO Flaky upload test
 NEXT    #15   Export as CSV

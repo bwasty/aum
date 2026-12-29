@@ -1,6 +1,6 @@
 # AUM grammar: surface syntax + rules
 
-Version: 1.4.1
+Version: 1.5.0
 Status: starter
 
 ## Surface syntax (EBNF, W3C notation)
@@ -64,6 +64,13 @@ One top-level form per rule. Add your own forms; `;his` after a form marks it as
   (^ PICK)                                  ; pick the item above: keep it, make it current
   (stronger-than "." )                      ; "." approves, "^" selects
   (d drop-last-item reversible))
+
+ (TASKS                                     ; the board ranked, one line per open ticket (words.md: TASKS)
+  (tiers DOING TOP NEXT WAITING NEW LATER)  ; from the [STATE], else State:, else the title
+  (earliest-keyword wins)                   ; "WAITING: next visit" = WAITING
+  ("TOP PRIO" TOP)                          ; in the heading, unless DOING
+  ("#N" ticket-verbatim) (show "#N")        ; SHOW <spec> stays the spec view
+  (--watch seconds) (--raw whole-file))
 
  (approve
   ("." 1) (".." 2) ("..." 3)               ; single / double / triple approval

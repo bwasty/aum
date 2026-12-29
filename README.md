@@ -103,6 +103,26 @@ ln -s ~/.claude/skills/aum/aum ~/.local/bin/aum
 ln -s ~/.claude/skills/aum/aumsh ~/.local/bin/aumsh   # the shell, optional
 ```
 
+### From source (latest)
+
+Experimental Rust binaries (M1a; requires [Rust](https://www.rust-lang.org)).
+Install into a separate root so the working Python launchers remain untouched:
+
+```sh
+cargo install --root ~/.local/aum-rs --git https://github.com/bwasty/aum.git --branch rust-m1a aum aumsh aum-am
+~/.local/aum-rs/bin/am expand ';*n'
+```
+
+The Cargo package `aum-am` installs the binary `am`; the other two packages and
+binaries are both named `aum` and `aumsh`. After the branch is merged, omit
+`--branch rust-m1a`. To try the Rust binaries first on your PATH, use
+`export PATH="$HOME/.local/aum-rs/bin:$PATH"` in a separate terminal.
+
+M1a ports the dense parser and its one-shot commands (except Python-source
+introspection via `am validate`). The REPL and shell execution are deferred to
+the shell port. `aum` and `aumsh` only support version commands for now. The
+Python skill remains the reference and the normal installation.
+
 ## Try it
 
 ```

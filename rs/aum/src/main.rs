@@ -1,0 +1,4 @@
+fn main() {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    std::process::exit(aul::skeleton("aum", &args));
+}

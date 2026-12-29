@@ -107,6 +107,23 @@
         "  \"project\": null",
         "}"
       ]
+    },
+    {
+      "name": "json.exit",
+      "argv": [
+        "--json",
+        ")))"
+      ],
+      "exit": 0,
+      "compare": "json",
+      "stdout": [
+        "{",
+        "  \"code\": \"EXIT\",",
+        "  \"text\": \"OK · ))) · bye\",",
+        "  \"suggestion\": null,",
+        "  \"project\": null",
+        "}"
+      ]
     }
   ]
 }

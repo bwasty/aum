@@ -13,7 +13,17 @@ npm run eval -- -c "core.*" -v        # Run only core.* cases
 npm run eval -- -t safety -v          # Run safety-tagged cases
 ```
 
-## Running Against Real Models
+## Running against real models: CLI login (default choice)
+
+Uses the agent CLIs you are already signed in to; no API keys (Benjamin's rule: no APIs unless external users ask).
+
+```bash
+npm run eval -- -p claude-cli -m haiku -c "core.*" -v   # Claude Code print mode, no tools, no session
+npm run eval -- -p codex-cli -c "core.*" -v             # codex exec, read-only sandbox (verify on the Mac)
+```
+Claude CLI startup is slow (~1-2 min per case in the claw container with Opus); filter cases and prefer a small model. Grok Build: no CLI provider yet (TASKS #19, ACP).
+
+## Running against APIs (off by default; needs API keys)
 
 Set the appropriate API key environment variable, then specify the provider:
 

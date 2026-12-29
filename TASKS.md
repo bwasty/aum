@@ -194,3 +194,13 @@ with stream JSON and its documented permission-host interface. Use the user's ex
 Done when the adapter handles streamed replies, an inline tool permission request, interruption and the session
 transcript. Follow #18 and check [Anthropic's integration terms](https://code.claude.com/docs/en/legal-and-compliance)
 before advertising subscription support in a public integration.
+
+# 21 [review 2026-12-29] FDE prototypes (#35 MCP, #36 evals, #37 desk)
+From Sage's list (claw mailbox 2026-12-29-1925): 1 MCP server (TypeScript), 2 eval harness, 3 desk (Tauri). Merged by Benjamin 18:37-18:41 without CI (CI covers Rust only; the token can't edit workflows). Alethe's review: all three build and test (MCP 25/25, evals 33/33 + 61/61 mock, desk TS 21/21; desk's Tauri build untested, needs macOS). Consolidation in PR `prototypes-consolidate`: MCP on the Rust `aum` binary (no Python), evals gain `claude-cli`/`codex-cli` providers (subscription login, no API keys), Rust `--json` now returns `EXIT` for `)))` like aum.py (fixture json.exit).
+
+# 22 [open] MCP approvals must reach the human
+`aum_approve` currently accepts a confirmation string from the model and executes nothing. Route approvals through MCP elicitation (or rely on the client's tool-permission prompt) so `.`/`..`/`...` and "confirm in words" come from the person. Then make approved actions actually run.
+
+# 23 [decision: Benjamin] desk (#37) vs aum ui (#34)
+Two desktop windows now exist: desk (Tauri 2 + Vite, one-shot AUM commands via aul, palette/history/approval buttons) and aum ui S1 (#34, Wry/Tao inside the `aum` binary, the agent harness). #99's grooming chose one window opened by `aum ui`, no separate app bundle. Alethe's recommendation: keep #34 as the window, move desk's palette, history and approval buttons into it as S2 work, and keep `desk/` as a reference prototype until then.
+

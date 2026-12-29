@@ -2,7 +2,7 @@
 
 An [MCP (Model Context Protocol)](https://modelcontextprotocol.io/) server that exposes [AUM](https://bwasty.github.io/aum/) as tools for AI agents.
 
-AUM is a terse 1-3 word command language for talking to coding agents. This MCP server wraps the canonical AUM Python runtime (`aum.py`) and exposes its functionality through the MCP protocol.
+AUM is a terse 1-3 word command language for talking to coding agents. This MCP server wraps the canonical AUM runtime, the Rust `aum` binary (`cargo install --git https://github.com/bwasty/aum.git aum`), and exposes it through the MCP protocol. No Python fallback.
 
 ## Features
 
@@ -14,8 +14,7 @@ AUM is a terse 1-3 word command language for talking to coding agents. This MCP 
 ## Requirements
 
 - Node.js 22+
-- Python 3.9+ (for the AUM runtime)
-- AUM skill installed (the `aum/` directory from this repository)
+- The `aum` binary on PATH (or `AUM_BIN`)
 
 ## Installation
 
@@ -54,7 +53,7 @@ Add to your Claude Desktop config (`~/Library/Application Support/Claude/claude_
       "command": "node",
       "args": ["/path/to/aum/mcp/dist/index.js"],
       "env": {
-        "AUM_PY_PATH": "/path/to/aum/aum/aum.py"
+        "AUM_BIN": "/path/to/aum"
       }
     }
   }
@@ -72,7 +71,7 @@ For any MCP client supporting stdio transport:
   "command": "node",
   "args": ["/path/to/aum/mcp/dist/index.js"],
   "env": {
-    "AUM_PY_PATH": "/path/to/aum/aum/aum.py"
+    "AUM_BIN": "/path/to/aum"
   }
 }
 ```
@@ -81,7 +80,8 @@ For any MCP client supporting stdio transport:
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `AUM_PY_PATH` | Absolute path to `aum.py` | Auto-detected relative to this package |
+| `AUM_BIN` | AUM binary | `aum` on PATH |
+| `AUM_DATA` | Spec files for MCP resources | `../aum/aum-data` in this repo |
 
 ## Tools
 
@@ -209,3 +209,8 @@ AUM commands return one of three codes:
 ## License
 
 [0BSD](../LICENSE) - same as AUM
+
+## Status (review 2026-12-29)
+- Runs on the Rust `aum` binary; 25/25 tests (`AUM_BIN=... npx vitest run`).
+- `aum_approve` is a stub: it never executes anything, and the confirmation text comes from the model, not the human. Real approvals must reach the person, e.g. via MCP elicitation or the client's own tool-permission prompt (TASKS #22).
+- Node/npm on the Mac only (claw container: build in /tmp).

@@ -19,7 +19,7 @@ import aum_alias, aum_unix, chatsh
 ROOT = os.path.realpath(os.environ.get("AUM_ROOT") or os.environ.get("CHATSH_ROOT") or os.getcwd())
 BUILTINS = ("cd", "echo", "export", "pwd", "printf", "test", "true", "false", "type", "unset", "source", ".", "set")
 # chat-shell commands (canonical heads, chatsh.parse) -> bash; args are appended, shell-quoted
-CHATSH_BASH = {"LS": "ls -p {args}", "RG": "rg -n -i {args} .", "TOP": "cat /proc/loadavg; free -m", "TIME": "date",
+CHATSH_BASH = {"LS": "ls -p {args}", "RG": "rg -n -i {args} .", "TOP": "uptime; free -m 2>/dev/null || vm_stat | head -6", "TIME": "date",
                "STATUS": "git status --short --branch", "TAG": "git tag -l", "DF": "df -h; du -sh", "WC": "wc -lw {args}",
                "SHOW": "cat {args}", "HISTORY": "tail -n {n} " + shlex.quote(chatsh.HIST)}
 AUM_ONLY = ("def", "DEF", "summary", "SUMMARY", "HUD", "hud", "SKILL", "skill", "MORE", "HELP", "NEXT", "DIFF", "SPEC",

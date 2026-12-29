@@ -309,7 +309,7 @@ pub fn translate(line: &str) -> Result<Translation, String> {
         match head.as_str() {
             "LS" => format!("ls -p {q}"),
             "RG" | "GREP" => format!("rg -n -i {q} ."),
-            "TOP" | "T" => "cat /proc/loadavg; free -m".into(),
+            "TOP" | "T" => "uptime; free -m 2>/dev/null || vm_stat | head -6".into(),
             "TIME" | "DATE" => "date".into(),
             "STATUS" | "S" => "git status --short --branch".into(),
             "TAG" => "git tag -l".into(),

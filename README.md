@@ -42,6 +42,25 @@ Tasks in Jira, Linear or GitHub Issues instead of a TASKS.md? Nothing to set up.
 through the tool it already has. aum itself never talks to the tracker and holds no token; writes to a ticket
 (create, transition, comment, assign) are visible to your colleagues, so the agent asks you in words first.
 
+### Your task list at a glance
+
+```
+$ aum tasks                  # every open ticket in TASKS.md, most urgent first
+OK · TASKS · 6 NOT DONE · DOING 1 · TOP 1 · NEXT 1 · WAITING 1 · NEW 1 · LATER 1
+DOING   #12   Dark mode toggle in settings
+TOP     #14   TOP PRIO Flaky upload test
+NEXT    #15   Export as CSV
+WAITING #13   Rate-limit the upload
+NEW     #17   Onboarding tour
+LATER   #11   Offline mode
+$ aum '#13'                  # one ticket, verbatim (also: show #13)
+```
+
+The tier comes from the words in a ticket's state (`# 13 [waiting: review, next after the release] …`, or a
+`State:` line under a `### #13` heading); the earliest one wins, so that ticket is WAITING, not NEXT. The keyword
+list is in [words.md](aum/aum-data/words.md). `aum tasks --watch` keeps the list on screen and redraws it every 10 s
+until Ctrl-C (no `watch` needed, macOS has none); `aum tasks --raw` prints the whole file. In an AI chat, `TASKS` is the same word.
+
 ## Why AUM
 
 - **Idea to demo.** `spec:` puts a feature request on the board; `->groom` interviews you until it's clear; `->impl` and `->show` take it to a PR and to something you can look at (a dev server, a screenshot, an opened PDF). One prompt or three, your choice.
@@ -83,6 +102,42 @@ mkdir -p ~/.local/bin
 ln -s ~/.claude/skills/aum/aum ~/.local/bin/aum
 ln -s ~/.claude/skills/aum/aumsh ~/.local/bin/aumsh   # the shell, optional
 ```
+
+### From source (latest)
+
+Native Rust binaries (M3; requires [Rust](https://www.rust-lang.org)).
+
+```sh
+cargo install --git https://github.com/bwasty/aum.git aum aumsh aum-am
+```
+
+The Cargo package `aum-am` installs the binary `am`; the other two packages and
+binaries are both named `aum` and `aumsh`. Install latest main globally.
+Test an unmerged branch in an isolated root instead of replacing that install:
+
+```sh
+cargo install --root /tmp/aum-rs-test --git https://github.com/bwasty/aum.git --branch rust-m3 aum aumsh aum-am
+/tmp/aum-rs-test/bin/am expand ';*n'
+/tmp/aum-rs-test/bin/am
+/tmp/aum-rs-test/bin/aumsh
+```
+
+M3 implements all shared fixtures, the dense parser, native REPLs, terminal
+completion and history recall (macOS/Linux), native task and workspace views,
+read-oriented chat-shell/Unix commands, Factor stack/undo, aliases, a
+derivation forest, and the explicitly gated agent CLI. Rust never falls back
+to Python. The Python skill remains the behavioral reference.
+
+The terminal editor uses system `stty` when standard input and output are
+TTYs, restoring terminal settings after each line. On systems without
+`stty`, it falls back to standard line input (not Python).
+
+This is still a partial behavioral port beyond the shared fixtures. In
+particular, the Workbench server, vocabulary proposal/accept/share workflow,
+spec-patch approval and derivation adoption workflows, Emacs evaluator,
+full workspace edge-case parity and several Unix command refinements remain
+to be ported. Commands involving external actions require explicit user
+approval and are not silently delegated to another implementation.
 
 ## Try it
 
@@ -214,6 +269,8 @@ $ aum pr SHIP
 - [Package README](aum/README.md): files, options, exit codes
 - [Core spec](aum/aum-data/spec.md), [how words are resolved](aum/aum-data/resolution.md) and [vocabularies](aum/aum-data/vocabularies.md)
 - [Releases](https://github.com/bwasty/aum/releases)
+- [Shared test fixtures](ci/fixtures/README.md): language-independent cases (input → exit code and output) that any
+  implementation of `am`, `aum` and `aumsh` runs with `python3 -I ci/run_fixtures.py --tool am --impl "<command>"`
 
 Updating replaces the files in `aum-data/`. If you edited `words.md` there, save a copy first. Words you defined with
 `WORD -> meaning` are in your private home (`~/.config/aum/`) and stay. An older `aum-data/local/words.md` is moved

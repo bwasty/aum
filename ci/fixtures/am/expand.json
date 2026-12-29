@@ -1,0 +1,1350 @@
+{
+  "tool": "am",
+  "note": "am expand LINE: the dense line's AU/M expansion, every primitive, adverb, quote and error",
+  "cases": [
+    {
+      "name": "expand.dot",
+      "argv": [
+        "expand",
+        ";."
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";.",
+        "→ ."
+      ]
+    },
+    {
+      "name": "expand.colon",
+      "argv": [
+        "expand",
+        ";:"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";:",
+        "→ ::"
+      ]
+    },
+    {
+      "name": "expand.minus",
+      "argv": [
+        "expand",
+        ";-"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";-",
+        "→ d"
+      ]
+    },
+    {
+      "name": "expand.q",
+      "argv": [
+        "expand",
+        ";q"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";q",
+        "→ q"
+      ]
+    },
+    {
+      "name": "expand.gt",
+      "argv": [
+        "expand",
+        ";>"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";>",
+        "→ MORE"
+      ]
+    },
+    {
+      "name": "expand.star",
+      "argv": [
+        "expand",
+        ";*"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";*",
+        "→ TOP"
+      ]
+    },
+    {
+      "name": "expand.n",
+      "argv": [
+        "expand",
+        ";n"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";n",
+        "→ NEXT"
+      ]
+    },
+    {
+      "name": "expand.qm",
+      "argv": [
+        "expand",
+        ";?"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";?",
+        "→ HELP"
+      ]
+    },
+    {
+      "name": "expand.bang",
+      "argv": [
+        "expand",
+        ";!"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";!",
+        "→ SHOW"
+      ]
+    },
+    {
+      "name": "expand.l",
+      "argv": [
+        "expand",
+        ";l"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";l",
+        "→ LS"
+      ]
+    },
+    {
+      "name": "expand.s",
+      "argv": [
+        "expand",
+        ";s"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";s",
+        "→ STATUS"
+      ]
+    },
+    {
+      "name": "expand.d",
+      "argv": [
+        "expand",
+        ";d"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";d",
+        "→ DIFF"
+      ]
+    },
+    {
+      "name": "expand.hash",
+      "argv": [
+        "expand",
+        ";#"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";#",
+        "→ summary"
+      ]
+    },
+    {
+      "name": "expand.at",
+      "argv": [
+        "expand",
+        ";@"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";@",
+        "→ HUD"
+      ]
+    },
+    {
+      "name": "expand.t",
+      "argv": [
+        "expand",
+        ";t"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";t",
+        "→ TOP"
+      ]
+    },
+    {
+      "name": "expand.p",
+      "argv": [
+        "expand",
+        ";p"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";p",
+        "→ PS"
+      ]
+    },
+    {
+      "name": "expand.f",
+      "argv": [
+        "expand",
+        ";f"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";f",
+        "→ DF"
+      ]
+    },
+    {
+      "name": "expand.qmfoo",
+      "argv": [
+        "expand",
+        ";?foo"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";?foo",
+        "→ def foo"
+      ]
+    },
+    {
+      "name": "expand.bangspec",
+      "argv": [
+        "expand",
+        ";!spec"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";!spec",
+        "→ SHOW spec"
+      ]
+    },
+    {
+      "name": "expand.plusitem",
+      "argv": [
+        "expand",
+        ";+item"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";+item",
+        "→ a:item"
+      ]
+    },
+    {
+      "name": "expand.lsrc",
+      "argv": [
+        "expand",
+        ";lsrc"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";lsrc",
+        "→ LS src"
+      ]
+    },
+    {
+      "name": "expand.gpat",
+      "argv": [
+        "expand",
+        ";gpat"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";gpat",
+        "→ RG pat"
+      ]
+    },
+    {
+      "name": "expand.dHEAD",
+      "argv": [
+        "expand",
+        ";dHEAD"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";dHEAD",
+        "→ DIFF HEAD"
+      ]
+    },
+    {
+      "name": "expand.aton",
+      "argv": [
+        "expand",
+        ";@on"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";@on",
+        "→ HUD on"
+      ]
+    },
+    {
+      "name": "expand.qm_foo",
+      "argv": [
+        "expand",
+        ";? foo"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";? foo",
+        "→ def foo"
+      ]
+    },
+    {
+      "name": "expand.bang_spec",
+      "argv": [
+        "expand",
+        ";! spec"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";! spec",
+        "→ SHOW spec"
+      ]
+    },
+    {
+      "name": "expand.plus_item",
+      "argv": [
+        "expand",
+        ";+ item"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";+ item",
+        "→ a:item"
+      ]
+    },
+    {
+      "name": "expand.l_src",
+      "argv": [
+        "expand",
+        ";l src"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";l src",
+        "→ LS src"
+      ]
+    },
+    {
+      "name": "expand.g_pat",
+      "argv": [
+        "expand",
+        ";g pat"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";g pat",
+        "→ RG pat"
+      ]
+    },
+    {
+      "name": "expand.d_HEAD",
+      "argv": [
+        "expand",
+        ";d HEAD"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";d HEAD",
+        "→ DIFF HEAD"
+      ]
+    },
+    {
+      "name": "expand.at_on",
+      "argv": [
+        "expand",
+        ";@ on"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";@ on",
+        "→ HUD on"
+      ]
+    },
+    {
+      "name": "expand.plus",
+      "argv": [
+        "expand",
+        ";+"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 0: primitive '+' has no monadic form (argument required)"
+      ]
+    },
+    {
+      "name": "expand.g",
+      "argv": [
+        "expand",
+        ";g"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 0: primitive 'g' has no monadic form (argument required)"
+      ]
+    },
+    {
+      "name": "expand.plus_trailing_space",
+      "argv": [
+        "expand",
+        ";+ "
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 0: primitive '+' has no monadic form (argument required)"
+      ]
+    },
+    {
+      "name": "expand.g_trailing_space",
+      "argv": [
+        "expand",
+        ";g  "
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 0: primitive 'g' has no monadic form (argument required)"
+      ]
+    },
+    {
+      "name": "expand.starn",
+      "argv": [
+        "expand",
+        ";*n"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";*n",
+        "→ TOP NEXT"
+      ]
+    },
+    {
+      "name": "expand.sgt",
+      "argv": [
+        "expand",
+        ";s>"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";s>",
+        "→ STATUS MORE"
+      ]
+    },
+    {
+      "name": "expand.sn",
+      "argv": [
+        "expand",
+        ";sn"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";sn",
+        "→ STATUS NEXT"
+      ]
+    },
+    {
+      "name": "expand.lgt",
+      "argv": [
+        "expand",
+        ";l>"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";l>",
+        "→ LS MORE"
+      ]
+    },
+    {
+      "name": "expand.stargt",
+      "argv": [
+        "expand",
+        ";*>"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";*>",
+        "→ TOP MORE"
+      ]
+    },
+    {
+      "name": "expand.dotminus",
+      "argv": [
+        "expand",
+        ";.-"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";.-",
+        "→ . d"
+      ]
+    },
+    {
+      "name": "expand.sq",
+      "argv": [
+        "expand",
+        ";sq"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";sq",
+        "→ STATUS q"
+      ]
+    },
+    {
+      "name": "expand.tpf",
+      "argv": [
+        "expand",
+        ";tpf"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";tpf",
+        "→ TOP PS DF"
+      ]
+    },
+    {
+      "name": "expand.dotcolon",
+      "argv": [
+        "expand",
+        ";.:"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";.:",
+        "→ . ::"
+      ]
+    },
+    {
+      "name": "expand.s_gt",
+      "argv": [
+        "expand",
+        ";s >"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";s >",
+        "→ STATUS MORE"
+      ]
+    },
+    {
+      "name": "expand.s_spaces_gt",
+      "argv": [
+        "expand",
+        ";s   >"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";s   >",
+        "→ STATUS MORE"
+      ]
+    },
+    {
+      "name": "expand.s_tab_gt",
+      "argv": [
+        "expand",
+        ";s\t>"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";s\t>",
+        "→ STATUS MORE"
+      ]
+    },
+    {
+      "name": "expand.s_nbsp_gt",
+      "argv": [
+        "expand",
+        ";s >"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";s >",
+        "→ STATUS MORE"
+      ]
+    },
+    {
+      "name": "expand.sl",
+      "argv": [
+        "expand",
+        ";sl"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";sl",
+        "→ STATUS LS"
+      ]
+    },
+    {
+      "name": "expand.sl_src",
+      "argv": [
+        "expand",
+        ";sl src"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";sl src",
+        "→ STATUS LS src"
+      ]
+    },
+    {
+      "name": "expand.g_patgt",
+      "argv": [
+        "expand",
+        ";g pat>"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";g pat>",
+        "→ RG pat MORE"
+      ]
+    },
+    {
+      "name": "expand.qmfoo_n",
+      "argv": [
+        "expand",
+        ";?foo n"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";?foo n",
+        "→ def foo NEXT"
+      ]
+    },
+    {
+      "name": "expand.hashat",
+      "argv": [
+        "expand",
+        ";#@"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";#@",
+        "→ summary HUD"
+      ]
+    },
+    {
+      "name": "expand.athash",
+      "argv": [
+        "expand",
+        ";@#"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";@#",
+        "→ HUD summary"
+      ]
+    },
+    {
+      "name": "expand.nstarsgt",
+      "argv": [
+        "expand",
+        ";n*s>"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";n*s>",
+        "→ NEXT TOP STATUS MORE"
+      ]
+    },
+    {
+      "name": "expand.gtslash",
+      "argv": [
+        "expand",
+        ";>/"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";>/",
+        "→ MORE /fold (until fixed point, max 20)"
+      ]
+    },
+    {
+      "name": "expand.nslash",
+      "argv": [
+        "expand",
+        ";n/"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";n/",
+        "→ NEXT /fold (until fixed point, max 20)"
+      ]
+    },
+    {
+      "name": "expand.starnslash",
+      "argv": [
+        "expand",
+        ";*n/"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";*n/",
+        "→ TOP NEXT /fold (until fixed point, max 20)"
+      ]
+    },
+    {
+      "name": "expand.gtslashn",
+      "argv": [
+        "expand",
+        ";>/n"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";>/n",
+        "→ MORE /fold (until fixed point, max 20) NEXT"
+      ]
+    },
+    {
+      "name": "expand.nslashgtslash",
+      "argv": [
+        "expand",
+        ";n/>/"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";n/>/",
+        "→ NEXT /fold (until fixed point, max 20) MORE /fold (until fixed point, max 20)"
+      ]
+    },
+    {
+      "name": "expand.gtslashslash",
+      "argv": [
+        "expand",
+        ";>//"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 2: adverb '/' must follow a primitive"
+      ]
+    },
+    {
+      "name": "expand.slash",
+      "argv": [
+        "expand",
+        ";/"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 0: adverb '/' must follow a primitive"
+      ]
+    },
+    {
+      "name": "expand.bslash",
+      "argv": [
+        "expand",
+        ";\\"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 0: adverb '\\' must follow a primitive"
+      ]
+    },
+    {
+      "name": "expand.nbslash",
+      "argv": [
+        "expand",
+        ";n\\"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 1: `\\` (backtrack) is reserved, semantics not yet specified, see TASKS #16"
+      ]
+    },
+    {
+      "name": "expand.gtbslash",
+      "argv": [
+        "expand",
+        ";>\\"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 1: `\\` (backtrack) is reserved, semantics not yet specified, see TASKS #16"
+      ]
+    },
+    {
+      "name": "expand.hashslash",
+      "argv": [
+        "expand",
+        ";#/"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 1: primitive '#' cannot take adverb '/' (not iterable; only >, n accept /fold)"
+      ]
+    },
+    {
+      "name": "expand.sslash",
+      "argv": [
+        "expand",
+        ";s/"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 1: primitive 's' cannot take adverb '/' (not iterable; only >, n accept /fold)"
+      ]
+    },
+    {
+      "name": "expand.qmfooslash",
+      "argv": [
+        "expand",
+        ";?foo/"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 4: primitive '?' cannot take adverb '/' (not iterable; only >, n accept /fold)"
+      ]
+    },
+    {
+      "name": "expand.qmslash",
+      "argv": [
+        "expand",
+        ";?/"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 1: primitive '?' cannot take adverb '/' (not iterable; only >, n accept /fold)"
+      ]
+    },
+    {
+      "name": "expand.starslash",
+      "argv": [
+        "expand",
+        ";*/"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 1: primitive '*' cannot take adverb '/' (not iterable; only >, n accept /fold)"
+      ]
+    },
+    {
+      "name": "expand.slashslash",
+      "argv": [
+        "expand",
+        ";//"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 0: adverb '/' must follow a primitive"
+      ]
+    },
+    {
+      "name": "expand.g_quotefoo_barquote",
+      "argv": [
+        "expand",
+        ";g \"foo bar\""
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";g \"foo bar\"",
+        "→ RG foo bar"
+      ]
+    },
+    {
+      "name": "expand.g_quotesay_bslashquotehibslashquotequote",
+      "argv": [
+        "expand",
+        ";g \"say \\\"hi\\\"\""
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";g \"say \\\"hi\\\"\"",
+        "→ RG say \"hi\""
+      ]
+    },
+    {
+      "name": "expand.g_quoteabslashbslashbquote",
+      "argv": [
+        "expand",
+        ";g \"a\\\\b\""
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";g \"a\\\\b\"",
+        "→ RG a\\b"
+      ]
+    },
+    {
+      "name": "expand.g_quoteaslashbquote",
+      "argv": [
+        "expand",
+        ";g \"a/b\""
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";g \"a/b\"",
+        "→ RG a/b"
+      ]
+    },
+    {
+      "name": "expand.g_quoteabc",
+      "argv": [
+        "expand",
+        ";g \"abc"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";g \"abc",
+        "→ RG abc"
+      ]
+    },
+    {
+      "name": "expand.g_aslashb",
+      "argv": [
+        "expand",
+        ";g a/b"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 3: primitive 'g' cannot take adverb '/' (not iterable; only >, n accept /fold)"
+      ]
+    },
+    {
+      "name": "expand.g_httpcolonslashslashx",
+      "argv": [
+        "expand",
+        ";g http://x"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 7: primitive ':' cannot take adverb '/' (not iterable; only >, n accept /fold)"
+      ]
+    },
+    {
+      "name": "expand.qmcafé",
+      "argv": [
+        "expand",
+        ";?café"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";?café",
+        "→ def café"
+      ]
+    },
+    {
+      "name": "expand.qméslash",
+      "argv": [
+        "expand",
+        ";?é/"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 2: primitive '?' cannot take adverb '/' (not iterable; only >, n accept /fold)"
+      ]
+    },
+    {
+      "name": "expand.g_ügt",
+      "argv": [
+        "expand",
+        ";g ü>"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";g ü>",
+        "→ RG ü MORE"
+      ]
+    },
+    {
+      "name": "expand.xs",
+      "argv": [
+        "expand",
+        ";xs"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 0: unexpected argument 'xs' (no preceding primitive)"
+      ]
+    },
+    {
+      "name": "expand.s_x",
+      "argv": [
+        "expand",
+        ";s x"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 0: primitive 's' has no dyadic form (cannot take argument)"
+      ]
+    },
+    {
+      "name": "expand.sfoo",
+      "argv": [
+        "expand",
+        ";sfoo"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 1: primitive 'f' has no dyadic form (cannot take argument)"
+      ]
+    },
+    {
+      "name": "expand.x",
+      "argv": [
+        "expand",
+        ";x"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 0: unexpected argument 'x' (no preceding primitive)"
+      ]
+    },
+    {
+      "name": "expand.qmfoo_bar",
+      "argv": [
+        "expand",
+        ";?foo bar"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 5: unexpected argument 'bar' (no preceding primitive)"
+      ]
+    },
+    {
+      "name": "expand.quotelitquote",
+      "argv": [
+        "expand",
+        ";\"lit\""
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 0: unexpected argument 'lit' (no preceding primitive)"
+      ]
+    },
+    {
+      "name": "expand.semifoo",
+      "argv": [
+        "expand",
+        ";;foo"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 0: unexpected argument ';foo' (no preceding primitive)"
+      ]
+    },
+    {
+      "name": "expand.empty",
+      "argv": [
+        "expand",
+        ";"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 0: empty am-line"
+      ]
+    },
+    {
+      "name": "expand.empty_trailing_space",
+      "argv": [
+        "expand",
+        ";   "
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 0: empty am-line"
+      ]
+    },
+    {
+      "name": "expand.leading_space_s",
+      "argv": [
+        "expand",
+        "  ;s"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 2: unexpected argument ';s' (no preceding primitive)"
+      ]
+    },
+    {
+      "name": "expand.s_trailing_space",
+      "argv": [
+        "expand",
+        ";s "
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";s ",
+        "→ STATUS"
+      ]
+    },
+    {
+      "name": "expand.gquoteqquote",
+      "argv": [
+        "expand",
+        ";g\"q\""
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";g\"q\"",
+        "→ RG \"q\""
+      ]
+    },
+    {
+      "name": "expand.sgt_slashslash_status_then_more",
+      "argv": [
+        "expand",
+        ";s> // status then more"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";s> // status then more",
+        "→ STATUS MORE  // status then more"
+      ]
+    },
+    {
+      "name": "expand.hash_slashslash_just_a_summary",
+      "argv": [
+        "expand",
+        ";# // just a summary"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";# // just a summary",
+        "→ summary  // just a summary"
+      ]
+    },
+    {
+      "name": "expand.s_slashslash",
+      "argv": [
+        "expand",
+        ";s //"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";s //",
+        "→ STATUS"
+      ]
+    },
+    {
+      "name": "expand.s_slashslash_trailing_space",
+      "argv": [
+        "expand",
+        ";s // "
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";s // ",
+        "→ STATUS"
+      ]
+    },
+    {
+      "name": "expand.sslashslashx",
+      "argv": [
+        "expand",
+        ";s//x"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 1: primitive 's' cannot take adverb '/' (not iterable; only >, n accept /fold)"
+      ]
+    },
+    {
+      "name": "expand.g_pat_slashslash_find_it",
+      "argv": [
+        "expand",
+        ";g pat // find it"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";g pat // find it",
+        "→ RG pat  // find it"
+      ]
+    },
+    {
+      "name": "expand.slashslash_only_a_comment",
+      "argv": [
+        "expand",
+        ";// only a comment"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · FAIL at position 0: adverb '/' must follow a primitive"
+      ]
+    },
+    {
+      "name": "expand.s_slashslash_a_slashslash_b",
+      "argv": [
+        "expand",
+        ";s // a // b"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";s // a // b",
+        "→ STATUS  // a // b"
+      ]
+    },
+    {
+      "name": "expand.no_prefix",
+      "argv": [
+        "expand",
+        "s"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";s",
+        "→ STATUS"
+      ]
+    },
+    {
+      "name": "expand.no_prefix_dyadic",
+      "argv": [
+        "expand",
+        "?foo"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";?foo",
+        "→ def foo"
+      ]
+    },
+    {
+      "name": "expand.split_argv",
+      "note": "argv after 'expand' is joined with single spaces",
+      "argv": [
+        "expand",
+        ";l",
+        "src"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";l src",
+        "→ LS src"
+      ]
+    },
+    {
+      "name": "expand.split_argv_quotes",
+      "argv": [
+        "expand",
+        ";g",
+        "\"foo",
+        "bar\""
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";g \"foo bar\"",
+        "→ RG foo bar"
+      ]
+    },
+    {
+      "name": "expand.missing_line",
+      "argv": [
+        "expand"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · needs a dense line: am expand ;s"
+      ]
+    },
+    {
+      "name": "expand.empty_string",
+      "argv": [
+        "expand",
+        ""
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · am expand · needs a dense line: am expand ;s"
+      ]
+    },
+    {
+      "name": "expand.subcommand_case",
+      "note": "the subcommand is matched case-insensitively",
+      "argv": [
+        "EXPAND",
+        ";s"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · am expand",
+        ";s",
+        "→ STATUS"
+      ]
+    }
+  ]
+}

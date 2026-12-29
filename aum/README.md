@@ -53,6 +53,7 @@ ln -s ~/.claude/skills/aum/aumsh ~/.local/bin/aumsh
 python3 aum/aum.py SKILL       # the rules on one screen
 python3 aum/aum.py summary     # the data folder at a glance
 python3 aum/aum.py def DWIM    # resolve a word; MORE = next hit
+python3 aum/aum.py TASKS       # open tickets ranked; '#12' one ticket; --watch, --raw
 python3 aum/aum.py             # interactive shell: HUD line, Tab completion, q quits
 ```
 

@@ -16,6 +16,7 @@ Case carries meaning: `MORE` and `more` are different entries.
 - **DWIM**: a message of 1–3 AUM words is executed as intent: the most plausible reversible reading, named in one line, no counter-question. Public or irreversible steps still need words.
 - **TOP PER PAGE**: one top item per displayed page; the rest only on request, with `MORE`.
 - **MORE**: show the next item that TOP PER PAGE held back.
+- **TASKS / tasks**: the board's open tickets ranked DOING > TOP > NEXT > WAITING > NEW > LATER, the highest id first within a tier; `#N` = that ticket verbatim, `--watch [S]` = redraw until Ctrl-C, `--raw` = the whole file. The tier comes from keywords in the heading's `[STATE]`, else its `State:` line, else the title; the earliest keyword wins ("WAITING: next visit" is WAITING). DOING: in progress, doing, in development, running, wip · TOP: top prio, urgent, due, today (TOP PRIO anywhere in the heading = TOP unless DOING) · NEXT: next, ready, groomed, approved, authorized, open · WAITING: waiting, review, blocked, on hold, queued, staged, demo · LATER: backlog, maybe, idea, postponed, parked, tabled, off, later, dormant, someday · none: NEW. Closed, not listed: DONE, CLOSED, REJECTED, MOVED, DROPPED, WONTFIX, CANCELLED, ✅.
 - **d**: Factor `drop ( x -- )`. The stack is the user's words in order; `d` pops the top item and undoes exactly that item's effect, reversibly, named in one line.
 - **WIP**: work in progress. Standard meaning only.
 - **LGTM**: looks good to me. Standard meaning only.

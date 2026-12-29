@@ -669,8 +669,10 @@ COMMANDS = {
     "WC":      {"args": "", "class": "none", "help": "root-spec sizes (lines words)", "runs": "wc -lw",
                 "fn": lambda a: sh("grep -v '^#' notes/rootspecs.txt | sed 's/^ *//' | grep . | xargs wc -lw | sed 's|notes/||'")},
     "NEXT":    {"args": "", "class": "none", "help": "what's next: open TASKS, top item first; Enter approves", "runs": "TASKS.md", "fn": lambda a: next_view(a)},
-    "TASKS":   {"args": "", "class": "none", "help": "show the task list ($AUM_TASKS, private, repo, else workspace); TASKS starter: the example",
-                "runs": "SHOW TASKS.md", "fn": tasks_view, "max_args": 1},
+    "TASKS":   {"args": "[#N|--watch [S]|--raw|starter]", "class": "none",
+                "help": "the board ranked: DOING TOP NEXT WAITING NEW LATER ($AUM_TASKS, private, repo, else workspace); "
+                        "#N one ticket; --watch [S] redraws until Ctrl-C; --raw the whole file; starter the example",
+                "runs": "TASKS.md (aum_tasks.live)", "fn": tasks_view, "max_args": 2},
     "SHOW":    {"args": "<spec|file>", "class": "none", "help": "a shipped spec, or a file in the current folder", "runs": "spec.md / the file", "fn": show},
     "EL":      {"args": "<form>", "class": "none", "help": "evaluate one Emacs Lisp form (unsafep-checked)",
                 "runs": "emacs --batch: (prin1 (eval FORM))", "fn": el, "raw": True},

@@ -1,0 +1,7 @@
+[workspace]
+members = ["aul", "am", "aum", "aumsh"]
+resolver = "2"
+
+[workspace.package]
+version = "1.5.0"
+edition = "2021"

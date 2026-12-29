@@ -137,7 +137,10 @@ class Tracker(unittest.TestCase):
         rc, out, _ = self.aum("NEXT", cwd=sub)
         self.assertEqual(rc, 0, out)
         self.assertIn("#4 · next · TOP PRIO repo thing", out)
-        rc, out, _ = self.aum("TASKS", cwd=sub)
+        rc, out, _ = self.aum("TASKS", cwd=sub)  # 1.5.0: ranked, TOP PRIO in the heading = TOP
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(out.splitlines()[1], "TOP     #4    TOP PRIO repo thing")
+        rc, out, _ = self.aum("TASKS", "--raw", cwd=sub)  # the whole file, as TASKS was before
         self.assertEqual(rc, 0, out)
         self.assertIn("# 4 [NEXT] TOP PRIO repo thing", out)
         rc, out, _ = self.aum("TOP", cwd=sub)

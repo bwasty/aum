@@ -1,0 +1,933 @@
+{
+  "tool": "aum",
+  "note": "aum's core words in a fresh temp home and the invented data root (ci/fixtures/data)",
+  "cases": [
+    {
+      "name": "version",
+      "argv": [
+        "version"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · version · aum skill 1.5.0"
+      ]
+    },
+    {
+      "name": "VERSION",
+      "argv": [
+        "VERSION"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · VERSION · aum skill 1.5.0"
+      ]
+    },
+    {
+      "name": "help.flag",
+      "tags": [
+        "helptext"
+      ],
+      "argv": [
+        "--help"
+      ],
+      "exit": 0,
+      "stdout": [
+        "aum: the AUM command-line tool (one-shot, or a REPL with no arguments). Rules: SKILL.md and aum-data/spec.md.",
+        "",
+        "  aum                 REPL, prompt 'aum> ', HUD line above it, readline history in ~/.aum_history",
+        "  aum status          Git working tree status",
+        "  aum summary         one screen: spec-v4, grammar, primary dictionary, TOP PRIO tasks",
+        "  aum def WORD        WORD, case-sensitive, in words.md, grammar.md and the primary dictionary",
+        "  aum tasks           the board ranked: DOING TOP NEXT WAITING NEW LATER (aum_tasks.py); --watch [S] redraws until",
+        "                      Ctrl-C; --raw the whole file; aum #N (show #N, TASKS #N) one ticket verbatim",
+        "  aum HUD             the one-line HUD (the summary in one line)",
+        "  aum <chatsh line>   any chat-shell command, e.g. aum LS, aum HELP d (chatsh.py's dispatch, not a copy)",
+        "  aum WORD -> meaning a private word (~/.config/aum/words.md, $AUM_HOME); aum pr WORD shares it as a draft PR",
+        "  aum .               run the stored suggestion (Enter = . in the REPL); none: approve the last output",
+        "  aum --json LINE     one-shot as JSON {code, text, suggestion}",
+        "  aum ui [view]       the Workbench in the browser, 127.0.0.1 only (aum_ui.py); ui --static · ui stop",
+        "  aum --sh            aumsh: AUM line -> one visible bash line -> Enter runs it (the aumsh launcher is the same)",
+        "  aum forest LINE     every possible derivation per word, a parse forest (--brief, --svg FILE); no model",
+        "  aum test stress     your stress fixtures in $AUM_STRESS_DIR, one PASS|FAIL line each",
+        "  aum <sentence>      any other line goes to an agent CLI, one turn ($AUM_AGENT, else claude -p / codex exec)",
+        "",
+        "Stdlib only; runs on macOS python3 (3.9+) and in the container. Read-only, except the history files, local/",
+        "(aliases) and the private home (define); pr writes only through a temporary git worktree and a draft PR.",
+        "Exit codes (one-shot): 0 OK · 1 PARTIAL · 2 FAIL."
+      ]
+    },
+    {
+      "name": "help.h",
+      "tags": [
+        "helptext"
+      ],
+      "argv": [
+        "-h"
+      ],
+      "exit": 0,
+      "stdout": [
+        "aum: the AUM command-line tool (one-shot, or a REPL with no arguments). Rules: SKILL.md and aum-data/spec.md.",
+        "",
+        "  aum                 REPL, prompt 'aum> ', HUD line above it, readline history in ~/.aum_history",
+        "  aum status          Git working tree status",
+        "  aum summary         one screen: spec-v4, grammar, primary dictionary, TOP PRIO tasks",
+        "  aum def WORD        WORD, case-sensitive, in words.md, grammar.md and the primary dictionary",
+        "  aum tasks           the board ranked: DOING TOP NEXT WAITING NEW LATER (aum_tasks.py); --watch [S] redraws until",
+        "                      Ctrl-C; --raw the whole file; aum #N (show #N, TASKS #N) one ticket verbatim",
+        "  aum HUD             the one-line HUD (the summary in one line)",
+        "  aum <chatsh line>   any chat-shell command, e.g. aum LS, aum HELP d (chatsh.py's dispatch, not a copy)",
+        "  aum WORD -> meaning a private word (~/.config/aum/words.md, $AUM_HOME); aum pr WORD shares it as a draft PR",
+        "  aum .               run the stored suggestion (Enter = . in the REPL); none: approve the last output",
+        "  aum --json LINE     one-shot as JSON {code, text, suggestion}",
+        "  aum ui [view]       the Workbench in the browser, 127.0.0.1 only (aum_ui.py); ui --static · ui stop",
+        "  aum --sh            aumsh: AUM line -> one visible bash line -> Enter runs it (the aumsh launcher is the same)",
+        "  aum forest LINE     every possible derivation per word, a parse forest (--brief, --svg FILE); no model",
+        "  aum test stress     your stress fixtures in $AUM_STRESS_DIR, one PASS|FAIL line each",
+        "  aum <sentence>      any other line goes to an agent CLI, one turn ($AUM_AGENT, else claude -p / codex exec)",
+        "",
+        "Stdlib only; runs on macOS python3 (3.9+) and in the container. Read-only, except the history files, local/",
+        "(aliases) and the private home (define); pr writes only through a temporary git worktree and a draft PR.",
+        "Exit codes (one-shot): 0 OK · 1 PARTIAL · 2 FAIL."
+      ]
+    },
+    {
+      "name": "HELP",
+      "argv": [
+        "HELP"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · HELP",
+        "keys: a=add d=drop n=next q=quit s=status",
+        "<cmd>? = dry run · q = quit · SHOW:spec = one word",
+        "aum: summary def HUD C )))",
+        "… (+1 lines · MORE)"
+      ]
+    },
+    {
+      "name": "help.lower",
+      "argv": [
+        "help"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · HELP",
+        "keys: a=add d=drop n=next q=quit s=status",
+        "<cmd>? = dry run · q = quit · SHOW:spec = one word",
+        "aum: summary def HUD C )))",
+        "… (+1 lines · MORE)"
+      ]
+    },
+    {
+      "name": "HELP.version",
+      "argv": [
+        "HELP",
+        "version"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · HELP version",
+        "version is an aum word in ‘aum.py’.",
+        "",
+        "the installed skill version, from aum/VERSION (aum version or aum VERSION)"
+      ]
+    },
+    {
+      "name": "HELP.am",
+      "argv": [
+        "HELP",
+        "am"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · HELP am",
+        "am is an aum word in ‘aum.py’.",
+        "",
+        "K-inspired dense core: am expand LINE shows AU/M form; am prims lists primitives; am cheat shows cheat sheet"
+      ]
+    },
+    {
+      "name": "HELP.summary",
+      "argv": [
+        "HELP",
+        "summary"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · HELP summary",
+        "summary is an aum word in ‘aum.py’.",
+        "",
+        "one screen: spec-v4, grammar, dictionary, glossary, TOP PRIO tasks (first line = summary)"
+      ]
+    },
+    {
+      "name": "HELP.term",
+      "argv": [
+        "HELP",
+        "harbor"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · HELP",
+        "harbor is a term in ‘words.md’ (line 10).",
+        "",
+        "a safe place to park work. Standard term."
+      ]
+    },
+    {
+      "name": "HELP.unknown",
+      "argv": [
+        "HELP",
+        "frobnicate"
+      ],
+      "exit": 1,
+      "stdout": [
+        "PARTIAL · HELP",
+        "frobnicate: no command, key or glossary term · HELP · MORE lists commands"
+      ]
+    },
+    {
+      "name": "HELP.near",
+      "tags": [
+        "difflib"
+      ],
+      "argv": [
+        "HELP",
+        "lanter"
+      ],
+      "exit": 1,
+      "stdout": [
+        "PARTIAL · HELP",
+        "lanter: no command, key or glossary term · did you mean lantern?"
+      ]
+    },
+    {
+      "name": "summary",
+      "argv": [
+        "summary"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · aum · spec-v4 9.9.0 · grammar 9.9.1 · dict v1 4 · TOP PRIO 0",
+        "TOP         no TASKS.md here (ask the tracker)",
+        "… (+6 lines · MORE)"
+      ]
+    },
+    {
+      "name": "summary.all",
+      "argv": [
+        "summary",
+        "--all"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · aum · spec-v4 9.9.0 · grammar 9.9.1 · dict v1 4 · TOP PRIO 0",
+        "spec-v4     9.9.0  spec.md",
+        "grammar     9.9.1  fixture · 5 entries: 1 yours · 1 proposed · 2 unlabelled · 1 local",
+        "dictionary  v1     4 entries (candidates; definitions only by your word)",
+        "glossary    6 entries",
+        "tasks       none here (TOP · NEXT · TASKS: ask the tracker; TASKS starter)",
+        "root        {TMP}/data"
+      ]
+    },
+    {
+      "name": "summary.bad_arg",
+      "argv": [
+        "summary",
+        "x"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · summary x · summary [--all]"
+      ]
+    },
+    {
+      "name": "SUMMARY",
+      "argv": [
+        "SUMMARY"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · aum · spec-v4 9.9.0 · grammar 9.9.1 · dict v1 4 · TOP PRIO 0",
+        "TOP         no TASKS.md here (ask the tracker)",
+        "… (+6 lines · MORE)"
+      ]
+    },
+    {
+      "name": "summary.wrong_case",
+      "argv": [
+        "Summary"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · Summary: not found · did you mean summary or SUMMARY? (case is exact)"
+      ]
+    },
+    {
+      "name": "summary.board",
+      "argv": [
+        "summary"
+      ],
+      "home": "board",
+      "exit": 0,
+      "stdout": [
+        "OK · aum · spec-v4 9.9.0 · grammar 9.9.1 · dict v1 4 · TOP PRIO 2",
+        "TOP         #7 TOP PRIO Repaint the hallway",
+        "… (+8 lines · MORE)"
+      ]
+    },
+    {
+      "name": "summary.private",
+      "argv": [
+        "summary",
+        "--all"
+      ],
+      "home": "private-words",
+      "exit": 0,
+      "stdout": [
+        "OK · aum · spec-v4 9.9.0 · grammar 9.9.1 · dict v1 4 · TOP PRIO 0",
+        "spec-v4     9.9.0  spec.md",
+        "grammar     9.9.1  fixture · 5 entries: 1 yours · 1 proposed · 2 unlabelled · 1 local",
+        "dictionary  v1     4 entries (candidates; definitions only by your word)",
+        "glossary    6 entries",
+        "tasks       none here (TOP · NEXT · TASKS: ask the tracker; TASKS starter)",
+        "root        {TMP}/data"
+      ]
+    },
+    {
+      "name": "summary.no_data",
+      "argv": [
+        "summary",
+        "--all"
+      ],
+      "env": {
+        "AUM_ROOT": "{TMP}/nodata"
+      },
+      "exit": 1,
+      "stdout": [
+        "PARTIAL · aum · spec-v4 ? · grammar ? · dict ? 0 · TOP PRIO 0",
+        "spec-v4     missing (spec.md)",
+        "grammar     missing (grammar.md)",
+        "dictionary  none yet (primary-dictionary-v0/v1.md)",
+        "glossary    missing (words.md)",
+        "tasks       none here (TOP · NEXT · TASKS: ask the tracker; TASKS starter)",
+        "root        {TMP}/nodata"
+      ]
+    },
+    {
+      "name": "HUD",
+      "argv": [
+        "HUD"
+      ],
+      "exit": 0,
+      "stdout": [
+        "{HH:MM} · reg – · dict v1 4/100 · TOP –"
+      ]
+    },
+    {
+      "name": "HUD.board",
+      "argv": [
+        "HUD"
+      ],
+      "home": "board",
+      "exit": 0,
+      "stdout": [
+        "{HH:MM} · reg – · dict v1 4/100 · TOP #7 TOP PRIO Repaint the hallway"
+      ]
+    },
+    {
+      "name": "HUD.on",
+      "argv": [
+        "HUD",
+        "on"
+      ],
+      "exit": 1,
+      "stdout": [
+        "PARTIAL · HUD on · only inside the REPL (the one-shot HUD is one line)"
+      ]
+    },
+    {
+      "name": "HUD.bad",
+      "argv": [
+        "HUD",
+        "x"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · HUD x · HUD [on|off]"
+      ]
+    },
+    {
+      "name": "SKILL",
+      "argv": [
+        "SKILL"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · SKILL · aum",
+        "lookup  core > private > public > man (2-4 letters) > loanword > proposal > accepted",
+        "dwim    1-3 AUM words: act on the best reversible reading, name it in one line",
+        "⏎       Enter or . runs the suggested next command",
+        "marks   alone: . approve · .. double · ... triple, the item just before",
+        "gate    public or irreversible: confirm in words; marks never replace words",
+        "words   status (git) · summary (AUM) · def WORD · NEXT · TOP · MORE · HELP",
+        "… (+11 lines · MORE)"
+      ]
+    },
+    {
+      "name": "def.public",
+      "argv": [
+        "def",
+        "BLINK"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · def BLINK · 4 hits (words.md 1 · grammar.md 2 · dictionary 1)",
+        "",
+        "words.md:6 · public · resolve 3",
+        "**BLINK** show the newest line of the log once, then stop.",
+        "… (+8 lines · MORE)"
+      ]
+    },
+    {
+      "name": "def.lower_twin",
+      "argv": [
+        "def",
+        "blink"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · def blink · 2 hits (words.md 1 · grammar.md 1 · dictionary 0)",
+        "",
+        "words.md:7 · public · resolve 3",
+        "**blink** the literal `blink` tool, if one exists.",
+        "… (+2 lines · MORE)"
+      ]
+    },
+    {
+      "name": "def.proposal",
+      "argv": [
+        "def",
+        "zephyr"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · def zephyr · 2 hits (words.md 1 · grammar.md 1 · dictionary 0)",
+        "",
+        "words.md:8 · proposal · resolve 6",
+        "**zephyr / ZEPHYR** (proposal) a gentle refresh of the current view.",
+        "… (+2 lines · MORE)"
+      ]
+    },
+    {
+      "name": "def.alt_name",
+      "argv": [
+        "def",
+        "ZEPHYR"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · def ZEPHYR · 1 hit (words.md 1 · grammar.md 0 · dictionary 0)",
+        "",
+        "words.md:8 · proposal · resolve 6",
+        "**zephyr / ZEPHYR** (proposal) a gentle refresh of the current view."
+      ]
+    },
+    {
+      "name": "def.status_proposed",
+      "argv": [
+        "def",
+        "lantern"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · def lantern · 4 hits (words.md 1 · grammar.md 2 · dictionary 1)",
+        "",
+        "dictionary.md #3 · public · resolve 5",
+        "| lantern | sh | invented | `lantern`: an invented shell tool |",
+        "… (+8 lines · MORE)"
+      ]
+    },
+    {
+      "name": "def.loanword",
+      "argv": [
+        "def",
+        "harbor"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · def harbor · 2 hits (words.md 1 · grammar.md 1 · dictionary 0)",
+        "",
+        "words.md:10 · public · resolve 3",
+        "**harbor** a safe place to park work. Standard term.",
+        "… (+2 lines · MORE)"
+      ]
+    },
+    {
+      "name": "def.dictionary",
+      "argv": [
+        "def",
+        "GLINT"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · def GLINT · 1 hit (words.md 0 · grammar.md 0 · dictionary 1)",
+        "",
+        "dictionary.md #2 · public · resolve 5",
+        "| GLINT | acro | invented | Glance Look Into Next Thing |"
+      ]
+    },
+    {
+      "name": "def.dictionary_his",
+      "argv": [
+        "def",
+        "QUILL"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · def QUILL · 1 hit (words.md 0 · grammar.md 0 · dictionary 1)",
+        "",
+        "dictionary.md #4 · public · resolve 3",
+        "| QUILL | AUM | invented | Write one note, his |"
+      ]
+    },
+    {
+      "name": "def.core",
+      "argv": [
+        "def",
+        "."
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · def . · 1 hit (words.md 1 · grammar.md 0 · dictionary 0)",
+        "",
+        "words.md:5 · core (fixed for everyone) · resolve 1",
+        "**`.`** single approval of the immediately preceding item."
+      ]
+    },
+    {
+      "name": "def.none",
+      "argv": [
+        "def",
+        "nosuchword"
+      ],
+      "exit": 1,
+      "stdout": [
+        "PARTIAL · def nosuchword · no hits (words.md 0 · grammar.md 0 · dictionary 0)"
+      ]
+    },
+    {
+      "name": "def.other_case",
+      "argv": [
+        "def",
+        "Blink"
+      ],
+      "exit": 1,
+      "stdout": [
+        "PARTIAL · def Blink · no hits (words.md 0 · grammar.md 0 · dictionary 0)",
+        "other case: BLINK, blink (case carries meaning; def BLINK)"
+      ]
+    },
+    {
+      "name": "def.missing",
+      "argv": [
+        "def"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · def · needs a word: def WORD (case-sensitive)"
+      ]
+    },
+    {
+      "name": "def.head_syntax",
+      "argv": [
+        "def:BLINK"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · def BLINK · 4 hits (words.md 1 · grammar.md 2 · dictionary 1)",
+        "",
+        "words.md:6 · public · resolve 3",
+        "**BLINK** show the newest line of the log once, then stop.",
+        "… (+8 lines · MORE)"
+      ]
+    },
+    {
+      "name": "DEF",
+      "argv": [
+        "DEF",
+        "harbor"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · def harbor · 2 hits (words.md 1 · grammar.md 1 · dictionary 0)",
+        "",
+        "words.md:10 · public · resolve 3",
+        "**harbor** a safe place to park work. Standard term.",
+        "… (+2 lines · MORE)"
+      ]
+    },
+    {
+      "name": "def.string_atom",
+      "argv": [
+        "def",
+        "zephyr wind"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · def zephyr wind · 1 hit (words.md 0 · grammar.md 1 · dictionary 0)",
+        "",
+        "grammar.md:17 in (zephyr …) · proposal · resolve 6",
+        "  (gust \"zephyr wind\"))"
+      ]
+    },
+    {
+      "name": "def.private",
+      "argv": [
+        "def",
+        "QUILL"
+      ],
+      "home": "private-words",
+      "exit": 0,
+      "stdout": [
+        "OK · def QUILL · 2 hits (private 1 · words.md 0 · grammar.md 0 · dictionary 1)",
+        "",
+        "~/.config/aum/words.md:3 · private (yours; pr shares it) · resolve 2",
+        "**QUILL** my own word: write one note into the day file.",
+        "… (+2 lines · MORE)"
+      ]
+    },
+    {
+      "name": "def.private_first",
+      "argv": [
+        "def",
+        "lantern"
+      ],
+      "home": "private-words",
+      "exit": 0,
+      "stdout": [
+        "OK · def lantern · 5 hits (private 1 · words.md 1 · grammar.md 2 · dictionary 1)",
+        "",
+        "~/.config/aum/words.md:4 · private (yours; pr shares it) · resolve 2",
+        "**lantern** my reading: the lamp on the desk.",
+        "… (+11 lines · MORE)"
+      ]
+    },
+    {
+      "name": "define.private",
+      "note": "WORD -> meaning writes the private words.md",
+      "argv": [
+        "ZINNIA",
+        "->",
+        "a flower word"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · define ZINNIA · private +1 · 1 shareable",
+        "⏎ pr ZINNIA"
+      ],
+      "files": {
+        "home/.config/aum/words.md": [
+          "# Your private words (aum; every agent and the CLI read them; `pr WORD` shares one)",
+          "",
+          "- **ZINNIA** (private, {DATE} {HH:MM}, verbatim \"ZINNIA -> a flower word\"): a flower word"
+        ]
+      }
+    },
+    {
+      "name": "unknown.word",
+      "argv": [
+        "frobnicate"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · FROBNICATE",
+        "FROBNICATE: not found · HELP · MORE lists commands"
+      ]
+    },
+    {
+      "name": "unknown.near",
+      "tags": [
+        "difflib"
+      ],
+      "argv": [
+        "summry"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · summry: not found · did you mean summary?"
+      ]
+    },
+    {
+      "name": "unknown.near_def",
+      "tags": [
+        "difflib"
+      ],
+      "argv": [
+        "deff",
+        "x"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · deff: not found · did you mean def?"
+      ]
+    },
+    {
+      "name": "agent.gate",
+      "note": "a sentence goes to the agent CLI; AUM_AGENT=false and no TTY: the gate refuses, nothing is sent",
+      "tags": [
+        "agent-gate"
+      ],
+      "argv": [
+        "please",
+        "water",
+        "the",
+        "ferns"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · false · not sent (no TTY to ask; AUM_AGENT_YES=1 skips the gate)"
+      ]
+    },
+    {
+      "name": "agent.none",
+      "note": "no AUM_AGENT and no claude/codex on PATH",
+      "tags": [
+        "agent-gate"
+      ],
+      "argv": [
+        "please",
+        "water",
+        "the",
+        "ferns"
+      ],
+      "env": {
+        "AUM_AGENT": null,
+        "PATH": "{TMP}/emptybin"
+      },
+      "exit": 2,
+      "stdout": [
+        "FAIL · agent · no agent configured (set AUM_AGENT, or put claude / codex on PATH)"
+      ]
+    },
+    {
+      "name": "mark.nothing",
+      "argv": [
+        "."
+      ],
+      "exit": 1,
+      "stdout": [
+        "PARTIAL · . · nothing to approve"
+      ]
+    },
+    {
+      "name": "exit",
+      "argv": [
+        ")))"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · ))) · bye"
+      ]
+    },
+    {
+      "name": "close",
+      "argv": [
+        "C"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · C · output window (0)",
+        "(nothing ran)",
+        "closed"
+      ]
+    },
+    {
+      "name": "register",
+      "argv": [
+        "A/U"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · register A/U (HUD)"
+      ]
+    },
+    {
+      "name": "aum_prefix",
+      "argv": [
+        "aum",
+        "version"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · version · aum skill 1.5.0"
+      ]
+    },
+    {
+      "name": "empty",
+      "argv": [
+        ""
+      ],
+      "exit": 0,
+      "stdout": []
+    },
+    {
+      "name": "dry_run",
+      "argv": [
+        "summary?"
+      ],
+      "exit": 0,
+      "stdout": [
+        "OK · summary? · dry run · would run: aum summary (reads aum-data/) · class: none"
+      ]
+    },
+    {
+      "name": "cwd.ls",
+      "note": "no workspace: LS / RG / SHOW / CAT read the current folder; SHOW <spec> reads the shipped aum-data specs (PR #21)",
+      "argv": [
+        "LS"
+      ],
+      "home": "folder",
+      "exit": 0,
+      "stdout": [
+        "OK · LS",
+        "README.md",
+        "sub/"
+      ]
+    },
+    {
+      "name": "cwd.ls.sub",
+      "note": "no workspace: LS / RG / SHOW / CAT read the current folder; SHOW <spec> reads the shipped aum-data specs (PR #21)",
+      "argv": [
+        "LS",
+        "sub"
+      ],
+      "home": "folder",
+      "exit": 0,
+      "stdout": [
+        "OK · LS",
+        "a.txt"
+      ]
+    },
+    {
+      "name": "cwd.ls.outside",
+      "note": "no workspace: LS / RG / SHOW / CAT read the current folder; SHOW <spec> reads the shipped aum-data specs (PR #21)",
+      "argv": [
+        "LS",
+        ".."
+      ],
+      "home": "folder",
+      "exit": 2,
+      "stdout": [
+        "FAIL · LS",
+        "..: outside the current folder"
+      ]
+    },
+    {
+      "name": "cwd.show.spec",
+      "note": "no workspace: LS / RG / SHOW / CAT read the current folder; SHOW <spec> reads the shipped aum-data specs (PR #21)",
+      "argv": [
+        "SHOW",
+        "spec"
+      ],
+      "home": "folder",
+      "exit": 0,
+      "stdout": [
+        "OK · SHOW",
+        "# AUM core spec (test fixture)",
+        "",
+        "Version: 9.9.0",
+        "Status: fixture",
+        "",
+        "An invented data root for the shared fixtures (ci/fixtures/README.md). Not the shipped aum-data."
+      ]
+    },
+    {
+      "name": "cwd.show.file",
+      "note": "no workspace: LS / RG / SHOW / CAT read the current folder; SHOW <spec> reads the shipped aum-data specs (PR #21)",
+      "argv": [
+        "SHOW",
+        "README.md"
+      ],
+      "home": "folder",
+      "exit": 0,
+      "stdout": [
+        "OK · SHOW",
+        "README.md · 2 lines",
+        "# Readme (fixture folder)",
+        "hello"
+      ]
+    },
+    {
+      "name": "cwd.cat.file",
+      "note": "no workspace: LS / RG / SHOW / CAT read the current folder; SHOW <spec> reads the shipped aum-data specs (PR #21)",
+      "argv": [
+        "CAT",
+        "README.md"
+      ],
+      "home": "folder",
+      "exit": 0,
+      "stdout": [
+        "OK · SHOW",
+        "README.md · 2 lines",
+        "# Readme (fixture folder)",
+        "hello"
+      ]
+    },
+    {
+      "name": "cwd.show.unknown",
+      "note": "no workspace: LS / RG / SHOW / CAT read the current folder; SHOW <spec> reads the shipped aum-data specs (PR #21)",
+      "argv": [
+        "SHOW",
+        "nosuch"
+      ],
+      "home": "folder",
+      "exit": 2,
+      "stdout": [
+        "FAIL · SHOW",
+        "nosuch: no such spec"
+      ]
+    },
+    {
+      "name": "cwd.show.near",
+      "note": "no workspace: LS / RG / SHOW / CAT read the current folder; SHOW <spec> reads the shipped aum-data specs (PR #21)",
+      "argv": [
+        "SHOW",
+        "grammer"
+      ],
+      "home": "folder",
+      "exit": 2,
+      "stdout": [
+        "FAIL · SHOW",
+        "grammer: no such spec · did you mean grammar?"
+      ]
+    },
+    {
+      "name": "cwd.show.list",
+      "note": "no workspace: LS / RG / SHOW / CAT read the current folder; SHOW <spec> reads the shipped aum-data specs (PR #21)",
+      "argv": [
+        "SHOW"
+      ],
+      "home": "folder",
+      "exit": 0,
+      "stdout": [
+        "OK · SHOW",
+        "SHOW <spec|aum|grammar|words|dictionary|resolution|vocabularies|am|git|matrix|cli|transform|obfuscation>"
+      ]
+    },
+    {
+      "name": "cwd.rg",
+      "note": "no workspace: LS / RG / SHOW / CAT read the current folder; SHOW <spec> reads the shipped aum-data specs (PR #21)",
+      "argv": [
+        "RG",
+        "hello"
+      ],
+      "home": "folder",
+      "exit": 0,
+      "stdout": [
+        "OK · RG",
+        "./README.md:2:hello"
+      ]
+    }
+  ]
+}

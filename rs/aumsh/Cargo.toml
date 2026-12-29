@@ -1,0 +1,12 @@
+[package]
+name = "aumsh"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[[bin]]
+name = "aumsh"
+path = "src/main.rs"
+
+[dependencies]
+aum-aul = { path = "../aul", version = "1.5.0" }

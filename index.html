@@ -47,12 +47,12 @@
 
 <section class="hero">
   <div>
-    <div class="kicker">ASCII Ursprache · v1.4.0</div>
+    <div class="kicker">ASCII Ursprache · v1.5.0</div>
     <h1>Talk to your agent like a <em>shell</em>.</h1>
     <p>A few keystrokes, and it does what you mean: <code>s</code> for status, <code>n</code> for the next task, <code>.</code> to approve. Your own words in plain files. Anything public still needs a sentence from you.</p>
     <a href="#install">Install the skill</a>
   </div>
-  <div class="window"><div class="window-top"><span>aum</span><span>chat · terminal · phone</span></div>
+  <div class="window"><div class="window-top"><span>aum</span><span>chat · terminal · window · MCP</span></div>
   <div class="demo"><pre>you    s
 agent  OK · STATUS · ## main
 you    spec: dark mode toggle
@@ -61,7 +61,7 @@ you    -&gt;impl // expecting: pr link
 agent  OK · #12 on a branch · tests 18/18 · draft PR #42
 you    push it to main
 agent  Public: please confirm in words.</pre>
-  <p class="description">The same words work in a chat with Claude Code or Codex, in a terminal, and in the phone app.</p></div></div>
+  <p class="description">The same words work in a chat with Claude Code or Codex, in a terminal, in its own desktop window, from any MCP client, and in the phone app.</p></div></div>
 </section>
 
 <section class="section" id="chain">
@@ -88,7 +88,19 @@ agent  Public: please confirm in words.</pre>
     <article class="layer"><span class="tag rel">released</span><h3>aum, the CLI</h3>
       <p><code>aum.py</code>: the deterministic core. Resolves a word through core words, your words, the public words and grammar, man pages and loanwords, then proposals. Same answer every time; no model involved.</p>
       <pre>aum s · aum def LGTM · aum summary · aum n
-aum          (no words: a REPL, like claude or codex)</pre></article>
+aum --repl   (a REPL with history)</pre>
+      <p>The Rust build (<code>cargo install</code>, in dev) passes the same shared fixtures as <code>aum.py</code>.</p></article>
+    <article class="layer"><span class="tag dev">dev</span><h3>aum, the harness</h3>
+      <p>Run <code>aum</code> with no words in a project folder and it becomes a small coding harness in the terminal, like <code>codex</code> or <code>claude</code>: it drives Codex over stdio, streams the reply, shows each tool call for approval inline (<code>y</code> / <code>.</code> / <code>n</code>), and keeps every session as a file. Your AUM words work in the same input line.</p>
+      <pre>$ aum
+› ;s            → STATUS, no model
+› fix the flaky test   → Codex, approvals inline</pre></article>
+    <article class="layer"><span class="tag dev">dev</span><h3>aum ui, the window</h3>
+      <p>The same harness in a desktop window (Tauri, Rust core, TypeScript UI): conversation, tool calls with <code>.</code> <code>..</code> <code>...</code> buttons, interrupt, the task board beside it. Each run can be read back as a trace, and a small eval set checks that agents read AUM words the way the spec says.</p>
+      <pre>aum ui   (macOS; opens the window for this folder)</pre></article>
+    <article class="layer"><span class="tag dev">dev</span><h3>MCP server</h3>
+      <p>AUM as tools for any MCP client: Claude Desktop, Grok Build, OpenClaw. The server runs the same <code>aum</code> binary, so the answers match the CLI word for word; the spec, words and grammar come along as resources. Anything public still waits for your sentence.</p>
+      <pre>"aum": { "command": "node", "args": [".../mcp/dist/index.js"] }</pre></article>
     <article class="layer"><span class="tag rel">released</span><h3>Commands</h3>
       <p><code>chatsh.py</code>: the command table underneath (LS, RG, DIFF, LOG, SHOW, HELP, MORE). Read-only by construction: there is no code path to a public action.</p>
       <pre>aum LS · aum RG word · aum DIFF · aum MORE</pre></article>
@@ -111,7 +123,7 @@ aum accept GOAL · aum pr SHIP</pre></article>
 aum$ git st   → git status --short --branch
 aum$ du       → du -sk ./*/ | sort -rn | head -5</pre></article>
     <article class="layer"><span class="tag rel">released</span><h3>Workbench</h3>
-      <p><code>aum ui</code>: a local web view of the CLI on your machine, bound to 127.0.0.1. It is also the host the phone app talks to: it serves the app at <code>/app/</code>.</p>
+      <p><code>aum ui</code> in the Python release: a local web view of the CLI on your machine, bound to 127.0.0.1 (the Rust build's <code>aum ui</code> opens the window above). It is also the host the phone app talks to: it serves the app at <code>/app/</code>.</p>
       <p>Workspaces: <code>aum ui --ws code</code> opens several repos at once; <code>TOP</code> and <code>NEXT</code> answer across them, <code>cd NAME</code> steps into one.</p>
       <pre>aum ui → http://127.0.0.1:8765</pre></article>
     <article class="layer"><span class="tag rel">released</span><h3>Forest and stress</h3>
@@ -199,10 +211,12 @@ OK · forest · 1 word · 4 branches · 0 void</pre></article>
 
 <section class="section" id="paths">
   <div class="kicker">Where you use it</div>
-  <h2>Three ways in, one language</h2>
+  <h2>Five ways in, one language</h2>
   <div class="paths">
     <article class="path"><h3>In a chat</h3><p>Claude Code or Codex with the skill. Type <code>aum</code>, then short words. The agent runs the shell and shows its answer.</p></article>
     <article class="path"><h3>In a terminal</h3><p>Link the launcher into your PATH: <code>aum</code> opens a REPL with history; <code>aum s</code> runs one word.</p></article>
+    <article class="path"><h3>In a window</h3><p><code>aum ui</code> opens the harness as a desktop app: the conversation, approvals as buttons, the board beside it.</p></article>
+    <article class="path"><h3>From an MCP client</h3><p>Add the aum server to Claude Desktop, Grok Build or OpenClaw, and every agent there can call AUM words as tools.</p></article>
     <article class="path"><h3>On the phone</h3><p>Demo offline anywhere. Live mode reaches the Workbench on your own computer over a private network (e.g. Tailscale): same origin, your devices only, nothing public.</p></article>
   </div>
 </section>

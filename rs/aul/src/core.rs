@@ -34,7 +34,7 @@ pub fn private_home() -> PathBuf {
                 .join("aum")
         })
 }
-fn read(name: &str) -> String {
+pub(crate) fn read(name: &str) -> String {
     fs::read_to_string(root().join(name)).unwrap_or_else(|_| {
         if env::var_os("AUM_ROOT").is_some() || env::var_os("CHATSH_ROOT").is_some() {
             return String::new();
@@ -93,7 +93,7 @@ fn page(first: Vec<String>, rest: Vec<String>, short: bool) -> String {
     }
     result
 }
-fn normal_page(head: &str, body: &str) -> String {
+pub(crate) fn normal_page(head: &str, body: &str) -> String {
     let l: Vec<_> = body.lines().map(str::to_string).collect();
     let n = l.len().min(page_size());
     let mut first = vec![head.into()];
@@ -377,10 +377,8 @@ pub fn hud() -> String {
         dict_rows(&d).len()
     )
 }
-fn define(w: &str) -> String {
-    if w.is_empty() {
-        return "FAIL · def · needs a word: def WORD (case-sensitive)".into();
-    }
+type Hit = (usize, String, String);
+fn definition_hits(w: &str) -> (Vec<Hit>, [usize; 4], std::collections::BTreeSet<String>) {
     let mut hits: Vec<(usize, String, String)> = Vec::new();
     let mut counts = [0; 4];
     let mut alt = std::collections::BTreeSet::new();
@@ -496,6 +494,13 @@ fn define(w: &str) -> String {
             format!("| {} |", r[1..].join(" | ")),
         ))
     }
+    (hits, counts, alt)
+}
+fn define(w: &str) -> String {
+    if w.is_empty() {
+        return "FAIL · def · needs a word: def WORD (case-sensitive)".into();
+    }
+    let (mut hits, counts, alt) = definition_hits(w);
     let c = format!(
         "{}words.md {} · grammar.md {} · dictionary {}",
         if counts[0] > 0 {
@@ -545,6 +550,23 @@ fn define(w: &str) -> String {
 const BOARD_HINT: &str =
     "no TASKS.md here (agent: ask the tracker for my open tickets, most important first)";
 fn tasks(s: &str) -> String {
+    if matches!(s, "tasks starter" | "TASKS starter") {
+        let t = read("TASKS.starter.md");
+        let text = if t.is_empty() {
+            include_str!("../../../aum/aum-data/TASKS.starter.md").into()
+        } else {
+            t
+        };
+        return normal_page(
+            "OK · TASKS starter",
+            &format!(
+                "starter list (no board; your own: TASKS.md) · {} lines\n{}",
+                text.lines().count(),
+                text.trim_end()
+            ),
+        );
+    }
+
     let (path, text, t) = board::read();
     let w = s.split_whitespace().next().unwrap_or("");
     let id = s.split_whitespace().last().filter(|x| x.starts_with('#'));
@@ -750,7 +772,13 @@ fn status(w: &str, arg: &str) -> String {
     }
 }
 pub fn dispatch(line: &str) -> String {
-    let line = line.trim();
+    let raw = line.trim();
+    let expanded = if let Some(global) = raw.strip_prefix('!') {
+        global.to_string()
+    } else {
+        shell::expand_alias(raw)
+    };
+    let line = expanded.trim();
     if line.is_empty() {
         return "PARTIAL · aum · empty line".into();
     }
@@ -861,6 +889,13 @@ pub fn dispatch(line: &str) -> String {
     }
     let (w, arg) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
     let arg = arg.trim();
+    if let Some(r) = w.strip_prefix("a:") {
+        return crate::stack::dispatch("a", format!("{r} {arg}").trim());
+    }
+    if matches!(w, "a" | "d" | "UNDO" | "UNDO?") {
+        return crate::stack::dispatch(w, arg);
+    }
+    crate::stack::break_undo();
     if let Some(r) = w.strip_prefix("def:") {
         return define(format!("{r} {arg}").trim());
     }
@@ -910,10 +945,17 @@ pub fn dispatch(line: &str) -> String {
         ")))" | "q" | "Q" => "OK · ))) · bye".into(),
         "C" => "OK · C · output window (0)\n(nothing ran)\nclosed".into(),
         "A/U" => "OK · register A/U (HUD)".into(),
-        "ui" | "forest" | "pr" | "DERIVE?" | "ADOPT" | "RESTART" => {
+        "alias" | "unalias" => shell::alias_command(w, arg),
+        "/t" => crate::agent::directive(arg),
+        "RESTART" => crate::agent::dispatch(line),
+        "forest" => forest(arg),
+        "ui" | "pr" | "DERIVE?" | "ADOPT" => {
             format!("FAIL · {w} · not yet ported")
         }
         _ => {
+            if let Some(out) = crate::commands::dispatch(w, arg) {
+                return out;
+            }
             if let Some((a, b)) = w.split_once('-') {
                 if !a.is_empty()
                     && a.chars().all(|c| c.is_ascii_uppercase())
@@ -935,21 +977,14 @@ pub fn dispatch(line: &str) -> String {
                 return format!("FAIL · {w}: not found · did you mean {n}?");
             }
             if !arg.is_empty() {
-                return match env::var("AUM_AGENT") {
-                    Ok(a) => format!(
-                        "FAIL · {a} · not sent (no TTY to ask; AUM_AGENT_YES=1 skips the gate)"
-                    ),
-                    Err(_) => {
-                        "FAIL · agent · none (set AUM_AGENT, or claude / codex on PATH)".into()
-                    }
-                };
+                return crate::agent::dispatch(line);
             }
             let u = w.to_uppercase();
             format!("FAIL · {u}\n{u}: not found · HELP · MORE lists commands")
         }
     }
 }
-fn json_string(s: &str) -> String {
+pub(crate) fn json_string(s: &str) -> String {
     let mut out = String::from("\"");
     for c in s.chars() {
         match c {
@@ -974,7 +1009,24 @@ fn result_code(s: &str) -> i32 {
         0
     }
 }
+fn log(line: &str, result: &str) {
+    if let Ok(mut f) = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(shell::history())
+    {
+        let _ = writeln!(
+            f,
+            "{} {:7} aum {line}",
+            date("+%Y-%m-%d %H:%M:%S"),
+            ["OK", "PARTIAL", "FAIL"][result_code(result) as usize]
+        );
+    }
+}
 pub fn run(args: &[String]) -> i32 {
+    if let Some(code) = crate::workspace::run(args) {
+        return code;
+    }
     if args.is_empty() {
         return repl(false);
     }
@@ -999,6 +1051,7 @@ pub fn run(args: &[String]) -> i32 {
     }
     let result = dispatch(&line);
     let code = result_code(&result);
+    log(&line, &result);
     if json {
         let suggestion = if result.contains(" · MORE)") {
             json_string("MORE")
@@ -1020,18 +1073,15 @@ pub fn run(args: &[String]) -> i32 {
     }
 }
 pub fn repl(dense: bool) -> i32 {
-    let stdin = io::stdin();
-    let tty = stdin.is_terminal();
+    use crate::line_edit::{Editor, Mode, ReadLine};
+    let mut editor = Editor::new(if dense { Mode::Am } else { Mode::Aum });
     println!("{}", hud());
     loop {
-        if tty {
-            print!("{}", if dense { "am> " } else { "aum> " });
-            let _ = io::stdout().flush();
-        }
-        let mut l = String::new();
-        if stdin.read_line(&mut l).unwrap_or(0) == 0 {
-            return 0;
-        }
+        let l = match editor.read() {
+            ReadLine::Line(l) => l,
+            ReadLine::Interrupted => continue,
+            ReadLine::Eof => return 0,
+        };
         let s = l.trim();
         if s.is_empty() {
             continue;
@@ -1039,11 +1089,7 @@ pub fn repl(dense: bool) -> i32 {
         if s == "q" || s == ")))" {
             return 0;
         }
-        shell::append_history(
-            if dense { "AM_HISTFILE" } else { "AUM_HISTFILE" },
-            if dense { ".am_history" } else { ".aum_history" },
-            s,
-        );
+        editor.remember(s);
         if dense {
             if let Some(plain) = s.strip_prefix('\\') {
                 println!("{}", dispatch(plain));
@@ -1060,7 +1106,10 @@ pub fn repl(dense: bool) -> i32 {
             println!("→ {expanded}");
             if let Ok(ins) = am::parse(&line) {
                 for i in ins {
-                    if matches!(i.command.as_str(), "STATUS" | "TOP" | "NEXT" | "MORE") {
+                    if matches!(
+                        i.command.as_str(),
+                        "STATUS" | "TOP" | "NEXT" | "MORE" | "DF" | "PS" | "DIFF"
+                    ) {
                         println!("{}", dispatch(&i.command));
                         continue;
                     }
@@ -1075,4 +1124,203 @@ pub fn repl(dense: bool) -> i32 {
             println!("{}", dispatch(s))
         }
     }
+}
+
+/// Case-exact completion over commands and vocabulary, with def: prefix.
+pub fn completions(before: &str) -> (usize, Vec<String>) {
+    let start = before.rfind(char::is_whitespace).map_or(0, |i| i + 1);
+    let prefix = &before[start..];
+    let head = &before[..start];
+    let commands = [
+        "version", "VERSION", "summary", "SUMMARY", "status", "STATUS", "s", "def", "DEF", "HUD",
+        "hud", "SKILL", "skill", "HELP", "help", "MORE", "more", "TOP", "t", "NEXT", "n", "tasks",
+        "TASKS", "show", "SHOW", "LS", "RG", "TIME", "DIFF", "TAG", "PS", "DF", "WC", "LOG", "DAY",
+        "SPEC", "HISTORY", "UNDO", "EL", "pr", "forest", "ui", "alias", "unalias", "propose",
+        "accept", "reject", "RESTART", "DERIVE?", "ADOPT", "C", ")))", "q", "am", "cd", "pwd",
+    ];
+    let terms = || {
+        let mut pool = std::collections::BTreeSet::<String>::new();
+        for (_, names, _, _) in words(&read("words.md")) {
+            pool.extend(names);
+        }
+        for (_, names, _, _) in words(&fs::read_to_string(private_path()).unwrap_or_default()) {
+            pool.extend(names);
+        }
+        let (_, d) = dict();
+        for r in dict_rows(&d) {
+            pool.insert(r[1].into());
+        }
+        pool
+    };
+    if head.trim().is_empty() {
+        if let Some((def, p)) = prefix.split_once(':') {
+            if matches!(def, "def" | "DEF") {
+                return (
+                    start,
+                    terms()
+                        .into_iter()
+                        .filter(|w| w.starts_with(p) && !w.contains(char::is_whitespace))
+                        .map(|w| format!("{def}:{w}"))
+                        .collect(),
+                );
+            }
+        }
+    }
+    let mut pool: std::collections::BTreeSet<String> =
+        commands.iter().map(|w| w.to_string()).collect();
+    if !head.trim().is_empty() {
+        pool.extend(terms());
+    }
+    (
+        start,
+        pool.into_iter()
+            .filter(|w| w.starts_with(prefix) && !w.contains(char::is_whitespace))
+            .collect(),
+    )
+}
+
+fn forest(arg: &str) -> String {
+    let mut brief = false;
+    let mut svg = None;
+    let mut words = Vec::new();
+    let mut args = arg.split_whitespace();
+    while let Some(w) = args.next() {
+        match w {
+            "--brief" => brief = true,
+            "--svg" => {
+                svg = args.next();
+                if svg.is_none() {
+                    return "FAIL · forest · --svg needs a file".into();
+                }
+            }
+            _ => words.push(w),
+        }
+    }
+    if words.is_empty() {
+        return "FAIL · forest · needs a line: forest WORDS [--svg FILE]".into();
+    }
+    let line = words.join(" ");
+    let mut trees = Vec::new();
+    for word in &words {
+        let mut branches = Vec::<(&str, String, String)>::new();
+        if let Some(alias) = shell::alias_expansion(word) {
+            branches.push(("alias", "alias table".into(), format!("{word} → {alias}")))
+        }
+        if crate::commands::NAMES.contains(word)
+            || matches!(*word, "forest" | "ui" | "pr" | "RESTART")
+        {
+            branches.push(("command", "native command".into(), word.to_string()));
+        }
+        let (mut hits, _, cases) = definition_hits(word);
+        hits.sort_by_key(|h| h.0);
+        for (_, src, text) in hits {
+            branches.push((
+                "tier",
+                src,
+                text.split_whitespace().collect::<Vec<_>>().join(" "),
+            ))
+        }
+        for c in cases {
+            branches.push((
+                "case",
+                "case form".into(),
+                format!("{c} (a different word: case carries meaning)"),
+            ))
+        }
+        let (_, vocab) = completions("");
+        let mut near: Vec<_> = vocab
+            .into_iter()
+            .filter(|w| w != word && shell::similarity(word, w) >= 0.75)
+            .collect();
+        near.sort_by(|a, b| {
+            shell::similarity(word, b)
+                .total_cmp(&shell::similarity(word, a))
+                .then(b.cmp(a))
+        });
+        for n in near.into_iter().take(3) {
+            branches.push((
+                "typo",
+                "vocabulary neighbour".into(),
+                format!("{word} ≈ {n}"),
+            ))
+        }
+        if branches.is_empty() {
+            branches.push((
+                "void",
+                "no rule holds".into(),
+                "void-function (judge / LLM call site)".into(),
+            ))
+        }
+        trees.push((word, branches));
+    }
+    let count = trees.iter().map(|(_, b)| b.len()).sum::<usize>();
+    let void = trees.iter().filter(|(_, b)| b[0].0 == "void").count();
+    let mut out = format!(
+        "OK · forest · {} word{} · {count} branches · {void} void",
+        words.len(),
+        if words.len() == 1 { "" } else { "s" }
+    );
+    if let Some(path) = svg {
+        let esc = |s: &str| {
+            s.replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;")
+                .replace('"', "&quot;")
+        };
+        let height = count * 22 + 40;
+        let mut doc=format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1100 {height}\" width=\"1100\" height=\"{height}\" font-family=\"monospace\" font-size=\"12\"><text x=\"8\" y=\"20\">{}</text>",esc(&line));
+        let mut y = 40;
+        for (word, bs) in &trees {
+            let mid = y + (bs.len() - 1) * 11;
+            doc+=&format!("<path d=\"M100 20 L200 {mid}\" stroke=\"#888\" fill=\"none\"/><text x=\"205\" y=\"{mid}\">{}</text>",esc(word));
+            for (kind, src, text) in bs {
+                doc+=&format!("<path d=\"M275 {mid} L330 {y}\" stroke=\"#bbb\" fill=\"none\"/><text x=\"335\" y=\"{y}\">{}</text>",esc(&cut(&format!("{kind} · {src}: {text}"),110)));
+                y += 22
+            }
+        }
+        doc += "</svg>\n";
+        if let Err(e) = fs::write(path, doc) {
+            return format!("FAIL · forest · {e}");
+        }
+        out += &format!(" · svg {path}");
+    }
+    if !brief {
+        out += &format!(
+            "\n#+TITLE: forest · {line}\n#+PROPERTY: words {} · branches {count}",
+            words.len()
+        )
+    }
+    for (word, bs) in trees {
+        let kinds = ["step0", "alias", "command", "tier", "case", "typo", "void"];
+        let counts: Vec<_> = kinds
+            .iter()
+            .map(|k| (*k, bs.iter().filter(|b| b.0 == *k).count()))
+            .filter(|(_, n)| *n > 0)
+            .collect();
+        if brief {
+            out += &format!(
+                "\n{word:<10} {:>2} · {}",
+                bs.len(),
+                counts
+                    .iter()
+                    .map(|(k, n)| if *n == 1 {
+                        k.to_string()
+                    } else {
+                        format!("{k}×{n}")
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            )
+        } else {
+            out += &format!(
+                "\n* {word}\n:PROPERTIES:\n:BRANCHES: {}\n:KINDS: {}\n:END:",
+                bs.len(),
+                counts.iter().map(|(k, _)| *k).collect::<Vec<_>>().join(" ")
+            );
+            for (kind, src, text) in bs {
+                out += &format!("\n** {kind} · {src}\n   {text}")
+            }
+        }
+    }
+    out
 }

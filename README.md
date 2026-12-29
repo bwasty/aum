@@ -105,7 +105,7 @@ ln -s ~/.claude/skills/aum/aumsh ~/.local/bin/aumsh   # the shell, optional
 
 ### From source (latest)
 
-Native Rust binaries (M2; requires [Rust](https://www.rust-lang.org)).
+Native Rust binaries (M3; requires [Rust](https://www.rust-lang.org)).
 
 ```sh
 cargo install --git https://github.com/bwasty/aum.git aum aumsh aum-am
@@ -116,20 +116,28 @@ binaries are both named `aum` and `aumsh`. Install latest main globally.
 Test an unmerged branch in an isolated root instead of replacing that install:
 
 ```sh
-cargo install --root /tmp/aum-rs-test --git https://github.com/bwasty/aum.git --branch rust-m2 aum aumsh aum-am
+cargo install --root /tmp/aum-rs-test --git https://github.com/bwasty/aum.git --branch rust-m3 aum aumsh aum-am
 /tmp/aum-rs-test/bin/am expand ';*n'
 /tmp/aum-rs-test/bin/am
 /tmp/aum-rs-test/bin/aumsh
 ```
 
-M2 implements the shared fixture-covered AUM commands, task board, dense parser
-and native REPLs. The Rust binaries never invoke Python. The Python skill is
-still the reference implementation. The Rust REPLs use standard terminal
-input and append history; tab completion and interactive history recall are
-not yet implemented. Source introspection (`am validate`), workspaces, the
-agent gate, workbench, parse forest, proposal/PR workflows and other commands
-outside the shared fixtures are not yet fully ported. Use the Python skill
-for those features until they are ported.
+M3 implements all shared fixtures, the dense parser, native REPLs, terminal
+completion and history recall (macOS/Linux), native task and workspace views,
+read-oriented chat-shell/Unix commands, Factor stack/undo, aliases, a
+derivation forest, and the explicitly gated agent CLI. Rust never falls back
+to Python. The Python skill remains the behavioral reference.
+
+The terminal editor uses system `stty` when standard input and output are
+TTYs, restoring terminal settings after each line. On systems without
+`stty`, it falls back to standard line input (not Python).
+
+This is still a partial behavioral port beyond the shared fixtures. In
+particular, the Workbench server, vocabulary proposal/accept/share workflow,
+spec-patch approval and derivation adoption workflows, Emacs evaluator,
+full workspace edge-case parity and several Unix command refinements remain
+to be ported. Commands involving external actions require explicit user
+approval and are not silently delegated to another implementation.
 
 ## Try it
 

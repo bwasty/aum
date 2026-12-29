@@ -139,6 +139,49 @@ fn self_test() -> i32 {
     }
 }
 
+fn validate() -> i32 {
+    let mut targets = PRIMITIVES.to_vec();
+    targets.sort_by_key(|p| p.key);
+    let grammar = include_str!("../../../aum/aum-data/grammar.md");
+    let mut findings = Vec::new();
+    for p in targets {
+        let mut words = Vec::new();
+        for word in [p.monadic, p.dyadic].into_iter().flatten() {
+            let w = if word == "a:" { "ADD" } else { word };
+            if !words.contains(&w) {
+                words.push(w)
+            }
+        }
+        for word in words {
+            let exists = if p.source == "grammar" {
+                grammar.contains(word)
+            } else {
+                crate::commands::NAMES.contains(&word)
+            };
+            findings.push((
+                exists,
+                format!(
+                    "{} '{}' → {word} ({} in {})",
+                    if exists { "OK  " } else { "FAIL" },
+                    p.key,
+                    if exists { "found" } else { "NOT found" },
+                    p.source
+                ),
+            ));
+        }
+    }
+    let ok = findings.iter().all(|(ok, _)| *ok);
+    println!("{} · am validate", if ok { "OK" } else { "FAIL" });
+    for (_, line) in findings {
+        println!("{line}")
+    }
+    if ok {
+        0
+    } else {
+        2
+    }
+}
+
 pub fn run(args: &[String]) -> i32 {
     let Some(cmd) = args.first() else {
         return crate::core::repl(true);
@@ -170,8 +213,7 @@ pub fn run(args: &[String]) -> i32 {
         "help" => println!("OK · am help\n{HELP}"),
         "test" => return self_test(),
         "validate" => {
-            println!("FAIL · am validate · reference source introspection not yet ported");
-            return 2;
+            return validate();
         }
         unknown => {
             println!("FAIL · am {unknown} · unknown subcommand (expand | prims | cheat | validate | test | help)");

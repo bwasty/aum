@@ -159,8 +159,9 @@
       ],
       "exit": 0,
       "stdout": [
-        "→ cat /proc/loadavg; free -m"
-      ]
+        "→ uptime; free -m 2>/dev/null || vm_stat | head -6"
+      ],
+      "note": "portable: Linux (free) and macOS (vm_stat); /proc/loadavg and free -m alone fail on macOS"
     },
     {
       "name": "n.TIME",

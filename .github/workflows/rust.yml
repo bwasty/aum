@@ -21,6 +21,12 @@ jobs:
         run: cargo test --locked --manifest-path rs/Cargo.toml
       - name: Build
         run: cargo build --locked --release --manifest-path rs/Cargo.toml
+      - name: Verify the native window fallback on Linux
+        run: |
+          if rs/target/release/aum ui >ui-output.txt 2>&1; then
+            exit 1
+          fi
+          grep -Fx 'aum: not built with ui' ui-output.txt
       - name: Clippy
         run: cargo clippy --locked --manifest-path rs/Cargo.toml --all-targets -- -D warnings
       - name: Shared fixtures (native Rust)

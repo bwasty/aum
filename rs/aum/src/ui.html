@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>AUM</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    font: 14px -apple-system, BlinkMacSystemFont, sans-serif;
+    --paper: #f9f8f5; --side: #eeece6; --ink: #22241d; --quiet: #555950;
+    --line: #d3d4ca; --accent: #284b3d; --accent-ink: white; --approval: #f5e8ce;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #191c18; --side: #222720; --ink: #eeeFE7; --quiet: #adb7ab;
+      --line: #3e493e; --accent: #a4d5ba; --accent-ink: #16241a; --approval: #392e1b;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--paper); color: var(--ink); }
+  header { min-width: 0; display: flex; align-items: baseline; gap: 16px; padding: 15px 20px; border-bottom: 1px solid var(--line); }
+  header strong { font-size: 15px; letter-spacing: .06em; }
+  #cwd { flex: 1; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+  #cwd, #status, .role { color: var(--quiet); font-size: 12px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(165px, 30vw, 350px); min-height: 0; }
+  section { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; }
+  #conversation { padding: 12px 24px; overflow: auto; }
+  article { padding: 13px 0; border-bottom: 1px solid var(--line); }
+  article:last-child { border-bottom: 0; }
+  .role { display: block; margin-bottom: 5px; font-weight: 650; }
+  pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.55 ui-monospace, monospace; }
+  article[data-role="codex"] pre, article[data-role="you"] pre { font: inherit; line-height: 1.55; }
+  aside { overflow: auto; padding: 17px 16px; background: var(--side); border-left: 1px solid var(--line); }
+  h2 { margin: 0 0 12px; font-size: 14px; }
+  #composer { padding: 13px 20px; border-top: 1px solid var(--line); }
+  form, .actions { display: flex; align-items: center; gap: 8px; }
+  textarea, button { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
+  textarea { flex: 1; min-width: 0; padding: 9px; resize: vertical; }
+  button { padding: 7px 10px; white-space: nowrap; cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  article button { display: block; margin-bottom: 7px; }
+  #approval { background: var(--approval); padding: 11px; border-radius: 6px; }
+  #approval pre { max-height: 22vh; overflow: auto; margin-bottom: 9px; }
+</style>
+</head>
+<body>
+<header><strong>AUM</strong><span id="cwd"></span><span id="status" role="status"></span></header>
+<main>
+  <section aria-label="Conversation">
+    <div id="conversation" role="log" aria-label="Conversation"></div>
+    <div id="composer">
+      <div id="approval" aria-labelledby="approval-title" hidden>
+        <h2 id="approval-title">Codex approval</h2>
+        <pre id="details"></pre>
+        <div class="actions">
+          <button type="button" class="primary" id="allow">Allow once (Y)</button>
+          <button type="button" id="deny">Decline (N)</button>
+          <button type="button" id="stop-approval">Interrupt</button>
+        </div>
+      </div>
+      <form id="prompt">
+        <textarea id="input" rows="1" aria-label="Prompt" placeholder="Enter a command or prompt"></textarea>
+        <button type="submit" class="primary" id="send">Send</button>
+        <button type="button" id="stop" hidden>Interrupt</button>
+      </form>
+    </div>
+  </section>
+  <aside aria-labelledby="tasks-title"><h2 id="tasks-title">Tasks</h2><pre id="tasks"></pre></aside>
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  const post = (action, fields = {}) => window.ipc.postMessage(JSON.stringify({action, ...fields}));
+  const conversation = byId("conversation");
+  const input = byId("input");
+  let approvalId;
+
+  function setText(node, text) {
+    if (node.textContent !== text) node.textContent = text;
+  }
+
+  window.renderSession = state => {
+    const follow = conversation.scrollHeight - conversation.scrollTop - conversation.clientHeight < 28;
+    setText(byId("cwd"), state.cwd);
+    byId("cwd").title = state.cwd;
+    setText(byId("status"), (state.active ? "Running · " : "") + "Codex · " + state.model);
+    setText(byId("tasks"), state.tasks);
+    for (const [index, entry] of state.entries.entries()) {
+      let row = conversation.children[index];
+      if (!row) {
+        row = document.createElement("article");
+        row.dataset.role = entry.label;
+        const label = document.createElement(entry.label === "tool" ? "button" : "span");
+        if (entry.label === "tool") {
+          label.type = "button";
+          label.addEventListener("click", () => post("fold", {index}));
+        } else {
+          label.className = "role";
+          label.textContent = entry.label;
+        }
+        row.append(label, document.createElement("pre"));
+        conversation.append(row);
+      }
+      if (entry.label === "tool") {
+        setText(row.firstChild, entry.collapsed ? "Show tool output" : "Hide tool output");
+        row.firstChild.setAttribute("aria-expanded", String(!entry.collapsed));
+      }
+      setText(row.lastChild, entry.text);
+    }
+    if (follow) conversation.scrollTop = conversation.scrollHeight;
+    const wasApproving = approvalId !== undefined;
+    approvalId = state.approval?.id;
+    const approving = approvalId !== undefined;
+    byId("approval").hidden = !approving;
+    byId("prompt").hidden = approving;
+    if (approving) setText(byId("details"), state.approval.details);
+    if (!wasApproving && approving) byId("deny").focus();
+    if (wasApproving && !approving) input.focus();
+    byId("stop").hidden = !state.active;
+    byId("send").disabled = state.active;
+  };
+
+  function approve(answer) {
+    if (approvalId !== undefined) post("approve", {id: approvalId, answer});
+  }
+
+  byId("allow").addEventListener("click", () => approve("y"));
+  byId("deny").addEventListener("click", () => approve("n"));
+  byId("stop").addEventListener("click", () => post("interrupt"));
+  byId("stop-approval").addEventListener("click", () => post("interrupt"));
+  byId("prompt").addEventListener("submit", event => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text || byId("send").disabled) return;
+    if (conversation.children.length) conversation.scrollTop = conversation.scrollHeight;
+    post("prompt", {text});
+    input.value = "";
+  });
+  input.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      byId("prompt").requestSubmit();
+    }
+  });
+  document.addEventListener("keydown", event => {
+    if (approvalId !== undefined && ["y", ".", "n"].includes(event.key)) {
+      event.preventDefault();
+      if (!event.repeat) approve(event.key);
+    } else if (event.ctrlKey && event.key === "c" && !window.getSelection().toString()) {
+      post("interrupt");
+    }
+  });
+  input.focus();
+  post("ready");
+</script>
+</body>
+</html>

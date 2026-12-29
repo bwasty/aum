@@ -153,6 +153,12 @@ The session transcript lands in
 `${XDG_STATE_HOME:-~/.local/state}/aum/sessions/`. Use `aum --repl` to launch the
 earlier line editor. `aumsh` remains the shell.
 
+On macOS, `aum ui` opens the same harness in a native window using the
+system WebKit view. It starts in the terminal's current project folder
+and writes the same JSONL transcript. Build it with
+`cargo install --locked --path rs/aum`. The window is enabled by default
+on macOS and can be omitted with `--no-default-features`.
+
 ## Try it
 
 ```

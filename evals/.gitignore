@@ -6,6 +6,3 @@ dist/
 
 # Evaluation output
 output/
-
-# Package lock
-package-lock.json

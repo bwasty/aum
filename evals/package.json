@@ -10,7 +10,8 @@
     "build": "tsc",
     "eval": "tsx src/cli.ts",
     "test": "node --import tsx --test src/**/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "audit:cli": "tsx src/dataset/audit.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

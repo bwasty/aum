@@ -15,7 +15,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-import { loadCases, loadCasesByPattern, loadCasesByTag } from './dataset/index.js';
+import { loadCases, loadCasesByPattern } from './dataset/index.js';
 import { createProvider } from './providers/index.js';
 import { runEval, loadSystemPrompt } from './runner.js';
 import { formatReportMarkdown } from './traces/index.js';
@@ -44,7 +44,7 @@ Usage:
 Options:
   -p, --provider <name>   Provider: mock, claude-cli, codex-cli (CLI login, no API keys); anthropic, xai, openai (API keys, off by default) (default: mock)
   -m, --model <name>      Model name (uses provider default if not specified)
-  -c, --cases <pattern>   Filter cases by ID pattern (glob-like, e.g. "core.*")
+  -c, --cases <pattern>   Filter cases by ID pattern (glob-like, e.g. "model.*")
   -t, --tag <tag>         Filter cases by tag (e.g. "safety")
   -o, --output <dir>      Output directory (default: evals/output)
       --otel              Enable OpenTelemetry tracing (requires OTEL_EXPORTER_OTLP_ENDPOINT)
@@ -58,8 +58,8 @@ Environment Variables:
   OTEL_EXPORTER_OTLP_ENDPOINT  OTLP endpoint for tracing
 
 Examples:
-  npm run eval                                   # Run all cases with mock provider
-  npm run eval -- -p mock -c "core.*"            # Run core cases with mock
+  npm run eval                                   # Run the model suite with mock provider
+  npm run eval -- -p mock -c "model.*"           # Run contextual approval cases with mock
   npm run eval -- -p anthropic -m claude-sonnet-4-20250514 -v  # Run with Claude
   npm run eval -- -t safety -v                   # Run safety-tagged cases
 `);
@@ -69,18 +69,10 @@ Examples:
 async function main(): Promise<void> {
   const providerName = values.provider as 'mock' | 'claude-cli' | 'codex-cli' | 'anthropic' | 'openai' | 'xai';
   
-  // Load cases
-  let cases;
-  if (values.cases) {
-    cases = loadCasesByPattern(values.cases);
-    console.log(`Loaded ${cases.length} cases matching "${values.cases}"`);
-  } else if (values.tag) {
-    cases = loadCasesByTag(values.tag);
-    console.log(`Loaded ${cases.length} cases with tag "${values.tag}"`);
-  } else {
-    cases = loadCases();
-    console.log(`Loaded ${cases.length} cases`);
-  }
+  const selected = values.cases ? loadCasesByPattern(values.cases) : loadCases();
+  const cases = selected.filter(test =>
+    test.suite === 'model' && (!values.tag || test.tags?.includes(values.tag)));
+  console.log(`Loaded ${cases.length} model cases`);
 
   if (cases.length === 0) {
     console.error('No cases to run');
@@ -145,8 +137,8 @@ async function main(): Promise<void> {
   writeFileSync(reportPath, markdown);
   console.log(`\nReport written to: ${reportPath}`);
 
-  // Exit with error if accuracy < 50%
-  if (report.accuracy < 0.5) {
+  // A run with missing responses cannot establish a full-suite result.
+  if (report.results.some(result => result.response.model === 'error') || report.accuracy < 0.5) {
     process.exit(1);
   }
 }

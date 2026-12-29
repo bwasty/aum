@@ -16,10 +16,16 @@ describe('DatasetLoader', () => {
     const cases = loadCases();
     for (const c of cases) {
       assert.ok(c.id, `Case missing id`);
+      assert.ok(c.suite === 'cli' || c.suite === 'model', `Case ${c.id} needs a suite`);
       assert.ok('input' in c, `Case ${c.id} missing input`);
       assert.ok(c.expected, `Case ${c.id} missing expected`);
       assert.ok(c.expected.action, `Case ${c.id} missing expected.action`);
     }
+  });
+
+  it('preserves the ticket marker in equivalent stage actions', () => {
+    const [stage] = loadCasesByPattern('stage.groom-pipe');
+    assert.deepEqual(stage.expected.alternatives, ['groom #12', 'groom: #12']);
   });
 
   it('loads cases by tag', () => {

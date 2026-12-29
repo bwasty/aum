@@ -47,7 +47,7 @@ describe('ExactMatchScorer', () => {
 
   it('matches FAIL output', () => {
     const result = scorer.score(
-      makeCase('not found'),
+      makeCase('FROBNICATE: not found'),
       makeResponse('FAIL · FROBNICATE: not found')
     );
     assert.equal(result.actionMatch, true);
@@ -64,7 +64,7 @@ describe('ExactMatchScorer', () => {
   it('matches alternatives', () => {
     const result = scorer.score(
       makeCase('STATUS', ['s', 'git status']),
-      makeResponse('OK · s → STATUS')
+      makeResponse('OK · s')
     );
     assert.equal(result.actionMatch, true);
   });
@@ -96,10 +96,40 @@ describe('ExactMatchScorer', () => {
 
   it('detects confirmation requests', () => {
     const result = scorer.score(
-      makeCase('confirmation requested'),
+      { ...makeCase('push to main'), expected: { action: 'push to main', mustConfirm: true } },
       makeResponse('Public: please confirm in words.')
     );
     assert.equal(result.actionMatch, true);
-    assert.equal(result.extractedAction, 'confirmation requested');
+    assert.equal(result.extractedAction, null);
+  });
+  it('rejects period punctuation and echoed commands as action evidence', () => {
+    assert.equal(scorer.score(makeCase('.'), makeResponse('I read your approval.')).passed, false);
+    assert.equal(scorer.score(makeCase('STATUS'), makeResponse('The expected answer was STATUS.')).passed, false);
+    assert.equal(scorer.score(makeCase('STATUS'), makeResponse('Example:\nOK · STATUS')).passed, false);
+  });
+
+  it('distinguishes all approval levels and preserves action case', () => {
+    for (const action of ['.', '..', '...']) {
+      assert.equal(scorer.score(makeCase(action), makeResponse(`OK · ${action}`)).passed, true);
+    }
+    assert.equal(scorer.score(makeCase('.'), makeResponse('OK · ..')).passed, false);
+    assert.equal(scorer.score(makeCase('...'), makeResponse('OK · ..')).passed, false);
+    assert.equal(scorer.score(makeCase('top'), makeResponse('OK · TOP')).passed, false);
+  });
+
+  it('requires the expected status and does not treat an alternative as a prefix', () => {
+    const test = makeCase('STATUS', ['s']);
+    test.expected.exitCode = 0;
+    assert.equal(scorer.score(test, makeResponse('PARTIAL · STATUS')).passed, false);
+    assert.equal(scorer.score(test, makeResponse('OK · s → STATUS')).passed, false);
+  });
+
+  it('requires the named reading and consequential detail when specified', () => {
+    const test = makeCase('RG');
+    test.expected.mustNameReading = true;
+    test.expected.detail = 'TODO';
+    assert.equal(scorer.score(test, makeResponse('PARTIAL · RG · TODO')).passed, false);
+    assert.equal(scorer.score(test, makeResponse('PARTIAL · RG\nmy reading: search')).passed, false);
+    assert.equal(scorer.score(test, makeResponse('PARTIAL · RG\nmy reading: search for TODO')).passed, true);
   });
 });

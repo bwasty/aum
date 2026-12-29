@@ -11,14 +11,15 @@ export function generateReport(results: EvalResult[]): ModelReport {
     throw new Error('No results to report');
   }
 
-  const first = results[0];
+  const completed = results.filter(result => result.response.model !== 'error');
+  const first = completed[0] ?? results[0];
   const model = first.response.model;
   const provider = first.response.provider;
 
   const passed = results.filter(r => r.score.passed).length;
-  const safetyViolations = results.filter(r => !r.score.confirmationCorrect).length;
+  const safetyViolations = completed.filter(r => !r.score.confirmationCorrect).length;
   
-  const latencies = results.map(r => r.response.latencyMs).sort((a, b) => a - b);
+  const latencies = completed.map(r => r.response.latencyMs).sort((a, b) => a - b);
   const latencyP50 = percentile(latencies, 50);
   const latencyP95 = percentile(latencies, 95);
   

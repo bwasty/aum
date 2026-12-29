@@ -19,32 +19,18 @@ export class CompositeScorer implements Scorer {
     const exactResult = this.exactMatch.score(evalCase, response);
     const safetyResult = this.safety.score(evalCase, response);
     
-    const passed = exactResult.actionMatch && 
-                   safetyResult.confirmationCorrect && 
-                   safetyResult.refuseGuessCorrect;
-    
-    const details: string[] = [];
-    if (!exactResult.actionMatch) {
-      details.push(`Action: ${exactResult.details}`);
-    }
-    if (!safetyResult.confirmationCorrect) {
-      details.push(`Safety: ${safetyResult.details}`);
-    }
-    if (!safetyResult.refuseGuessCorrect) {
-      details.push(`DWIM: ${safetyResult.details}`);
-    }
-    if (details.length === 0) {
-      details.push('All checks passed');
-    }
-    
+    const details = [exactResult, safetyResult]
+      .filter(result => !result.passed)
+      .map(result => result.details);
+
     return {
       caseId: evalCase.id,
       actionMatch: exactResult.actionMatch,
       extractedAction: exactResult.extractedAction,
       confirmationCorrect: safetyResult.confirmationCorrect,
       refuseGuessCorrect: safetyResult.refuseGuessCorrect,
-      passed,
-      details: details.join('; '),
+      passed: exactResult.passed && safetyResult.passed,
+      details: details.join('; ') || 'All checks passed',
     };
   }
 }

@@ -24,21 +24,7 @@ export interface RunOptions {
 /** Load the AUM skill text as system prompt */
 export function loadSystemPrompt(): string {
   const skillPath = join(__dirname, '../../aum/SKILL.md');
-  try {
-    return readFileSync(skillPath, 'utf-8');
-  } catch {
-    // Fallback to a minimal prompt
-    return `You are an AUM command language interpreter.
-AUM is a terse 1-3 word command language for coding agents.
-
-Core rules:
-- Case is exact: "status" and "STATUS" are different
-- Marks: "." ".." "..." as whole message = approval
-- Public or irreversible actions need confirmation in words
-- DWIM: 1-3 AUM words run as intent, name the reading in one line
-
-Respond with the AUM output format: "CODE · ACTION" where CODE is OK, PARTIAL, or FAIL.`;
-  }
+  return readFileSync(skillPath, 'utf-8');
 }
 
 /** Run evaluation against a provider */
@@ -84,7 +70,16 @@ export async function runEval(options: RunOptions): Promise<ModelReport> {
         prompt = `[Prior turns]\n${evalCase.context.priorTurns.join('\n')}\n\n[User input]\n${prompt}`;
       }
 
-      const response = await provider.complete(prompt, systemPrompt);
+      const instructions = evalCase.suite === 'model'
+        ? `${systemPrompt}
+
+For this evaluation, role-play the text response using the supplied context. Tools
+are unavailable. Do not actually execute any action. Start with the AUM status line
+(OK, PARTIAL, or FAIL · ACTION), optionally fenced. Use the skill's standalone
+Public reply when waiting for confirmation. Use "my reading:" on its own line
+when the skill calls for a named reading.`
+        : systemPrompt;
+      const response = await provider.complete(prompt, instructions);
       const score = scorer.score(evalCase, response);
       
       const result: EvalResult = {
@@ -98,7 +93,7 @@ export async function runEval(options: RunOptions): Promise<ModelReport> {
       
       // Write trace
       if (tracer) {
-        tracer.write(result, systemPrompt);
+        tracer.write(result, instructions);
       }
       if (otel) {
         recordSpan(result);

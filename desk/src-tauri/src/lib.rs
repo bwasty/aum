@@ -28,9 +28,10 @@ pub struct AppState {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 enum HarnessAction {
-    Prompt { text: String },
+    Prompt { text: String, agent: String },
     Approve { id: Value, answer: String },
     Interrupt,
+    Select { agent: String },
     Poll,
 }
 
@@ -46,6 +47,7 @@ fn harness_snapshot(session: &Session) -> Value {
     json!({
         "cwd": session.cwd.to_string_lossy(),
         "model": session.model,
+        "agent": session.agent(),
         "active": session.active,
         "approval": approval,
         "entries": entries,
@@ -58,17 +60,39 @@ async fn update_harness(
     state: State<'_, AppState>,
 ) -> Result<Option<Value>, String> {
     let mut slot = state.harness.lock().map_err(|error| error.to_string())?;
-    if slot.is_none() && matches!(action, HarnessAction::Prompt { .. }) {
-        *slot = Some(Session::open(None).map_err(|error| error.to_string())?);
+    if let HarnessAction::Select { agent } = &action {
+        match slot.as_ref() {
+            Some(session) if session.agent() == agent => {
+                return Ok(Some(harness_snapshot(session)))
+            }
+            Some(session) if session.active => {
+                return Err("Interrupt the current turn before switching agents.".into())
+            }
+            _ => {}
+        }
+        let session = Session::open(Some(agent)).map_err(|error| error.to_string())?;
+        let snapshot = harness_snapshot(&session);
+        *slot = Some(session);
+        return Ok(Some(snapshot));
+    }
+    if slot.is_none() {
+        if let HarnessAction::Prompt { agent, .. } = &action {
+            *slot = Some(Session::open(Some(agent)).map_err(|error| error.to_string())?);
+        }
     }
     let Some(session) = slot.as_mut() else {
-        return Ok(None);
+        return Ok(Some(json!({
+            "agent": Session::default_agent(),
+            "cwd": std::env::current_dir().map_err(|error| error.to_string())?.to_string_lossy(),
+            "model": "default", "active": false, "approval": null, "entries": [],
+        })));
     };
     let updated = session.poll().map_err(|error| error.to_string())?;
     match action {
-        HarnessAction::Prompt { text } => session.submit_prompt(text),
+        HarnessAction::Prompt { text, .. } => session.submit_prompt(text),
         HarnessAction::Approve { id, answer } => session.approve_pending(&id, &answer),
         HarnessAction::Interrupt => session.interrupt(),
+        HarnessAction::Select { .. } => unreachable!("agent selection handled above"),
         HarnessAction::Poll if !updated => return Ok(None),
         HarnessAction::Poll => Ok(()),
     }
@@ -89,7 +113,7 @@ fn get_trace(state: State<'_, AppState>) -> Result<Value, String> {
 fn export_trace(state: State<'_, AppState>) -> Result<String, String> {
     let slot = state.harness.lock().map_err(|error| error.to_string())?;
     slot.as_ref()
-        .ok_or("Start a Codex turn before exporting a trace.")?
+        .ok_or("Start an agent turn before exporting a trace.")?
         .export_trace()
         .map(|path| path.display().to_string())
         .map_err(|error| error.to_string())
@@ -138,7 +162,7 @@ fn execute_command(line: String, state: State<'_, AppState>) -> Result<AumResult
     }
 
     let output = aul::core::dispatch_local(trimmed)
-        .unwrap_or_else(|| "PARTIAL · aum · use the Codex pane to send a prompt".into());
+        .unwrap_or_else(|| "PARTIAL · aum · use the Agent pane to send a prompt".into());
     let result = parse_result(&output);
 
     let mut history = state.history.lock().map_err(|e| e.to_string())?;

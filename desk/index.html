@@ -19,17 +19,25 @@
         </section>
         
         <nav id="workbench-nav" aria-label="Workbench panes">
-          <button type="button" aria-controls="harness-pane" aria-pressed="true">Codex</button>
+          <button type="button" aria-controls="harness-pane" aria-pressed="true">Agent</button>
           <button type="button" aria-controls="trace-pane" aria-pressed="false">Trace</button>
           <button type="button" aria-controls="eval-pane" aria-pressed="false">Evals</button>
           <button type="button" aria-controls="mcp-pane" aria-pressed="false">MCP</button>
         </nav>
 
         <section id="harness-pane" class="panel">
-          <h2>Codex <span id="harness-status" role="status">Idle</span></h2>
-          <div id="harness-entries" class="mono" aria-label="Codex conversation"></div>
+          <h2>
+            <label>
+              <select id="harness-agent" aria-label="Agent backend">
+                <option value="codex">Codex</option>
+                <option value="grok">Grok</option>
+              </select>
+            </label>
+            <span id="harness-status" role="status">Idle</span>
+          </h2>
+          <div id="harness-entries" class="mono" aria-label="Agent conversation"></div>
           <div id="harness-approval" hidden>
-            <strong>Codex requests approval</strong>
+            <strong>Tool permission requested</strong>
             <pre id="harness-approval-details" class="mono"></pre>
             <div class="harness-actions">
               <span>Allow once</span>
@@ -40,7 +48,7 @@
             </div>
           </div>
           <form id="harness-form">
-            <input id="harness-prompt" type="text" aria-label="Codex prompt" placeholder="Ask Codex" autocomplete="off" disabled />
+            <input id="harness-prompt" type="text" aria-label="Agent prompt" placeholder="Send a prompt" autocomplete="off" disabled />
             <button id="harness-send" type="submit" disabled>Send</button>
             <button id="harness-interrupt" type="button" disabled>Interrupt</button>
           </form>

@@ -1,4 +1,6 @@
-use crate::session_backend::{request, Backend, Codex, Event};
+mod acp;
+
+use crate::session_backend::{request, Backend, Event, StdioBackend};
 use serde_json::{json, Value};
 use std::collections::VecDeque;
 use std::fs::{self, File, OpenOptions};
@@ -68,8 +70,44 @@ pub struct Entry {
     pub collapsed: bool,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Agent {
+    Codex,
+    Grok,
+}
+
+impl Agent {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Codex => "codex",
+            Self::Grok => "grok",
+        }
+    }
+
+    fn spawn(self) -> io::Result<StdioBackend> {
+        match self {
+            Self::Codex => StdioBackend::spawn(Command::new("codex").arg("app-server"), "Codex"),
+            Self::Grok => StdioBackend::spawn(
+                Command::new("grok")
+                    .args(["--no-auto-update", "agent", "stdio"])
+                    .env_remove("XAI_API_KEY"),
+                "Grok",
+            )
+            .map_err(|error| {
+                if error.kind() == io::ErrorKind::NotFound {
+                    io::Error::new(error.kind(), "Grok Build CLI (grok) was not found on PATH")
+                } else {
+                    error
+                }
+            }),
+        }
+    }
+}
+
 pub struct Session {
     pub cwd: PathBuf,
+    agent: Agent,
+    acp_message_entry: Option<usize>,
     backend: Option<Box<dyn Backend>>,
     transcript: Transcript,
     entries: Vec<Entry>,
@@ -86,22 +124,35 @@ pub struct Session {
 }
 
 impl Session {
-    pub fn open(agent: Option<&str>) -> io::Result<Self> {
-        let configured = std::env::var("AUM_AGENT").ok();
-        let agent = agent
-            .or(configured.as_deref())
+    pub fn default_agent() -> String {
+        std::env::var("AUM_AGENT")
+            .ok()
             .filter(|name| !name.is_empty())
-            .unwrap_or("codex");
-        if agent != "codex" {
-            return Err(io::Error::other(format!(
-                "unknown harness backend {agent:?}; use codex"
-            )));
-        }
+            .unwrap_or_else(|| "codex".into())
+    }
+
+    pub fn open(agent: Option<&str>) -> io::Result<Self> {
+        let agent = agent
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned)
+            .unwrap_or_else(Self::default_agent);
+        let agent = agent.as_str();
+        let agent = match agent {
+            "codex" => Agent::Codex,
+            "grok" => Agent::Grok,
+            name => {
+                return Err(io::Error::other(format!(
+                    "unknown harness backend {name:?}; use codex or grok"
+                )))
+            }
+        };
         let cwd = std::env::current_dir()?;
         let mut transcript = Transcript::open()?;
-        transcript.record("session", json!({"cwd": cwd, "backend": "codex"}))?;
+        transcript.record("session", json!({"cwd": cwd, "backend": agent.name()}))?;
         let mut session = Self {
             cwd,
+            agent,
+            acp_message_entry: None,
             backend: None,
             transcript,
             entries: Vec::new(),
@@ -118,6 +169,10 @@ impl Session {
         };
         session.refresh_tasks();
         Ok(session)
+    }
+
+    pub fn agent(&self) -> &'static str {
+        self.agent.name()
     }
 
     pub fn poll(&mut self) -> io::Result<bool> {
@@ -191,6 +246,9 @@ impl Session {
     pub fn approval(&self) -> Option<(&Value, String)> {
         let approval = self.approvals.front()?;
         let params = &approval["params"];
+        if self.agent == Agent::Grok {
+            return Some((&approval["id"], acp::permission_details(params)));
+        }
         let mut details = params.to_string();
         if let Some(item) = self
             .entries
@@ -232,7 +290,14 @@ impl Session {
             return self.transcript.record("clear", Value::Null);
         }
         if !self.approvals.is_empty() {
-            return self.approve(&line);
+            if let Err(error) = self.approve(&line) {
+                if self.agent == Agent::Grok && error.kind() == io::ErrorKind::InvalidInput {
+                    self.add("aum", &error.to_string());
+                } else {
+                    return Err(error);
+                }
+            }
+            return Ok(());
         }
         if let Some(output) = crate::core::dispatch_local(&line) {
             self.transcript
@@ -246,7 +311,7 @@ impl Session {
                 if self.active {
                     return Err(error);
                 }
-                self.add("aum", &format!("Could not start Codex: {error}"));
+                self.add("aum", &format!("Could not start {}: {error}", self.agent()));
             }
         }
         Ok(())
@@ -264,15 +329,23 @@ impl Session {
         self.add("you", &line);
         self.pending = Some(line);
         self.active = true;
+        let result = self.start_prompt();
+        if result.is_err() {
+            self.backend = None;
+            self.thread = None;
+            self.finish_turn();
+            self.transcript.record("backend_closed", Value::Null)?;
+        }
+        result
+    }
+
+    fn start_prompt(&mut self) -> io::Result<()> {
         if self.thread.is_some() {
             return self.start_turn();
         }
-        match Codex::spawn() {
-            Ok(backend) => self.backend = Some(Box::new(backend)),
-            Err(error) => {
-                self.finish_turn();
-                return Err(error);
-            }
+        self.backend = Some(Box::new(self.agent.spawn()?));
+        if self.agent == Agent::Grok {
+            return self.acp_initialize();
         }
         self.send(request(
             "init",
@@ -298,6 +371,9 @@ impl Session {
     }
 
     fn start_turn(&mut self) -> io::Result<()> {
+        if self.agent == Agent::Grok {
+            return self.acp_start_turn();
+        }
         if let Some(prompt) = self.pending.take() {
             let params =
                 json!({"threadId": self.thread, "input": [{"type": "text", "text": prompt}]});
@@ -308,6 +384,7 @@ impl Session {
 
     fn finish_turn(&mut self) {
         self.active = false;
+        self.acp_message_entry = None;
         self.interrupt_pending = false;
         self.pending = None;
         self.turn = None;
@@ -316,7 +393,9 @@ impl Session {
     }
 
     pub fn interrupt(&mut self) -> io::Result<()> {
-        if self.turn.is_some() {
+        if self.agent == Agent::Grok && self.active && self.pending.is_none() {
+            self.acp_interrupt()?;
+        } else if self.turn.is_some() {
             let params = json!({"threadId": self.thread, "turnId": self.turn});
             self.send(request("interrupt", "turn/interrupt", params))?;
             self.add("aum", "Interrupt requested.");
@@ -343,6 +422,9 @@ impl Session {
                 return Ok(());
             }
         };
+        if self.agent == Agent::Grok {
+            return self.acp_approve(allow);
+        }
         let params = &approval["params"];
         let result = if approval["method"] == "item/permissions/requestApproval" {
             let permissions = if allow {
@@ -386,12 +468,12 @@ impl Session {
         match event {
             Event::Diagnostic(line) => {
                 self.transcript.record("backend_stderr", json!(line))?;
-                self.add("codex", &line);
+                self.add(self.agent(), &line);
                 Ok(())
             }
             Event::Closed => {
                 self.transcript.record("backend_closed", Value::Null)?;
-                self.add("aum", "Codex disconnected.");
+                self.add("aum", &format!("{} disconnected.", self.agent()));
                 self.backend = None;
                 self.thread = None;
                 self.finish_turn();
@@ -399,7 +481,11 @@ impl Session {
             }
             Event::Message(message) => {
                 self.transcript.record("backend_event", message.clone())?;
-                self.message(message)
+                if self.agent == Agent::Grok {
+                    self.acp_message(message)
+                } else {
+                    self.message(message)
+                }
             }
         }
     }

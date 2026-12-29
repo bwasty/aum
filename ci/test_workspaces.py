@@ -329,9 +329,10 @@ class CaseAndCompat(Base):
         rc, out, _ = self.aum("LS", "..")
         self.assertEqual(rc, 2, out)
         self.assertIn("outside the current folder", out)
-        rc, out, _ = self.aum("RG", "cwd")
-        self.assertEqual(rc, 0, out)
-        self.assertIn("README.md", out)
+        if shutil.which("rg"):  # RG runs ripgrep, which the CI runners don't have
+            rc, out, _ = self.aum("RG", "cwd")
+            self.assertEqual(rc, 0, out)
+            self.assertIn("README.md", out)
         rc, out, _ = self.aum("SHOW", "spec")
         self.assertEqual(rc, 0, out)
         self.assertIn("AUM core spec", out)

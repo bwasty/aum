@@ -1,0 +1,52 @@
+name: TypeScript
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  typescript:
+    name: ${{ matrix.package }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [mcp, evals, desk]
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: ${{ matrix.package }}/package-lock.json
+      - run: npm ci
+      - name: Typecheck
+        run: npm exec --no -- tsc --noEmit
+      - name: Cache Cargo downloads
+        if: matrix.package == 'mcp'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: ${{ runner.os }}-cargo-${{ hashFiles('rs/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
+      - name: Build AUM for integration tests
+        if: matrix.package == 'mcp'
+        working-directory: .
+        run: cargo build --locked --manifest-path rs/Cargo.toml -p aum --bin aum
+      - name: Test MCP
+        if: matrix.package == 'mcp'
+        env:
+          AUM_BIN: ${{ github.workspace }}/rs/target/debug/aum
+          AUM_ROOT: ${{ github.workspace }}/aum/aum-data
+        run: npm test
+      - name: Test
+        if: matrix.package != 'mcp'
+        run: npm test

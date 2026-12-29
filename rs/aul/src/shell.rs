@@ -1,10 +1,4 @@
-use std::{
-    collections::BTreeMap,
-    env, fs,
-    io::{self, IsTerminal, Write},
-    path::PathBuf,
-    process::Command,
-};
+use std::{collections::BTreeMap, env, fs, io::Write, path::PathBuf, process::Command};
 
 pub fn home() -> PathBuf {
     env::var_os("HOME").map(PathBuf::from).unwrap_or_default()
@@ -36,19 +30,18 @@ pub fn gated(s: &str) -> bool {
         Some("rm" | "kill" | "mv" | "cp" | "confirm")
     ) || w.starts_with(&["git", "commit"])
 }
+fn alias_file() -> PathBuf {
+    env::var_os("AUM_ALIASES")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| crate::core::root().join("local/aliases"))
+}
 fn aliases() -> BTreeMap<String, String> {
     let mut m = BTreeMap::from([
         ("SU".into(), "/t max".into()),
         ("SU!".into(), "/t ultra".into()),
         ("exit".into(), "/t high".into()),
     ]);
-    let root = env::var_os("AUM_ROOT")
-        .or_else(|| env::var_os("CHATSH_ROOT"))
-        .map(PathBuf::from)
-        .unwrap_or_else(|| env::current_dir().unwrap_or_default());
-    let path = env::var_os("AUM_ALIASES")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| root.join("local/aliases"));
+    let path = alias_file();
     for line in fs::read_to_string(path).unwrap_or_default().lines() {
         if let Some(word) = line.trim().strip_prefix("unalias ") {
             m.remove(word);
@@ -73,7 +66,98 @@ fn aliases() -> BTreeMap<String, String> {
     }
     m
 }
-fn which(w: &str) -> bool {
+pub fn expand_alias(line: &str) -> String {
+    let table = aliases();
+    let mut result = line.trim().to_string();
+    let mut seen = Vec::new();
+    for _ in 0..5 {
+        let (head, rest) = result.split_once(' ').unwrap_or((&result, ""));
+        if seen.contains(&head.to_string()) {
+            break;
+        }
+        if let Some(value) = table.get(head) {
+            seen.push(head.to_string());
+            result = format!("{value} {}", rest.trim()).trim().into()
+        } else {
+            break;
+        }
+    }
+    result
+}
+pub fn alias_command(w: &str, arg: &str) -> String {
+    let current = aliases();
+    if w == "alias" && arg.is_empty() {
+        let mut lines = vec![format!("OK · alias · {}", current.len())];
+        lines.extend(
+            current
+                .iter()
+                .map(|(k, v)| format!("alias {k}='{}'", v.replace('\'', "'\\''"))),
+        );
+        return lines.join("\n");
+    }
+    let (name, value) = arg.split_once('=').unwrap_or((arg, ""));
+    let name = name.trim();
+    if name.is_empty()
+        || name.contains(char::is_whitespace)
+        || name.contains(['=', '"', '\'', '!'])
+        || matches!(
+            name,
+            "." | ".." | "..." | "d" | "q" | "//" | "Public" | "case" | "alias" | "unalias"
+        )
+    {
+        return format!("FAIL · {w} {name} · core or invalid alias name");
+    }
+    if w == "alias" && !arg.contains('=') {
+        return current
+            .get(name)
+            .map(|v| format!("OK · alias {name}='{}'", v.replace('\'', "'\\''")))
+            .unwrap_or_else(|| format!("PARTIAL · alias {name} · not an alias"));
+    }
+    if w == "unalias" && !current.contains_key(name) {
+        return format!("PARTIAL · unalias {name} · not an alias");
+    }
+    let value = value.trim().trim_matches(['"', '\'']);
+    if w == "alias" && (value.is_empty() || gated(value) || value.contains(['\n', '\r'])) {
+        return format!("FAIL · alias {name} · gated or empty value");
+    }
+    let path = alias_file();
+    let text = match fs::read_to_string(&path) {
+        Ok(s) => s,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            "# aum aliases (local, gitignored).\n".into()
+        }
+        Err(e) => return format!("FAIL · {w} {name} · {e}"),
+    };
+    let mut lines: Vec<String> = text
+        .lines()
+        .filter(|l| !l.starts_with(&format!("alias {name}=")) && *l != format!("unalias {name}"))
+        .map(str::to_string)
+        .collect();
+    lines.push(if w == "alias" {
+        format!("alias {name}='{}'", value.replace('\'', "'\\''"))
+    } else {
+        format!("unalias {name}")
+    });
+    let result = if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).and_then(|_| fs::write(&path, lines.join("\n") + "\n"))
+    } else {
+        fs::write(&path, lines.join("\n") + "\n")
+    };
+    match result {
+        Ok(()) => {
+            if w == "alias" {
+                format!("OK · alias {name}='{value}' · local +1")
+            } else {
+                format!("OK · unalias {name}")
+            }
+        }
+        Err(e) => format!("FAIL · {w} {name} · {e}"),
+    }
+}
+pub fn alias_expansion(word: &str) -> Option<String> {
+    aliases().get(word).cloned()
+}
+pub(crate) fn which(w: &str) -> bool {
     env::var_os("PATH").is_some_and(|p| {
         env::split_paths(&p).any(|p| {
             let path = p.join(w);
@@ -307,21 +391,19 @@ pub fn append_history(var: &str, default: &str, line: &str) {
 }
 pub fn repl() -> i32 {
     let mut pending: Option<Translation> = None;
-    let stdin = io::stdin();
-    let tty = stdin.is_terminal();
+    use crate::line_edit::{Editor, Mode, ReadLine};
+    let mut editor = Editor::new(Mode::Shell);
     loop {
-        if tty {
-            print!("aumsh> ");
-            let _ = io::stdout().flush();
-        }
-        let mut l = String::new();
-        if stdin.read_line(&mut l).unwrap_or(0) == 0 {
-            return 0;
-        }
+        let l = match editor.read() {
+            ReadLine::Line(l) => l,
+            ReadLine::Interrupted => {
+                pending = None;
+                continue;
+            }
+            ReadLine::Eof => return 0,
+        };
         let s = l.trim();
-        if !s.is_empty() {
-            append_history("AUM_HISTFILE", ".aum_history", s)
-        }
+        editor.remember(s);
         if matches!(s, "q" | "Q" | ")))") {
             println!("OK · bye");
             return 0;
@@ -360,6 +442,34 @@ pub fn repl() -> i32 {
             }
         }
     }
+}
+
+pub fn completions(before: &str) -> (usize, Vec<String>) {
+    let start = before.rfind(char::is_whitespace).map_or(0, |i| i + 1);
+    let prefix = &before[start..];
+    let mut pool: std::collections::BTreeSet<String> = VOCAB
+        .iter()
+        .chain(BUILTINS)
+        .map(|w| w.to_string())
+        .collect();
+    pool.extend(aliases().into_keys());
+    if let Some(path) = env::var_os("PATH") {
+        for dir in env::split_paths(&path) {
+            if let Ok(entries) = fs::read_dir(dir) {
+                for entry in entries.flatten() {
+                    if let Ok(name) = entry.file_name().into_string() {
+                        if name.starts_with(prefix) && which(&name) {
+                            pool.insert(name);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    (
+        start,
+        pool.into_iter().filter(|w| w.starts_with(prefix)).collect(),
+    )
 }
 
 #[cfg(test)]

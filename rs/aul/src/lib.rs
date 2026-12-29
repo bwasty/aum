@@ -21,6 +21,11 @@ pub fn skeleton(tool: &str, args: &[String]) -> i32 {
         }
     }
 }
+pub mod agent;
 pub mod am_cli;
 pub mod board;
+pub mod commands;
 pub mod core;
+pub mod line_edit;
+pub mod stack;
+pub mod workspace;

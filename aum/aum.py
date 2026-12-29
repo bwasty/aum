@@ -5,6 +5,8 @@
   aum status          Git working tree status
   aum summary         one screen: spec-v4, grammar, primary dictionary, TOP PRIO tasks
   aum def WORD        WORD, case-sensitive, in words.md, grammar.md and the primary dictionary
+  aum TASKS           the board ranked: DOING TOP NEXT WAITING NEW LATER (aum_tasks.py); --watch [S] redraws until
+                      Ctrl-C; --raw the whole file; aum #N (show #N, TASKS #N) one ticket verbatim
   aum HUD             the one-line HUD (the summary in one line)
   aum <chatsh line>   any chat-shell command, e.g. aum LS, aum HELP d (chatsh.py's dispatch, not a copy)
   aum WORD -> meaning a private word (~/.config/aum/words.md, $AUM_HOME); aum pr WORD shares it as a draft PR
@@ -426,6 +428,108 @@ def page_more(first, rest):
     with open(chatsh.MORE_FILE, "w") as f:
         f.write("\n".join(rest) + "\n")
     return "\n".join(first + [f"… (+{len(rest)} lines · MORE)"])
+
+
+# --- TASKS: the ranked live view, one ticket (#N), --watch, --raw (aum_tasks.live / aum_tasks.ticket) ----------
+
+TICKET_LINE = re.compile(r"^(?:(?:TASKS|tasks|SHOW|show) )?#(\d+[A-Za-z0-9_]*)$")
+TASKS_USAGE = "TASKS [#N | --watch [SECONDS] | --raw | starter]"
+
+
+def tasks_board(shell):
+    """(path, shown) of the board TASKS reads: in a workspace project its own board, else tasks_file()."""
+    if shell is not None and getattr(shell, "project", None) is not None:
+        import aum_tasks
+        p = aum_tasks.find_board(shell.project.root)
+        return p, (aum_define.show_path(p) if p else None)
+    return tasks_file()
+
+
+def tasks_fit(watch=False, as_json=False):
+    """(columns, rows) for the ranked view: the terminal's size (fit it, header and pager line included) in --watch
+    or when $LINES is set; else TOP PER PAGE, chatsh's page (a terminal's height already; 8 in a pipe or --json)."""
+    cols, lines = shutil.get_terminal_size((W, 0))
+    if not as_json and lines and (watch or os.environ.get("LINES", "").isdigit()):
+        return cols, max(5, lines - 3)
+    return cols, chatsh.PAGE
+
+
+def tasks_ranked(path, watch=False, as_json=False):
+    import aum_tasks
+    text = aum_tasks.read_board(path)
+    if text is None:
+        return "FAIL", f"FAIL · TASKS · {aum_define.show_path(path)} missing"
+    rows = aum_tasks.live(text)
+    counts = [(lab, sum(1 for r in rows if r[0] == lab)) for lab in aum_tasks.TIER_LABELS]
+    cols, limit = tasks_fit(watch, as_json)
+    head = cut(" · ".join(["OK · TASKS", f"{len(rows)} not done"] + [f"{lab} {n}" for lab, n in counts if n]), cols)
+    if not rows:
+        return "OK", head + "\nnothing open"
+    out = [cut(f"{lab:<7} #{tid:<4} {title}", cols) for lab, tid, title in rows]
+    return "OK", page_more([head] + out[:limit], out[limit:])
+
+
+def tasks_ticket(path, tid, line):
+    import aum_tasks
+    text = aum_tasks.read_board(path)
+    if text is None:
+        return "FAIL", f"FAIL · {line} · {aum_define.show_path(path)} missing"
+    t = aum_tasks.ticket(text, tid)
+    if t is None:
+        return "FAIL", f"FAIL · {line} · no such ticket in {aum_define.show_path(path)}"
+    n, body = t
+    return "OK", "\n".join([f"OK · #{tid} · {aum_define.show_path(path)}:{n} · {len(body)} lines"] + body)
+
+
+def tasks_watch(path, seconds, shell=None):
+    """Redraw the ranked view every SECONDS until Ctrl-C (no watch(1): macOS has none). Reads the board each time."""
+    if getattr(shell, "json", False) or not sys.stdout.isatty():
+        return "FAIL", "FAIL · TASKS --watch · needs a terminal (TASKS shows one screen)"
+    try:
+        while True:
+            _, text = tasks_ranked(path, watch=True)
+            sys.stdout.write("\033[H\033[2J" + text)
+            sys.stdout.flush()
+            time.sleep(seconds)
+    except KeyboardInterrupt:
+        sys.stdout.write("\n")
+    return "OK", f"OK · TASKS --watch {seconds:g} · stopped"
+
+
+def tasks_cmd(s, shell=None):
+    """(code, text) for TASKS [--watch [S] | --raw], tasks, #N, show #N / SHOW #N / TASKS #N; None for any other
+    line (TASKS starter and the dry run TASKS? stay chatsh's)."""
+    toks = s.split()
+    m = TICKET_LINE.match(" ".join(toks))
+    if not m and (not toks or toks[0] not in ("TASKS", "tasks") or toks[1:2] == ["starter"]):
+        return None
+    line = " ".join(toks)
+    if getattr(shell, "ws", None) is not None and shell.project is None:
+        return "PARTIAL", f"PARTIAL · {line} · at ~ (workspace {shell.ws.name}): cd NAME first"
+    path, _ = tasks_board(shell)
+    if path is None:
+        return "PARTIAL", f"PARTIAL · {'TASKS' if not m else line} · {aum_define.BOARD_HINT}"
+    if m:
+        return tasks_ticket(path, m.group(1), line)
+    args = toks[1:]
+    if not args:
+        return tasks_ranked(path, as_json=getattr(shell, "json", False))
+    if args == ["--raw"]:
+        if shell is not None and shell.project is not None:  # a project's board: the file as aum_ws shows it
+            import aum_tasks
+            text = (aum_tasks.read_board(path) or "").rstrip()
+            return "OK", f"OK · TASKS --raw · {aum_define.show_path(path)} · {text.count(chr(10)) + 1} lines\n" + \
+                chatsh.page(text)
+        code, out = chatsh.tasks_view([])
+        return code, f"{code} · TASKS --raw\n{chatsh.page(out)}"
+    if args[0] == "--watch" and len(args) <= 2:
+        try:
+            sec = float(args[1]) if len(args) == 2 else 10.0
+        except ValueError:
+            sec = 0
+        if sec > 0:
+            return tasks_watch(path, sec, shell)
+    return "FAIL", f"FAIL · {line} · {TASKS_USAGE}"
 
 
 def top_prio():
@@ -951,6 +1055,7 @@ class Shell:
         self.persist = True  # store the suggestion for 'aum .'
         self.accepted = False
         self.frame = []
+        self.unbound = False  # this turn's output binds no labels (TASKS: its TOP rows are no TOP word)
         self.directive = None
         self.ws = self.project = self.oldproject = None  # workspace mode (aum_ws): None = one scope, the cwd
 
@@ -968,13 +1073,13 @@ class Shell:
         else:
             line, picked = self.resolve0(line)
         was_more = not picked and line.strip().upper() in ("MORE", "LESS")
-        self.cmd_next, self.agent_next = None, None
+        self.cmd_next, self.agent_next, self.unbound = None, None, False
         r = self.select(line, picked) if picked else self.run_in_scope(line)
         if r is not None:
             self.last_result = r
             self.transcript += [PROMPT + line.strip()] + r[1].splitlines()
             if not picked and line.strip() not in (".", "..", "...", "::::"):  # a selection or mark keeps the frame
-                self.set_frame(aum_alias.labels(r[1]) if r[0] != "EXIT" else [])
+                self.set_frame(aum_alias.labels(r[1]) if r[0] != "EXIT" and not self.unbound else [])
             if r[0] != "EXIT":
                 self.set_suggestion(self.suggest(line, r, was_more))
         if r is not None and write is not None:
@@ -1211,6 +1316,10 @@ class Shell:
             m = re.search(r"^⏎ (.+)$", w[1], re.M)
             self.cmd_next = m.group(1).strip() if m else None
             return self.done(*w, s)
+        t = tasks_cmd(s, self)  # TASKS ranked · #N / show #N one ticket · --watch · --raw (labels don't bind: TOP stays TOP)
+        if t:
+            self.unbound = True
+            return self.done(*t, s)
         f = ticket_fallback(s) or board_fallback(s)  # the tracker's: ticket ids, TOP/NEXT/TASKS without a board
         if f:
             return self.done(*f, s)

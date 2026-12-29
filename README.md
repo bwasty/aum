@@ -42,6 +42,25 @@ Tasks in Jira, Linear or GitHub Issues instead of a TASKS.md? Nothing to set up.
 through the tool it already has. aum itself never talks to the tracker and holds no token; writes to a ticket
 (create, transition, comment, assign) are visible to your colleagues, so the agent asks you in words first.
 
+### Your task list at a glance
+
+```
+$ aum TASKS                  # every open ticket in TASKS.md, most urgent first
+OK · TASKS · 6 not done · DOING 1 · TOP 1 · NEXT 1 · WAITING 1 · NEW 1 · LATER 1
+DOING   #12   Dark mode toggle in settings
+TOP     #14   TOP PRIO Flaky upload test
+NEXT    #15   Export as CSV
+WAITING #13   Rate-limit the upload
+NEW     #17   Onboarding tour
+LATER   #11   Offline mode
+$ aum '#13'                  # one ticket, verbatim (also: show #13)
+```
+
+The tier comes from the words in a ticket's state (`# 13 [waiting: review, next after the release] …`, or a
+`State:` line under a `### #13` heading); the earliest one wins, so that ticket is WAITING, not NEXT. The keyword
+list is in [words.md](aum/aum-data/words.md). `TASKS --watch` keeps the list on screen and redraws it every 10 s
+until Ctrl-C (no `watch` needed, macOS has none); `TASKS --raw` prints the whole file.
+
 ## Why AUM
 
 - **Idea to demo.** `spec:` puts a feature request on the board; `->groom` interviews you until it's clear; `->impl` and `->show` take it to a PR and to something you can look at (a dev server, a screenshot, an opened PDF). One prompt or three, your choice.

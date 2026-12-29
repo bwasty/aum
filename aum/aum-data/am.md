@@ -1,6 +1,6 @@
 # am: AUM Minimal
 
-Version: 0.4.0
+Version: 0.4.1
 Status: draft
 
 A K-inspired dense core for AUM. Each primitive is a single ASCII character that expands mechanically
@@ -77,6 +77,7 @@ Running `am` with no arguments starts a dense REPL:
 ;s          → STATUS          git working tree status
 ;?foo       → def foo         lookup "foo" in words, grammar, dictionary
 ;g pat      → RG pat          search workspace for "pat"
+;g "foo bar" → RG foo bar     quoted multi-word argument
 ;!spec      → SHOW spec       show the spec
 ;.          → .               single approval
 ;-          → d               drop (undo last item)
@@ -171,7 +172,7 @@ with `;` followed by a primitive character:
 ## Open questions (see TASKS.md)
 
 1. ~~Composition: strict or permissive?~~ **Resolved**: strict if no LLM involved; errors report position.
-2. How to handle multi-word arguments: `;g "foo bar"` works, is that enough?
+2. ~~Multi-word arguments~~ **Resolved**: quoted strings (`;g "foo bar"` → `RG foo bar`). A backslash-space is not used: `\` is the reserved backtrack adverb (TASKS #16). Unquoted spaces still split tokens.
 3. ~~Adverbs: useful?~~ **Resolved**: `/fold` implemented; `\backtrack` reserved (see TASKS #16).
 4. ~~`;;` escape?~~ **Resolved**: implemented.
 5. `\` backtrack semantics: Factor-inspired stack backtracking, not yet specified (TASKS #16).

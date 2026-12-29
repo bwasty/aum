@@ -148,10 +148,11 @@
       ],
       "exit": 0,
       "stdout": [
-        "OK · am test · 33/33 passed",
+        "OK · am test · 34/34 passed",
         "OK   ;s → STATUS",
         "OK   ;?foo → def foo",
         "OK   ;g pat → RG pat",
+        "OK   ;g \"foo bar\" → RG foo bar",
         "OK   ;!spec → SHOW spec",
         "OK   ;. → .",
         "OK   ;- → d",

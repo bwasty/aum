@@ -99,7 +99,7 @@
       "stdout": [
         "OK · HELP",
         "keys: a=add d=drop n=next q=quit s=status",
-        "<cmd>? = dry run · q = quit · HEAD:arg = one word",
+        "<cmd>? = dry run · q = quit · SHOW:spec = one word",
         "aum: summary def HUD C )))",
         "… (+1 lines · MORE)"
       ]
@@ -113,7 +113,7 @@
       "stdout": [
         "OK · HELP",
         "keys: a=add d=drop n=next q=quit s=status",
-        "<cmd>? = dry run · q = quit · HEAD:arg = one word",
+        "<cmd>? = dry run · q = quit · SHOW:spec = one word",
         "aum: summary def HUD C )))",
         "… (+1 lines · MORE)"
       ]
@@ -707,7 +707,7 @@
       },
       "exit": 2,
       "stdout": [
-        "FAIL · agent · none (set AUM_AGENT, or claude / codex on PATH)"
+        "FAIL · agent · no agent configured (set AUM_AGENT, or put claude / codex on PATH)"
       ]
     },
     {
@@ -779,6 +779,140 @@
       "exit": 0,
       "stdout": [
         "OK · summary? · dry run · would run: aum summary (reads aum-data/) · class: none"
+      ]
+    },
+    {
+      "name": "cwd.ls",
+      "note": "no workspace: LS / RG / SHOW / CAT read the current folder; SHOW <spec> reads the shipped aum-data specs (PR #21)",
+      "argv": [
+        "LS"
+      ],
+      "home": "folder",
+      "exit": 0,
+      "stdout": [
+        "OK · LS",
+        "README.md",
+        "sub/"
+      ]
+    },
+    {
+      "name": "cwd.ls.sub",
+      "note": "no workspace: LS / RG / SHOW / CAT read the current folder; SHOW <spec> reads the shipped aum-data specs (PR #21)",
+      "argv": [
+        "LS",
+        "sub"
+      ],
+      "home": "folder",
+      "exit": 0,
+      "stdout": [
+        "OK · LS",
+        "a.txt"
+      ]
+    },
+    {
+      "name": "cwd.ls.outside",
+      "note": "no workspace: LS / RG / SHOW / CAT read the current folder; SHOW <spec> reads the shipped aum-data specs (PR #21)",
+      "argv": [
+        "LS",
+        ".."
+      ],
+      "home": "folder",
+      "exit": 2,
+      "stdout": [
+        "FAIL · LS",
+        "..: outside the current folder"
+      ]
+    },
+    {
+      "name": "cwd.show.spec",
+      "note": "no workspace: LS / RG / SHOW / CAT read the current folder; SHOW <spec> reads the shipped aum-data specs (PR #21)",
+      "argv": [
+        "SHOW",
+        "spec"
+      ],
+      "home": "folder",
+      "exit": 0,
+      "stdout": [
+        "OK · SHOW",
+        "# AUM core spec (test fixture)",
+        "",
+        "Version: 9.9.0",
+        "Status: fixture",
+        "",
+        "An invented data root for the shared fixtures (ci/fixtures/README.md). Not the shipped aum-data."
+      ]
+    },
+    {
+      "name": "cwd.show.file",
+      "note": "no workspace: LS / RG / SHOW / CAT read the current folder; SHOW <spec> reads the shipped aum-data specs (PR #21)",
+      "argv": [
+        "SHOW",
+        "README.md"
+      ],
+      "home": "folder",
+      "exit": 0,
+      "stdout": [
+        "OK · SHOW",
+        "README.md · 2 lines",
+        "# Readme (fixture folder)",
+        "hello"
+      ]
+    },
+    {
+      "name": "cwd.cat.file",
+      "note": "no workspace: LS / RG / SHOW / CAT read the current folder; SHOW <spec> reads the shipped aum-data specs (PR #21)",
+      "argv": [
+        "CAT",
+        "README.md"
+      ],
+      "home": "folder",
+      "exit": 0,
+      "stdout": [
+        "OK · SHOW",
+        "README.md · 2 lines",
+        "# Readme (fixture folder)",
+        "hello"
+      ]
+    },
+    {
+      "name": "cwd.show.unknown",
+      "note": "no workspace: LS / RG / SHOW / CAT read the current folder; SHOW <spec> reads the shipped aum-data specs (PR #21)",
+      "argv": [
+        "SHOW",
+        "nosuch"
+      ],
+      "home": "folder",
+      "exit": 2,
+      "stdout": [
+        "FAIL · SHOW",
+        "nosuch: no such spec"
+      ]
+    },
+    {
+      "name": "cwd.show.near",
+      "note": "no workspace: LS / RG / SHOW / CAT read the current folder; SHOW <spec> reads the shipped aum-data specs (PR #21)",
+      "argv": [
+        "SHOW",
+        "grammer"
+      ],
+      "home": "folder",
+      "exit": 2,
+      "stdout": [
+        "FAIL · SHOW",
+        "grammer: no such spec · did you mean grammar?"
+      ]
+    },
+    {
+      "name": "cwd.show.list",
+      "note": "no workspace: LS / RG / SHOW / CAT read the current folder; SHOW <spec> reads the shipped aum-data specs (PR #21)",
+      "argv": [
+        "SHOW"
+      ],
+      "home": "folder",
+      "exit": 0,
+      "stdout": [
+        "OK · SHOW",
+        "SHOW <spec|aum|grammar|words|dictionary|resolution|vocabularies|am|git|matrix|cli|transform|obfuscation>"
       ]
     }
   ]

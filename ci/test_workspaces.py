@@ -308,6 +308,55 @@ class CaseAndCompat(Base):
             self.assertNotIn("SHOW", out)
         rc, out, _ = self.aum("CAT", "spec")  # the uppercase register keeps SHOW
         self.assertIn("SHOW", out.splitlines()[0])
+        self.assertEqual(rc, 0, out)
+        self.assertIn("AUM core spec", out)
+
+    def test_ls_rg_show_use_the_cwd(self):
+        self.write(os.path.join(self.cwd, "README.md"), "cwd readme\n")
+        self.write(os.path.join(self.cwd, "aum", "marker.txt"), "in aum\n")
+        rc, out, _ = self.aum("LS")
+        self.assertEqual(rc, 0, out)
+        self.assertTrue(out.startswith("OK · LS\n"), out)
+        self.assertIn("README.md", out)
+        self.assertIn("TASKS.md", out)
+        self.assertNotIn("dictionary.md", out)
+        self.assertNotIn("vocabularies.md", out)
+        rc, out, _ = self.aum("ls")
+        self.assertIn("README.md", out)
+        rc, out, _ = self.aum("LS", "aum")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("marker.txt", out)
+        rc, out, _ = self.aum("LS", "..")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("outside the current folder", out)
+        if shutil.which("rg"):  # RG runs ripgrep, which the CI runners don't have
+            rc, out, _ = self.aum("RG", "cwd")
+            self.assertEqual(rc, 0, out)
+            self.assertIn("README.md", out)
+        rc, out, _ = self.aum("SHOW", "spec")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("AUM core spec", out)
+        rc, out, _ = self.aum("CAT", "README.md")
+        self.assertEqual(rc, 0, out)
+        self.assertTrue(out.startswith("OK · SHOW\n"), out)
+        self.assertIn("cwd readme", out)
+        rc, out, _ = self.aum("SHOW", "TASKS.md")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("the repo task", out)
+
+    def test_help_colon_form_and_no_agent_message(self):
+        rc, out, _ = self.aum("HELP")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("SHOW:spec = one word", out)
+        self.assertNotIn("HEAD:arg", out)
+        rc, out, _ = self.aum("SHOW:spec")
+        self.assertEqual(rc, 0, out)
+        env = dict(AUM_AGENT="")
+        env["PATH"] = self.tmp  # no claude / codex
+        rc, out, _ = self.aum("HEAD", "README.md", env=env)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("no agent configured", out)
+        self.assertIn("AUM_AGENT", out)
 
     # backward compatibility: no workspace
 

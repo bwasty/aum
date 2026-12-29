@@ -420,6 +420,7 @@ EXAMPLES = [
     (';s', 'STATUS'),
     (';?foo', 'def foo'),
     (';g pat', 'RG pat'),
+    (';g "foo bar"', 'RG foo bar'),
     (';!spec', 'SHOW spec'),
     (';.', '.'),
     (';-', 'd'),

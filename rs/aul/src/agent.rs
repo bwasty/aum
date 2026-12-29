@@ -179,7 +179,8 @@ fn execute(
 }
 pub fn dispatch(line: &str) -> String {
     let Some(args) = config() else {
-        return "FAIL · agent · none (set AUM_AGENT, or claude / codex on PATH)".into();
+        return "FAIL · agent · no agent configured (set AUM_AGENT, or put claude / codex on PATH)"
+            .into();
     };
     let name = name(&args);
     if !APPROVED.load(Ordering::Relaxed) && env::var("AUM_AGENT_YES").as_deref() != Ok("1") {

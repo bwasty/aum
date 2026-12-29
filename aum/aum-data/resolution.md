@@ -30,6 +30,8 @@ Two things are the issue tracker's, not the vocabulary's (grammar `(ticket …)`
 - **Case**: `TOP` and `t` are the task view, lowercase `top` is load and memory (top(1)), whatever the last output.
   Lowercase `cat FILE` is cat (read-only, the scope only; one case-insensitive match allowed, `.md` optional);
   `CAT` is the higher register and may read a spec (SHOW).
+  `LS` / `ls`, `RG` and `SHOW` read the current folder (or the workspace project), not `aum-data/`.
+  `SHOW spec` shows `aum-data/spec.md`; `SHOW FILE` shows a file in the current folder.
 
 aum never talks to a tracker and holds no token: the agent answers with its own tracker tool (SKILL.md).
 

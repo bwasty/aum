@@ -37,7 +37,7 @@ fn inside(root: &Path, path: &str) -> Result<PathBuf, String> {
     let base = root.canonicalize().map_err(|e| e.to_string())?;
     let p = base.join(path).canonicalize().map_err(|e| e.to_string())?;
     if !p.starts_with(base) {
-        return Err(format!("{path}: outside the workspace"));
+        return Err(format!("{path}: outside the current folder"));
     }
     Ok(p)
 }
@@ -88,41 +88,77 @@ fn history(arg: &str) -> String {
         &lines[lines.len().saturating_sub(n)..].join("\n"),
     )
 }
+/// SHOW / CAT: a shipped spec (aum-data/*.md), or a file in the current folder (Python reference: chatsh.show).
+const DATA_SPECS: &[(&str, &str)] = &[
+    ("spec", "spec.md"),
+    ("aum", "spec.md"),
+    ("grammar", "grammar.md"),
+    ("words", "words.md"),
+    ("dictionary", "dictionary.md"),
+    ("resolution", "resolution.md"),
+    ("vocabularies", "vocabularies.md"),
+    ("am", "am.md"),
+];
+const LEGACY_SPECS: &[&str] = &["git", "matrix", "cli", "transform", "obfuscation"];
+fn cat_file(arg: &str) -> Option<String> {
+    let here = cwd();
+    let p = cat_path(&here, arg).ok()?;
+    let text = fs::read_to_string(&p).ok()?;
+    let base = here.canonicalize().ok()?;
+    let rel = p
+        .strip_prefix(&base)
+        .unwrap_or(&p)
+        .to_string_lossy()
+        .to_string();
+    let text = text.trim_end();
+    Some(format!(
+        "{rel} · {} lines\n{text}",
+        text.lines().count().max(1)
+    ))
+}
 fn show(arg: &str) -> String {
     if arg.is_empty() {
-        return "OK · SHOW\nSHOW <spec|aum|grammar|git|matrix|cli|transform|obfuscation>".into();
+        let names: Vec<&str> = DATA_SPECS
+            .iter()
+            .map(|(k, _)| *k)
+            .chain(LEGACY_SPECS.iter().copied())
+            .collect();
+        return format!("OK · SHOW\nSHOW <{}>", names.join("|"));
     }
-    let root = core::root();
-    let file = match arg.to_ascii_lowercase().as_str() {
-        "spec" | "aum" => "spec.md",
-        "grammar" => "grammar.md",
-        "dictionary" => "dictionary.md",
-        _ => arg,
-    };
-    let text = if matches!(
-        file,
-        "spec.md" | "grammar.md" | "dictionary.md" | "words.md"
-    ) {
-        let content = core::read(file);
-        if content.is_empty() {
-            Err(format!("{file}: no such spec"))
-        } else {
-            Ok(content)
+    let ok = |t: &str| core::normal_page("OK · SHOW", t);
+    let lower = arg.to_lowercase();
+    let key = lower.rsplit_once('.').map(|(k, _)| k).unwrap_or(&lower);
+    if arg.contains('/') || arg.contains('.') {
+        if let Some(t) = cat_file(arg) {
+            return ok(&t);
         }
-    } else {
-        cat_path(&root, file).and_then(|p| fs::read_to_string(p).map_err(|e| e.to_string()))
-    };
-    match text {
-        Ok(text) => core::normal_page(
-            "OK · SHOW",
-            &format!(
-                "{file} · {} lines\n{}",
-                text.lines().count(),
-                text.trim_end()
-            ),
-        ),
-        Err(e) => format!("FAIL · SHOW\n{e}"),
     }
+    if let Some((_, file)) = DATA_SPECS.iter().find(|(k, _)| *k == key) {
+        let text = core::read(file);
+        if !text.is_empty() {
+            return ok(text.trim_end());
+        }
+    }
+    if let Some(t) = cat_file(arg) {
+        return ok(&t);
+    }
+    if let Some((_, file)) = DATA_SPECS.iter().find(|(k, _)| *k == key) {
+        return format!("FAIL · SHOW\n{file} missing");
+    }
+    if LEGACY_SPECS.contains(&key) {
+        return format!("FAIL · SHOW\nnotes/{key}.txt missing");
+    }
+    let near = DATA_SPECS
+        .iter()
+        .map(|(k, _)| *k)
+        .chain(LEGACY_SPECS.iter().copied())
+        .max_by(|a, b| shell::similarity(key, a).total_cmp(&shell::similarity(key, b)))
+        .filter(|n| shell::similarity(key, n) >= 0.6);
+    format!(
+        "FAIL · SHOW\n{key}: no such spec{}",
+        near.map(|n| format!(" · did you mean {n}?"))
+            .unwrap_or_default()
+    )
 }
 fn file_page(w: &str, arg: &str) -> String {
     let mut parts = arg.split_whitespace().peekable();
@@ -179,8 +215,9 @@ pub fn dispatch(w: &str, arg: &str) -> Option<String> {
     Some(match w {
         "LS" | "ls" => {
             let path = if arg.is_empty() { "." } else { arg };
-            match inside(&root, path) {
-                Ok(p) => report("LS", capture("ls", &["-p", &p.to_string_lossy()], &root)),
+            let here = cwd();
+            match inside(&here, path) {
+                Ok(p) => report("LS", capture("ls", &["-p", &p.to_string_lossy()], &here)),
                 Err(e) => format!("FAIL · LS\n{e}"),
             }
         }
@@ -204,7 +241,7 @@ pub fn dispatch(w: &str, arg: &str) -> Option<String> {
                         arg,
                         ".",
                     ],
-                    &root,
+                    &cwd(),
                 );
                 match result {
                     Err(e) if e.is_empty() => "PARTIAL · RG\nno hits".into(),

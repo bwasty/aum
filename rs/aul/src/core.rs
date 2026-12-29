@@ -44,6 +44,9 @@ pub(crate) fn read(name: &str) -> String {
             "grammar.md" => include_str!("../../../aum/aum-data/grammar.md").into(),
             "spec.md" => include_str!("../../../aum/aum-data/spec.md").into(),
             "dictionary.md" => include_str!("../../../aum/aum-data/dictionary.md").into(),
+            "resolution.md" => include_str!("../../../aum/aum-data/resolution.md").into(),
+            "vocabularies.md" => include_str!("../../../aum/aum-data/vocabularies.md").into(),
+            "am.md" => include_str!("../../../aum/aum-data/am.md").into(),
             _ => String::new(),
         }
     })
@@ -701,7 +704,7 @@ fn help(word: &str) -> String {
             vec![
                 "OK · HELP".into(),
                 "keys: a=add d=drop n=next q=quit s=status".into(),
-                "<cmd>? = dry run · q = quit · HEAD:arg = one word".into(),
+                "<cmd>? = dry run · q = quit · SHOW:spec = one word".into(),
                 "aum: summary def HUD C )))".into(),
             ],
             vec!["HELP WORD · MORE lists commands".into()],

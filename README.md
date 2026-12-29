@@ -142,20 +142,23 @@ full workspace edge-case parity and several Unix command refinements remain
 to be ported. Commands involving external actions require explicit user
 approval and are not silently delegated to another implementation.
 
-### Terminal harness experiment
+### Terminal harness
 
-Build and run the Rust binary in your project folder. Bare `aum` opens the
-harness in a terminal. Enter an AUM command or a coding prompt. The harness
-starts the installed `codex app-server` over local stdio for the first prompt
-and keeps the same Codex thread for the run. Codex loads its own model and
-permission settings. For a Codex approval, enter `y` or `.` to allow that
-request or `n` to decline. Use Ctrl-C to interrupt, F2 to fold or unfold tool
-calls, and `q` then Enter to quit. Type `clear` and press Enter to clear the
-conversation pane while keeping the Codex thread and session transcript.
+Bare `aum` opens the harness in your project and uses the installed Codex CLI.
+To use [Grok Build](https://docs.grok.com/build/overview), install its CLI and
+sign in with `grok login`, then run `aum --agent grok`. On macOS, `aum ui`
+offers both backends in the Agent pane. AUM launches Grok with
+`grok --no-auto-update agent stdio` over the Agent Client Protocol (ACP).
 
-The session transcript lands in
+Enter an AUM command or a coding prompt in the terminal. The selected CLI
+streams replies and handles its own permissions. Enter `y` or `.` for a
+one-time approval, or `n` to decline. Use Ctrl-C to interrupt, F2 to fold or
+unfold tool calls, and `q` then Enter to quit. Enter `clear` to clear the
+conversation pane while keeping the agent session and transcript.
+
+Session transcripts land in
 `${XDG_STATE_HOME:-~/.local/state}/aum/sessions/`. Use `aum --repl` to launch the
-earlier line editor. `aumsh` remains the shell.
+line editor. `aumsh` remains the shell.
 
 ## Try it
 

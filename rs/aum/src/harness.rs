@@ -38,7 +38,11 @@ fn draw(frame: &mut ratatui::Frame, session: &Session, input: &str, scroll: u16)
         conversation.push_str(&format!("{}{marker}  {}\n\n", entry.label, display(text)));
     }
     let input_title = if let Some((_, details)) = session.approval() {
-        conversation.push_str(&format!("Codex approval\n{}\n", display(&details)));
+        conversation.push_str(&format!(
+            "{} approval\n{}\n",
+            session.agent(),
+            display(&details)
+        ));
         "Approval · y / n / ."
     } else if session.active {
         "Running · Ctrl-C interrupts"
@@ -87,8 +91,9 @@ fn draw(frame: &mut ratatui::Frame, session: &Session, input: &str, scroll: u16)
     }
     frame.render_widget(
         Paragraph::new(format!(
-            "{} · codex · {}   |   PgUp/PgDn scroll · F2 tools · q quit",
+            "{} · {} · {}   |   PgUp/PgDn scroll · F2 tools · q quit",
             display(&session.cwd.display().to_string()),
+            session.agent(),
             display(&session.model)
         ))
         .style(Style::default().fg(Color::Cyan)),

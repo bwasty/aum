@@ -3,9 +3,10 @@ import { invoke } from '@tauri-apps/api/core';
 type ApprovalId = string | number;
 
 type Action =
-  | { kind: 'prompt'; text: string }
+  | { kind: 'prompt'; text: string; agent: string }
   | { kind: 'approve'; id: ApprovalId; answer: string }
   | { kind: 'interrupt' }
+  | { kind: 'select'; agent: string }
   | { kind: 'poll' };
 
 interface Entry {
@@ -14,6 +15,7 @@ interface Entry {
 }
 
 interface Snapshot {
+  agent: string;
   cwd: string;
   model: string;
   active: boolean;
@@ -23,6 +25,7 @@ interface Snapshot {
 
 export function initHarness(onTurnEnd: () => void): void {
   const elements = {
+    agent: document.querySelector<HTMLSelectElement>('#harness-agent')!,
     form: document.querySelector<HTMLFormElement>('#harness-form')!,
     prompt: document.querySelector<HTMLInputElement>('#harness-prompt')!,
     send: document.querySelector<HTMLButtonElement>('#harness-send')!,
@@ -41,6 +44,7 @@ export function initHarness(onTurnEnd: () => void): void {
   let polling: Promise<boolean> | null = null;
 
   function controls(): void {
+    elements.agent.disabled = busy || !!snapshot?.active;
     elements.prompt.disabled = busy || !!snapshot?.active;
     elements.send.disabled = elements.prompt.disabled;
     elements.interrupt.disabled = busy || !snapshot?.active;
@@ -50,6 +54,14 @@ export function initHarness(onTurnEnd: () => void): void {
   }
 
   function render(next: Snapshot): void {
+    const switched = snapshot?.agent !== next.agent;
+    if (switched) {
+      rendered.length = 0;
+      elements.entries.replaceChildren();
+    }
+    if ([...elements.agent.options].some(option => option.value === next.agent)) {
+      elements.agent.value = next.agent;
+    }
     const nearBottom = elements.entries.scrollHeight - elements.entries.scrollTop -
       elements.entries.clientHeight < 28;
     for (const [index, entry] of next.entries.entries()) {
@@ -79,7 +91,7 @@ export function initHarness(onTurnEnd: () => void): void {
     elements.status.textContent = next.model === 'default' ? phase : `${phase} · ${next.model}`;
     const ended = snapshot?.active && !next.active;
     snapshot = next;
-    if (ended) onTurnEnd();
+    if (ended || switched) onTurnEnd();
   }
 
   // Serialise IPC so a reply from an older poll cannot overwrite an approval action.
@@ -88,10 +100,8 @@ export function initHarness(onTurnEnd: () => void): void {
     if (busy) return false;
     clearTimeout(timer);
     busy = true;
-    if (action.kind !== 'poll') {
-      elements.error.hidden = true;
-      controls();
-    }
+    if (action.kind !== 'poll') elements.error.hidden = true;
+    if (action.kind !== 'poll' || !snapshot) controls();
     try {
       const next = await invoke<Snapshot | null>('update_harness', { action });
       if (next) render(next);
@@ -112,10 +122,15 @@ export function initHarness(onTurnEnd: () => void): void {
     }
   }
 
+  elements.agent.addEventListener('change', async () => {
+    if (!await update({ kind: 'select', agent: elements.agent.value })) {
+      elements.agent.value = snapshot?.agent ?? 'codex';
+    }
+  });
   elements.form.addEventListener('submit', async event => {
     event.preventDefault();
     const text = elements.prompt.value.trim();
-    if (text && await update({ kind: 'prompt', text })) elements.prompt.value = '';
+    if (text && await update({ kind: 'prompt', text, agent: elements.agent.value })) elements.prompt.value = '';
   });
   elements.interrupt.addEventListener('click', () => void update({ kind: 'interrupt' }));
   for (const button of elements.decisions) {
@@ -126,4 +141,5 @@ export function initHarness(onTurnEnd: () => void): void {
     });
   }
   controls();
+  void update({ kind: 'poll' });
 }

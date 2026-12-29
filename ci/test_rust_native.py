@@ -149,6 +149,114 @@ for line in sys.stdin:
         os.close(slave)
 
 
+def check_grok_harness(env, home, project):
+    """Check the official CLI invocation and ACP wire messages without a login."""
+    stub = home / "grok"
+    stub.write_text("""#!/usr/bin/env python3
+import json
+import os
+from pathlib import Path
+import sys
+
+assert sys.argv[1:] == ["--no-auto-update", "agent", "stdio"]
+assert "XAI_API_KEY" not in os.environ
+
+def receive():
+    message = json.loads(sys.stdin.readline())
+    assert message["jsonrpc"] == "2.0"
+    return message
+
+def send(**message):
+    print(json.dumps(dict(jsonrpc="2.0", **message)), flush=True)
+
+def request(method):
+    message = receive()
+    assert message["method"] == method, message
+    return message
+
+call = request("initialize")
+assert call["params"]["protocolVersion"] == 1
+send(id=call["id"], result={"protocolVersion": 1, "authMethods": [{"id": "cached_token"}]})
+call = request("authenticate")
+assert call["params"]["methodId"] == "cached_token"
+send(id=call["id"], result={})
+call = request("session/new")
+assert Path(call["params"]["cwd"]) == Path.cwd()
+send(id=call["id"], result={"sessionId": "stub-session"})
+
+for index, expected in enumerate(("approve-this", "decline-this", None)):
+    call = request("session/prompt")
+    assert call["params"]["sessionId"] == "stub-session"
+    for chunk in ("AUM_", "STREAM"):
+        send(method="session/update", params={"sessionId": "stub-session",
+             "update": {"sessionUpdate": "agent_message_chunk",
+                        "content": {"type": "text", "text": chunk}}})
+    permission_id = index + 10
+    send(id=permission_id, method="session/request_permission", params={
+        "sessionId": "stub-session", "toolCall": {"title": f"TOOL_PROBE_{index}"},
+        "options": [
+            {"optionId": "never-auto", "kind": "allow_always", "name": "Always"},
+            {"optionId": "approve-this", "kind": "allow_once", "name": "Once"},
+            {"optionId": "decline-this", "kind": "reject_once", "name": "Decline"},
+        ],
+    })
+    if expected is None:
+        cancel = request("session/cancel")
+        assert "id" not in cancel and cancel["params"]["sessionId"] == "stub-session"
+    reply = receive()
+    assert reply["id"] == permission_id, reply
+    assert reply["result"]["outcome"] == (
+        {"outcome": "selected", "optionId": expected} if expected else {"outcome": "cancelled"})
+    send(id=call["id"], result={"stopReason": "end_turn" if expected else "cancelled"})
+sys.stdin.read()
+""")
+    stub.chmod(0o700)
+    state = home / "grok-state"
+    env = dict(env, PATH=os.pathsep.join([str(home), env["PATH"]]),
+               XDG_STATE_HOME=str(state), TERM="xterm-256color", XAI_API_KEY="fixture-value")
+    master, slave = pty.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 120, 0, 0))
+    proc = subprocess.Popen([BIN / "aum", "--agent", "grok"], cwd=project, stdin=slave,
+                            stdout=slave, stderr=slave, env=env)
+    data = b""
+
+    def wait_for(needle):
+        nonlocal data
+        deadline = time.monotonic() + 10
+        while needle not in data and time.monotonic() < deadline and proc.poll() is None:
+            if select.select([master], [], [], 0.1)[0]:
+                data += os.read(master, 65536)
+        assert needle in data, (needle, data[-4000:])
+
+    try:
+        wait_for(b"Conversation")
+        for index, keys in enumerate((b"y\r", b"n\r", b"\x03")):
+            data = b""
+            os.write(master, f"Test Grok prompt {index}\r".encode())
+            wait_for(f"TOOL_PROBE_{index}".encode())
+            if index == 0:
+                wait_for(b"STREAM")
+            data = b""
+            os.write(master, keys)
+            wait_for(b"Prompt")
+        os.write(master, b"q\r")
+        assert proc.wait(timeout=5) == 0
+        log, = (state / "aum/sessions").glob("*.jsonl")
+        records = [json.loads(line) for line in log.read_text().splitlines()]
+        assert records[0]["data"] == {"backend": "grok", "cwd": str(project.resolve())}
+        assert [row["data"]["result"]["outcome"] for row in records if row["type"] == "approval"] == [
+            {"outcome": "selected", "optionId": "approve-this"},
+            {"outcome": "selected", "optionId": "decline-this"},
+            {"outcome": "cancelled"},
+        ]
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+        os.close(master)
+        os.close(slave)
+
+
 def main():
     with tempfile.TemporaryDirectory() as d:
         home = Path(d)
@@ -189,7 +297,8 @@ def main():
             assert ui.returncode != 0
             assert "not built with ui" in ui.stderr
         check_harness(env, home, project)
-    print("OK · native Rust smoke · stack, forest, gate, workspaces, three PTY editors")
+        check_grok_harness(env, home, project)
+    print("OK · native Rust smoke · stack, forest, gate, workspaces, PTY editors, Codex and Grok harnesses")
 
 
 if __name__ == "__main__":

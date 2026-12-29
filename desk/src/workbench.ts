@@ -116,7 +116,7 @@ export function initWorkbench(): () => void {
     try {
       const { turns } = await invoke<{ turns: Turn[] }>('get_trace');
       showTrace(turns);
-      traceMessage.textContent = turns.length ? '' : 'Start a Codex turn to see its trace.';
+      traceMessage.textContent = turns.length ? '' : 'Start an agent turn to see its trace.';
       traceExport.disabled = !turns.length;
     } catch (error) {
       traceMessage.textContent = String(error);

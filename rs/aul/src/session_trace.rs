@@ -15,6 +15,7 @@ fn summarize(events: impl IntoIterator<Item = io::Result<Value>>) -> io::Result<
     let mut session = Value::Null;
     let mut model = Value::Null;
     let mut last_usage = Value::Null;
+    let mut acp_prompt_sent = false;
     for event in events {
         let event = event?;
         let data = &event["data"];
@@ -24,6 +25,7 @@ fn summarize(events: impl IntoIterator<Item = io::Result<Value>>) -> io::Result<
             session = data.clone();
         }
         if kind == "prompt" {
+            acp_prompt_sent = false;
             if let Some(previous) = turns.last_mut().filter(|turn| turn["status"] == "running") {
                 finish(previous, at, "ended");
             }
@@ -50,7 +52,10 @@ fn summarize(events: impl IntoIterator<Item = io::Result<Value>>) -> io::Result<
         match kind {
             "approval" => update_approval(turn, &data["id"], &data["result"]),
             "backend_closed" if turn["status"] == "running" => finish(turn, at, "disconnected"),
-            "interrupt" if turn["id"].is_null() => finish(turn, at, "interrupted"),
+            "acp_prompt_sent" => acp_prompt_sent = true,
+            "interrupt" if turn["id"].is_null() && !acp_prompt_sent => {
+                finish(turn, at, "interrupted")
+            }
             "backend_event" => {
                 if data["id"] == "thread" && data["result"]["model"].is_string() {
                     model = data["result"]["model"].clone();
@@ -67,13 +72,34 @@ fn summarize(events: impl IntoIterator<Item = io::Result<Value>>) -> io::Result<
                     "item/started" | "item/completed" => update_tool(turn, &params["item"]),
                     method @ ("item/commandExecution/requestApproval"
                     | "item/fileChange/requestApproval"
-                    | "item/permissions/requestApproval") => {
+                    | "item/permissions/requestApproval"
+                    | "session/request_permission") => {
                         turn["approvals"].as_array_mut().unwrap().push(json!({
                             "id": data["id"], "kind": method, "decision": null,
                         }));
                     }
+                    "session/update" => {
+                        let update = &params["update"];
+                        if matches!(
+                            update["sessionUpdate"].as_str(),
+                            Some("tool_call" | "tool_call_update")
+                        ) {
+                            update_acp_tool(turn, update);
+                        }
+                    }
+                    _ if data["id"] == "turn" && data["result"]["stopReason"].is_string() => {
+                        let status = match data["result"]["stopReason"].as_str().unwrap() {
+                            "end_turn" => "completed",
+                            "cancelled" => "interrupted",
+                            reason => reason,
+                        };
+                        finish(turn, at, status);
+                    }
                     _ if data.get("error").is_some()
-                        && matches!(data["id"].as_str(), Some("init" | "thread" | "turn")) =>
+                        && matches!(
+                            data["id"].as_str(),
+                            Some("init" | "auth" | "thread" | "turn")
+                        ) =>
                     {
                         finish(turn, at, "failed");
                     }
@@ -126,9 +152,34 @@ fn update_approval(turn: &mut Value, id: &Value, result: &Value) {
             } else {
                 "accept"
             })
+        } else if let Some(outcome) = result["outcome"]["outcome"].as_str() {
+            if outcome == "selected" {
+                result["outcome"]["optionId"].clone()
+            } else {
+                json!(outcome)
+            }
         } else {
             result["decision"].clone()
         };
+    }
+}
+
+fn update_acp_tool(turn: &mut Value, update: &Value) {
+    let Some(id) = update["toolCallId"].as_str() else {
+        return;
+    };
+    let tools = turn["tools"].as_array_mut().unwrap();
+    let tool = match tools.iter_mut().find(|tool| tool["id"] == id) {
+        Some(tool) => tool,
+        None => {
+            tools.push(json!({"id": id, "kind": "tool", "label": null, "status": null}));
+            tools.last_mut().unwrap()
+        }
+    };
+    for (field, key) in [("kind", "kind"), ("label", "title"), ("status", "status")] {
+        if let Some(value) = update[key].as_str() {
+            tool[field] = json!(value);
+        }
     }
 }
 

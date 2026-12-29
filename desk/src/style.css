@@ -364,7 +364,17 @@ footer {
 
 #harness-pane h2 {
   display: flex;
+  align-items: center;
   justify-content: space-between;
+}
+
+#harness-agent {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 6px;
 }
 
 #harness-status { color: var(--accent); }

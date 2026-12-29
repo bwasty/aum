@@ -1,4 +1,4 @@
-//! Codex's local stdio app-server transport.
+//! Newline-delimited JSON transport for local agent processes.
 use serde_json::{json, Value};
 use std::io::{self, BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -16,16 +16,15 @@ pub enum Event {
     Closed,
 }
 
-pub struct Codex {
+pub struct StdioBackend {
     child: Child,
     input: ChildStdin,
     events: Receiver<Event>,
 }
 
-impl Codex {
-    pub fn spawn() -> io::Result<Self> {
-        let mut child = Command::new("codex")
-            .arg("app-server")
+impl StdioBackend {
+    pub fn spawn(command: &mut Command, name: &'static str) -> io::Result<Self> {
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -46,7 +45,7 @@ impl Codex {
             for line in BufReader::new(output).lines().map_while(Result::ok) {
                 let event = match serde_json::from_str(&line) {
                     Ok(message) => Event::Message(message),
-                    Err(error) => Event::Diagnostic(format!("Invalid Codex event: {error}")),
+                    Err(error) => Event::Diagnostic(format!("Invalid {name} event: {error}")),
                 };
                 if sender.send(event).is_err() {
                     break;
@@ -62,7 +61,7 @@ impl Codex {
     }
 }
 
-impl Backend for Codex {
+impl Backend for StdioBackend {
     fn send(&mut self, message: Value) -> io::Result<()> {
         serde_json::to_writer(&mut self.input, &message)?;
         self.input.write_all(b"\n")?;
@@ -74,7 +73,7 @@ impl Backend for Codex {
     }
 }
 
-impl Drop for Codex {
+impl Drop for StdioBackend {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();

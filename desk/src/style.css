@@ -59,6 +59,9 @@ header h1 {
 }
 
 main {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -86,7 +89,7 @@ main {
 
 #stage-view {
   flex: 0 0 auto;
-  max-height: 200px;
+  max-height: 135px;
 }
 
 #stage-content {
@@ -102,8 +105,8 @@ main {
 }
 
 #output-pane {
-  flex: 1;
-  min-height: 100px;
+  flex: 0 1 112px;
+  min-height: 72px;
 }
 
 #output-content {
@@ -157,6 +160,7 @@ main {
 }
 
 #history-panel {
+  grid-column: 2;
   grid-row: 2 / 4;
   border-left: 1px solid var(--border);
   overflow-y: auto;
@@ -189,7 +193,8 @@ main {
 #history-list li.partial { border-left: 3px solid var(--partial); }
 
 footer {
-  grid-column: 1 / 2;
+  grid-column: 1;
+  grid-row: 3;
   padding: 12px;
   background: var(--bg-secondary);
   border-top: 1px solid var(--border);
@@ -348,9 +353,6 @@ footer {
     grid-column: 1;
   }
 }
-
-#stage-view { max-height: 135px; }
-#output-pane { flex: 0 1 112px; min-height: 72px; }
 
 #harness-pane {
   display: flex;

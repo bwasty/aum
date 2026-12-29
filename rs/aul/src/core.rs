@@ -553,6 +553,15 @@ fn define(w: &str) -> String {
 const BOARD_HINT: &str =
     "no TASKS.md here (agent: ask the tracker for my open tickets, most important first)";
 fn tasks(s: &str) -> String {
+    tasks_view(s, true, true)
+}
+
+/// Render the ranked board without changing the state of MORE.
+pub fn tasks_preview() -> String {
+    tasks_view("tasks", false, false)
+}
+
+fn tasks_view(s: &str, watch: bool, paginate: bool) -> String {
     if matches!(s, "tasks starter" | "TASKS starter") {
         let t = read("TASKS.starter.md");
         let text = if t.is_empty() {
@@ -642,7 +651,7 @@ fn tasks(s: &str) -> String {
         );
     }
     if args.first() == Some(&"--watch") {
-        if !io::stdout().is_terminal() {
+        if !watch || !io::stdout().is_terminal() {
             return "FAIL · TASKS --watch · needs a terminal (aum tasks shows one screen)".into();
         }
         let sec = args
@@ -692,7 +701,12 @@ fn tasks(s: &str) -> String {
     if rows.is_empty() {
         first.push("nothing open".into())
     }
-    page(first, lines[n..].to_vec(), false)
+    if paginate {
+        page(first, lines[n..].to_vec(), false)
+    } else {
+        first.extend_from_slice(&lines[n..]);
+        first.join("\n")
+    }
 }
 fn help(word: &str) -> String {
     let meaning=match word{"version"=>"the installed skill version, from aum/VERSION (aum version or aum VERSION)","am"=>"K-inspired dense core: am expand LINE shows AU/M form; am prims lists primitives; am cheat shows cheat sheet","summary"=>"one screen: spec-v4, grammar, dictionary, glossary, TOP PRIO tasks (first line = summary)",_=>""};
@@ -775,6 +789,16 @@ fn status(w: &str, arg: &str) -> String {
     }
 }
 pub fn dispatch(line: &str) -> String {
+    dispatch_with(line, false)
+}
+
+/// Resolve a command without invoking the one-shot agent.
+pub fn dispatch_local(line: &str) -> Option<String> {
+    let output = dispatch_with(line, true);
+    (!output.is_empty()).then_some(output)
+}
+
+fn dispatch_with(line: &str, local: bool) -> String {
     let raw = line.trim();
     let expanded = if let Some(global) = raw.strip_prefix('!') {
         global.to_string()
@@ -794,10 +818,10 @@ pub fn dispatch(line: &str) -> String {
         if let Ok(ins) = am::parse(line) {
             for i in ins {
                 if i.fold {
-                    let mut last = dispatch(&i.command);
+                    let mut last = dispatch_with(&i.command, local);
                     let mut iterations = 1;
                     while iterations < 20 {
-                        let next = dispatch(&i.command);
+                        let next = dispatch_with(&i.command, local);
                         iterations += 1;
                         if next == last {
                             break;
@@ -806,7 +830,7 @@ pub fn dispatch(line: &str) -> String {
                     }
                     out += &format!("\n{} /fold ({iterations} iterations)\n{last}", i.command);
                 } else {
-                    out += &format!("\n{}", dispatch(&i.command));
+                    out += &format!("\n{}", dispatch_with(&i.command, local));
                 }
             }
         }
@@ -903,7 +927,7 @@ pub fn dispatch(line: &str) -> String {
         return define(format!("{r} {arg}").trim());
     }
     if w == "aum" || w == "AUM" {
-        return dispatch(if arg.is_empty() { "SKILL" } else { arg });
+        return dispatch_with(if arg.is_empty() { "SKILL" } else { arg }, local);
     }
     if w.starts_with('#')
         || matches!(
@@ -912,7 +936,7 @@ pub fn dispatch(line: &str) -> String {
         )
         || (matches!(w, "show" | "SHOW") && arg.starts_with('#'))
     {
-        return tasks(line);
+        return tasks_view(line, !local, true);
     }
     match w {
         "version" | "VERSION" => format!("OK · {w} · {VERSION}"),
@@ -950,7 +974,7 @@ pub fn dispatch(line: &str) -> String {
         "A/U" => "OK · register A/U (HUD)".into(),
         "alias" | "unalias" => shell::alias_command(w, arg),
         "/t" => crate::agent::directive(arg),
-        "RESTART" => crate::agent::dispatch(line),
+        "RESTART" if !local => crate::agent::dispatch(line),
         "forest" => forest(arg),
         "ui" | "pr" | "DERIVE?" | "ADOPT" => {
             format!("FAIL · {w} · not yet ported")
@@ -968,24 +992,30 @@ pub fn dispatch(line: &str) -> String {
                     return format!("PARTIAL · ticket {w} · ask the tracker (agent: use your issue-tracker tool, e.g. Jira/Linear/GitHub Issues)");
                 }
             }
-            let vocab = [
-                "summary", "def", "status", "version", "tasks", "help", "HUD", "MORE", "NEXT",
-                "TOP",
-            ];
-            if let Some(n) = vocab
-                .iter()
-                .max_by(|a, b| shell::similarity(w, a).total_cmp(&shell::similarity(w, b)))
-                .filter(|n| shell::similarity(w, n) >= 0.7)
-            {
-                return format!("FAIL · {w}: not found · did you mean {n}?");
+            if local {
+                return String::new();
             }
-            if !arg.is_empty() {
-                return crate::agent::dispatch(line);
-            }
-            let u = w.to_uppercase();
-            format!("FAIL · {u}\n{u}: not found · HELP · MORE lists commands")
+            fallback(w, arg, line)
         }
     }
+}
+
+fn fallback(w: &str, arg: &str, line: &str) -> String {
+    let vocab = [
+        "summary", "def", "status", "version", "tasks", "help", "HUD", "MORE", "NEXT", "TOP",
+    ];
+    if let Some(n) = vocab
+        .iter()
+        .max_by(|a, b| shell::similarity(w, a).total_cmp(&shell::similarity(w, b)))
+        .filter(|n| shell::similarity(w, n) >= 0.7)
+    {
+        return format!("FAIL · {w}: not found · did you mean {n}?");
+    }
+    if !arg.is_empty() {
+        return crate::agent::dispatch(line);
+    }
+    let u = w.to_uppercase();
+    format!("FAIL · {u}\n{u}: not found · HELP · MORE lists commands")
 }
 pub(crate) fn json_string(s: &str) -> String {
     let mut out = String::from("\"");

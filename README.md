@@ -139,6 +139,20 @@ full workspace edge-case parity and several Unix command refinements remain
 to be ported. Commands involving external actions require explicit user
 approval and are not silently delegated to another implementation.
 
+### Terminal harness experiment
+
+Build and run the Rust binary in your project folder. Bare `aum` opens the
+harness in a terminal. Enter an AUM command or a coding prompt. The harness
+starts the installed `codex app-server` over local stdio for the first prompt
+and keeps the same Codex thread for the run. Codex loads its own model and
+permission settings. For a Codex approval, enter `y` or `.` to allow that
+request or `n` to decline. Use Ctrl-C to interrupt, F2 to fold or unfold tool
+calls, and `q` then Enter to quit.
+
+The session transcript lands in
+`${XDG_STATE_HOME:-~/.local/state}/aum/sessions/`. Use `aum --repl` to launch the
+earlier line editor. `aumsh` remains the shell.
+
 ## Try it
 
 ```

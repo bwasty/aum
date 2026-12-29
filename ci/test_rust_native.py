@@ -1,8 +1,11 @@
 """Smoke tests for the Rust-only M3 CLI features (no user files or models)."""
+import fcntl
+import json
 import os
 from pathlib import Path
 import pty
 import select
+import struct
 import subprocess
 import tempfile
 import termios
@@ -17,10 +20,10 @@ def run(env, *args, tool="aum", cwd=None):
                           text=True, capture_output=True, timeout=10)
 
 
-def check_pty(env, tool, keys, expected, recalled):
+def check_pty(env, tool, keys, expected, recalled, *args):
     master, slave = pty.openpty()
     original = termios.tcgetattr(slave)
-    proc = subprocess.Popen([BIN / tool], stdin=slave, stdout=slave,
+    proc = subprocess.Popen([BIN / tool, *args], stdin=slave, stdout=slave,
                             stderr=slave, env=env)
     data = b""
 
@@ -58,6 +61,82 @@ def check_pty(env, tool, keys, expected, recalled):
         os.close(slave)
 
 
+def check_harness(env, home, project):
+    """Drive the TUI against a deterministic Codex protocol stub."""
+    stub = home / "codex"
+    stub.write_text("""#!/usr/bin/env python3
+import json
+import sys
+from pathlib import Path
+
+def send(message):
+    print(json.dumps(message), flush=True)
+
+for line in sys.stdin:
+    call = json.loads(line)
+    method = call.get("method")
+    key = call.get("id")
+    if method == "initialize":
+        send({"id": key, "result": {}})
+    elif method == "thread/start":
+        assert Path(call["params"]["cwd"]) == Path.cwd()
+        send({"id": key, "result": {"thread": {"id": "test"}, "model": "stub-model"}})
+    elif method == "turn/start":
+        assert call["params"]["threadId"] == "test"
+        send({"id": key, "result": {}})
+        send({"method": "turn/started", "params": {"turn": {"id": "turn-1"}}})
+        send({"id": 41, "method": "item/commandExecution/requestApproval",
+              "params": {"command": "echo AUM_APPROVAL_PROBE", "availableDecisions": ["accept", "decline"]}})
+    elif key == 41:
+        assert call["result"]["decision"] == "decline"
+        send({"method": "item/completed", "params": {"item":
+              {"id": "reply", "type": "agentMessage", "text": "AUM_DECLINED"}}})
+        send({"method": "turn/completed", "params": {"turn": {"id": "turn-1"}}})
+""")
+    stub.chmod(0o700)
+    env = dict(env, PATH=os.pathsep.join([str(home), env["PATH"]]),
+               AUM_AGENT="codex", XDG_STATE_HOME=str(home / "state"), TERM="xterm-256color")
+    master, slave = pty.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 120, 0, 0))
+    original = termios.tcgetattr(slave)
+    proc = subprocess.Popen([BIN / "aum"], cwd=project, stdin=slave, stdout=slave,
+                            stderr=slave, env=env)
+    data = b""
+
+    def wait_for(needle):
+        nonlocal data
+        deadline = time.monotonic() + 10
+        while needle not in data and time.monotonic() < deadline and proc.poll() is None:
+            if select.select([master], [], [], 0.1)[0]:
+                data += os.read(master, 65536)
+        assert needle in data, (needle, data[-4000:])
+
+    try:
+        wait_for(b"Conversation")
+        wait_for(b"#1")
+        os.write(master, b";s\r")
+        wait_for(b"STATUS")
+        os.write(master, b"Please test the approval.\r")
+        wait_for(b"Approval")
+        wait_for(b"AUM_APPROVAL_PROBE")
+        os.write(master, b"n\r")
+        wait_for(b"AUM_DECLINED")
+        os.write(master, b"q\r")
+        assert proc.wait(timeout=5) == 0
+        assert termios.tcgetattr(slave) == original
+        log, = (home / "state/aum/sessions").glob("*.jsonl")
+        records = [json.loads(line) for line in log.read_text().splitlines()]
+        assert [row["type"] for row in records[:3]] == ["session", "aum", "prompt"]
+        assert [row["data"]["id"] for row in records if row["type"] == "approval"] == [41]
+        assert log.stat().st_mode & 0o777 == 0o600
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+        os.close(master)
+        os.close(slave)
+
+
 def main():
     with tempfile.TemporaryDirectory() as d:
         home = Path(d)
@@ -85,9 +164,10 @@ def main():
         assert "alpha · #1 TOP PRIO a test" in run(env, "--ws", "test", "TOP").stdout
         assert "OK · TOP · ~/alpha" in run(env, "--ws", "test", "--project", "alpha", "TOP").stdout
         assert "outside the project" in run(env, "--ws", "test", "--project", "alpha", "cat", "../chat").stdout
-        check_pty(env, "aum", b"summ\t\r", b"OK \xc2\xb7 aum", b"summary")
+        check_pty(env, "aum", b"summ\t\r", b"OK \xc2\xb7 aum", b"summary", "--repl")
         check_pty(env, "am", b"\\vers\t\r", b"OK \xc2\xb7 version", b"\\version")
         check_pty(env, "aumsh", b"git st\r", b"git status --short --branch", b"git st")
+        check_harness(env, home, project)
     print("OK · native Rust smoke · stack, forest, gate, workspaces, three PTY editors")
 
 

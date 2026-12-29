@@ -124,7 +124,7 @@ for line in sys.stdin:
         os.write(master, b"Please test the approval.\r")
         wait_for(b"Approval")
         wait_for(b"AUM_APPROVAL_PROBE")
-        os.write(master, b"n\r")
+        os.write(master, b"clear\rn\r")
         wait_for(b"AUM_DECLINED")
         os.write(master, b"q\r")
         assert proc.wait(timeout=5) == 0
@@ -132,6 +132,12 @@ for line in sys.stdin:
         log, = (home / "state/aum/sessions").glob("*.jsonl")
         records = [json.loads(line) for line in log.read_text().splitlines()]
         assert [row["type"] for row in records[:3]] == ["session", "aum", "prompt"]
+        assert [row["data"] for row in records if row["type"] == "prompt"] == [
+            "Please test the approval."
+        ]
+        assert [row["type"] for row in records if row["type"] in ("clear", "approval")] == [
+            "clear", "approval"
+        ]
         assert [row["data"]["id"] for row in records if row["type"] == "approval"] == [41]
         assert log.stat().st_mode & 0o777 == 0o600
     finally:

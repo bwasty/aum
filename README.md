@@ -147,7 +147,8 @@ starts the installed `codex app-server` over local stdio for the first prompt
 and keeps the same Codex thread for the run. Codex loads its own model and
 permission settings. For a Codex approval, enter `y` or `.` to allow that
 request or `n` to decline. Use Ctrl-C to interrupt, F2 to fold or unfold tool
-calls, and `q` then Enter to quit.
+calls, and `q` then Enter to quit. Type `clear` and press Enter to clear the
+conversation pane while keeping the Codex thread and session transcript.
 
 The session transcript lands in
 `${XDG_STATE_HOME:-~/.local/state}/aum/sessions/`. Use `aum --repl` to launch the

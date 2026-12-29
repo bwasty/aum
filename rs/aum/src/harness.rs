@@ -11,6 +11,8 @@ use std::io::{self, IsTerminal, Write};
 use std::path::PathBuf;
 use std::process::Command;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use unicode_segmentation::UnicodeSegmentation;
+use unicode_width::UnicodeWidthStr;
 
 fn now() -> u128 {
     SystemTime::now()
@@ -439,20 +441,26 @@ fn draw(frame: &mut ratatui::Frame, session: &Session) {
             .block(Block::default().title("Tasks").borders(Borders::ALL)),
         panes[1],
     );
-    let tail: String = session
-        .input
-        .chars()
-        .rev()
-        .take(area.width.saturating_sub(2).into())
-        .collect::<Vec<_>>()
-        .into_iter()
-        .rev()
-        .collect();
-    frame.render_widget(
-        Paragraph::new(display(&tail))
-            .block(Block::default().title(input_title).borders(Borders::ALL)),
-        outer[1],
-    );
+    let prompt = Block::default().title(input_title).borders(Borders::ALL);
+    let input_area = prompt.inner(outer[1]);
+    frame.render_widget(prompt, outer[1]);
+    if !input_area.is_empty() {
+        let input = display(&session.input);
+        let mut start = input.len();
+        let mut width = 0;
+        // Leave one cell for the caret when the input fills the prompt.
+        let available = usize::from(input_area.width - 1);
+        for (index, grapheme) in input.grapheme_indices(true).rev() {
+            let next_width = width + grapheme.width();
+            if next_width > available {
+                break;
+            }
+            start = index;
+            width = next_width;
+        }
+        frame.render_widget(Paragraph::new(&input[start..]), input_area);
+        frame.set_cursor_position((input_area.x + width as u16, input_area.y));
+    }
     frame.render_widget(
         Paragraph::new(format!(
             "{} · codex · {}   |   PgUp/PgDn scroll · F2 tools · q quit",

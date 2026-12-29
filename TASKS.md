@@ -194,3 +194,21 @@ with stream JSON and its documented permission-host interface. Use the user's ex
 Done when the adapter handles streamed replies, an inline tool permission request, interruption and the session
 transcript. Follow #18 and check [Anthropic's integration terms](https://code.claude.com/docs/en/legal-and-compliance)
 before advertising subscription support in a public integration.
+
+# 21 [review 2026-12-29] FDE prototypes (#35 MCP, #36 evals, #37 desk)
+From Sage's list (claw mailbox 2026-12-29-1925): 1 MCP server (TypeScript), 2 eval harness, 3 desk (Tauri). Merged by Benjamin 18:37-18:41 without CI (CI covers Rust only; the token can't edit workflows). Alethe's review: all three build and test (MCP 25/25, evals 33/33 + 61/61 mock, desk TS 21/21; desk's Tauri build untested, needs macOS). Consolidation in PR `prototypes-consolidate`: MCP on the Rust `aum` binary (no Python), evals gain `claude-cli`/`codex-cli` providers (subscription login, no API keys), Rust `--json` now returns `EXIT` for `)))` like aum.py (fixture json.exit).
+
+# 22 [open] MCP approvals must reach the human
+`aum_approve` currently accepts a confirmation string from the model and executes nothing. Route approvals through MCP elicitation (or rely on the client's tool-permission prompt) so `.`/`..`/`...` and "confirm in words" come from the person. Then make approved actions actually run.
+
+# 23 [decided 2026-12-29] One Tauri window, opened by `aum ui`
+Benjamin: "for now i want one tauri window triggered by aum ui that is most fitting to the xAI job requirements" (#23 desk vs aum ui: "dunno, don't care"). So: `desk/` (Tauri 2 + TypeScript, Rust core via aul) becomes the `aum ui` window; PR #34 (Wry/Tao) stays open as reference, unmerged. Work: #24.
+
+# 24 [open] `aum ui` = the desk window as an agent workbench (FDE fit)
+Fit to the SpaceXSI Forward Deployed Engineer listing: agents and tool-calling, approvals, evals, tracing, MCP, TypeScript, production quality.
+1. `aum ui` launches the desk app (binary on PATH or a `ui` feature); Linux/container: "not built with ui".
+2. Harness pane: the #97 session engine (Codex app-server over stdio) in the window: streamed replies, inline tool calls with approve/decline (`.` `..` `...` buttons), interrupt, sessions as JSONL.
+3. Trace pane: per turn latency, tokens, tool calls, approvals; export a run as JSON.
+4. Evals pane: run `evals/` cases with `claude-cli`/`codex-cli`, show pass rate, safety violations, p50/p95.
+5. MCP: the window lists the `mcp/` server's tools and can call them.
+Keep the existing palette, history, stage view. Tauri build on the Mac only. Done when Benjamin runs `aum ui`, has one agent turn with an approval, sees its trace, and runs a small eval from the window.

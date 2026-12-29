@@ -1117,7 +1117,11 @@ pub fn run(args: &[String]) -> i32 {
         };
         println!(
             "{{\"code\":{},\"text\":{},\"suggestion\":{},\"project\":null}}",
-            json_string(["OK", "PARTIAL", "FAIL"][code as usize]),
+            json_string(if result == "OK · ))) · bye" || result.starts_with("OK · C · output window") {
+                "EXIT" // parity with aum.py: ))) and C end the session
+            } else {
+                ["OK", "PARTIAL", "FAIL"][code as usize]
+            }),
             json_string(&result),
             suggestion
         );

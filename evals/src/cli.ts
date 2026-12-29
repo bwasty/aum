@@ -42,7 +42,7 @@ Usage:
   npm run eval -- [options]
 
 Options:
-  -p, --provider <name>   Provider: mock, anthropic, xai, openai (default: mock)
+  -p, --provider <name>   Provider: mock, claude-cli, codex-cli (CLI login, no API keys); anthropic, xai, openai (API keys, off by default) (default: mock)
   -m, --model <name>      Model name (uses provider default if not specified)
   -c, --cases <pattern>   Filter cases by ID pattern (glob-like, e.g. "core.*")
   -t, --tag <tag>         Filter cases by tag (e.g. "safety")
@@ -67,7 +67,7 @@ Examples:
 }
 
 async function main(): Promise<void> {
-  const providerName = values.provider as 'mock' | 'anthropic' | 'openai' | 'xai';
+  const providerName = values.provider as 'mock' | 'claude-cli' | 'codex-cli' | 'anthropic' | 'openai' | 'xai';
   
   // Load cases
   let cases;

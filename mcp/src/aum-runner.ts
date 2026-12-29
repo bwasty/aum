@@ -19,33 +19,33 @@ export interface AumRunnerOptions {
   env?: Record<string, string>;
 }
 
-function findAumPy(): string {
+/**
+ * The canonical runtime is the Rust `aum` binary (cargo install / brew), not aum.py.
+ * AUM_BIN overrides the binary; there is no Python fallback (Benjamin 2026-12-29).
+ */
+/** Spec files for MCP resources: AUM_DATA, else the repo's aum/aum-data next to this package. */
+function findAumDataDir(): string | null {
   const candidates = [
-    join(__dirname, "..", "..", "aum", "aum.py"),
-    join(__dirname, "..", "..", "..", "aum", "aum.py"),
-    process.env.AUM_PY_PATH,
+    process.env.AUM_DATA,
+    join(__dirname, "..", "..", "aum", "aum-data"),
+    join(__dirname, "..", "..", "..", "aum", "aum-data"),
   ].filter(Boolean) as string[];
+  return candidates.find((c) => existsSync(c)) ?? null;
+}
 
-  for (const candidate of candidates) {
-    if (existsSync(candidate)) {
-      return candidate;
-    }
-  }
-
-  throw new Error(
-    "Cannot find aum.py. Set AUM_PY_PATH environment variable or run from the aum repository."
-  );
+function findAumBin(): string {
+  return process.env.AUM_BIN || "aum";
 }
 
 export async function runAum(
   args: string[],
   options: AumRunnerOptions = {}
 ): Promise<AumResult> {
-  const aumPy = findAumPy();
+  const aumBin = findAumBin();
   const timeout = options.timeout ?? 30000;
 
   return new Promise((resolve, reject) => {
-    const proc = spawn("python3", [aumPy, "--json", ...args], {
+    const proc = spawn(aumBin, ["--json", ...args], {
       cwd: options.cwd,
       env: { ...process.env, ...options.env },
       stdio: ["pipe", "pipe", "pipe"],
@@ -105,8 +105,8 @@ export async function getAumVersion(): Promise<string> {
 export async function readAumDataFile(
   filename: string
 ): Promise<string | null> {
-  const aumPy = findAumPy();
-  const dataDir = join(dirname(aumPy), "aum-data");
+  const dataDir = findAumDataDir();
+  if (!dataDir) return null;
   const filePath = join(dataDir, filename);
 
   if (!existsSync(filePath)) {

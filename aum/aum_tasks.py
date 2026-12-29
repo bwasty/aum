@@ -89,8 +89,10 @@ def _aum(lines):
         m = AUM_RE.match(l)
         if m:
             state, title = (m.group(2) or "").strip(), m.group(3).strip()
-            items.append(Item(m.group(1), title or state, _status(state), len(items), state,
-                              _prio(title), "TOP PRIO" in title))
+            # `# NUM ✅ Title` and `# NUM ✅ [DONE …] Title` are done too (the tasks view already said so; TOP and NEXT now agree)
+            status = "done" if closed(l.split(m.group(1), 1)[-1]) else _status(state)
+            items.append(Item(m.group(1), title or state, status, len(items), state,
+                              _prio(title), "TOP PRIO" in title or "TOP PRIO" in state))
     return items
 
 
@@ -121,6 +123,8 @@ def _heading(lines):
             clean = re.sub(r"\[[^\]]*\]|\((?:done|blocked)[^)]*\)", "", title, flags=re.I).strip(" ·-—:")
             cur, body = Item(m.group(1), clean or title, "open", len(items), state, _prio(title),
                              "TOP PRIO" in title), []
+            if "✅" in title:  # the TASKS.md convention for done (`# NUM ✅ Title`); TOP and NEXT skip it
+                cur.state = ("DONE " + cur.state).strip()
         elif ANY_HEAD_RE.match(l) and cur is not None and len(ANY_HEAD_RE.match(l).group(1)) <= 2:
             close()  # a higher section ends the item
             cur, body = None, []
@@ -282,9 +286,9 @@ def _tier(head, state):
 def closed(head, state=""):
     if "✅" in head or re.match(rf"(?:{CLOSED_WORDS})\b", head):
         return True
-    if any(_CLOSED_I.search(t) for t in re.findall(r"\[([^\]]*)\]", head)):
-        return True
-    for p in re.findall(r"\(([^)]*)\)", head):
+    # a [tag] or (note) closes the ticket only if it starts with a closed word, or names one in capitals:
+    # "[DONE 2026-01-02]", "[dropped]", "(done …)", "[REVIEW, then CLOSED]"; never "[WAITING: … notes are done]"
+    for p in re.findall(r"\[([^\]]*)\]", head) + re.findall(r"\(([^)]*)\)", head):
         if _CLOSED_UP.search(p) or re.match(rf"\s*(?:{CLOSED_WORDS})\b", p, re.I):
             return True
     return bool(state) and bool(_CLOSED_I.search(state.split(".")[0]))

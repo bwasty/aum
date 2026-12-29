@@ -93,8 +93,14 @@ class Ranking(unittest.TestCase):
         for head, state in (("[DONE] x", ""), ("✅ x", ""), ("[dropped] x", ""), ("x (done 2026-01-02)", ""),
                             ("DONE x", ""), ("x", "Done. Shipped."), ("[closed, moved to #5] x", "")):
             self.assertTrue(t.closed(head, state), head + " / " + state)
-        for head, state in (("Moved files cleanup", ""), ("x (see the moved files)", ""), ("x", "open. Done: step 1")):
+        for head, state in (("Moved files cleanup", ""), ("x (see the moved files)", ""), ("x", "open. Done: step 1"),
+                            ("[WAITING: not before Monday, and only when the notes are done] x", "")):
             self.assertFalse(t.closed(head, state), head + " / " + state)
+
+    def test_top_skips_checkmark_and_reads_top_prio_state(self):
+        _, items = t.parse("# TASKS\n\n# 1 ✅ [DONE 2026-01-02] old\n\n# 2 plain\n\n# 3 [TOP PRIO, due today] urgent\n")
+        ranked = t.ranked(items)
+        self.assertEqual([i.id for i in ranked], ["3", "2"])
 
     def test_ticket_verbatim(self):
         n, lines = t.ticket(BOARD, "#9")

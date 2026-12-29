@@ -18,6 +18,13 @@
           <div id="stage-content" class="mono"></div>
         </section>
         
+        <nav id="workbench-nav" aria-label="Workbench panes">
+          <button type="button" aria-controls="harness-pane" aria-pressed="true">Codex</button>
+          <button type="button" aria-controls="trace-pane" aria-pressed="false">Trace</button>
+          <button type="button" aria-controls="eval-pane" aria-pressed="false">Evals</button>
+          <button type="button" aria-controls="mcp-pane" aria-pressed="false">MCP</button>
+        </nav>
+
         <section id="harness-pane" class="panel">
           <h2>Codex <span id="harness-status" role="status">Idle</span></h2>
           <div id="harness-entries" class="mono" aria-label="Codex conversation"></div>
@@ -38,6 +45,42 @@
             <button id="harness-interrupt" type="button" disabled>Interrupt</button>
           </form>
           <p id="harness-error" role="alert" hidden></p>
+        </section>
+
+        <section id="trace-pane" class="panel workbench-pane" aria-label="Trace" hidden>
+          <div class="workbench-controls">
+            <button type="button" id="trace-refresh">Refresh</button>
+            <button type="button" id="trace-export" disabled>Export run as JSON</button>
+          </div>
+          <p id="trace-message" class="workbench-message" role="status"></p>
+          <div id="trace-results"></div>
+        </section>
+
+        <section id="eval-pane" class="panel workbench-pane" aria-label="Evals" hidden>
+          <form id="eval-form" class="workbench-controls">
+            <label>Provider
+              <select id="eval-provider">
+                <option value="claude-cli">Claude CLI · Haiku</option>
+                <option value="codex-cli">Codex CLI</option>
+              </select>
+            </label>
+            <label>Case filter
+              <input id="eval-filter" value="core.d*" required maxlength="80" spellcheck="false" />
+            </label>
+            <button type="submit" id="eval-run">Run eval</button>
+          </form>
+          <p id="eval-message" class="workbench-message" role="status">Use a case ID or a pattern matching up to five cases.</p>
+          <div id="eval-results"></div>
+        </section>
+
+        <section id="mcp-pane" class="panel workbench-pane" aria-label="MCP" hidden>
+          <div class="workbench-controls">
+            <button type="button" id="mcp-refresh">List tools</button>
+            <button type="button" id="mcp-status" disabled>Run aum_status</button>
+          </div>
+          <p id="mcp-message" class="workbench-message" role="status"></p>
+          <pre id="mcp-result" class="mono" hidden></pre>
+          <ul id="mcp-tools" aria-label="Server tools"></ul>
         </section>
 
         <section id="output-pane" class="panel">

@@ -32,3 +32,4 @@ pub mod workspace;
 
 pub mod session;
 mod session_backend;
+mod session_trace;

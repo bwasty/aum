@@ -14,7 +14,10 @@ fn now() -> u128 {
         .as_millis()
 }
 
-struct Transcript(File);
+struct Transcript {
+    file: File,
+    path: PathBuf,
+}
 
 impl Transcript {
     fn open() -> io::Result<Self> {
@@ -43,15 +46,18 @@ impl Transcript {
             use std::os::unix::fs::OpenOptionsExt;
             options.mode(0o600);
         }
-        Ok(Self(options.open(path)?))
+        Ok(Self {
+            file: options.open(&path)?,
+            path,
+        })
     }
 
     fn record(&mut self, kind: &str, data: Value) -> io::Result<()> {
         serde_json::to_writer(
-            &mut self.0,
+            &mut self.file,
             &json!({"timestamp_ms": now(), "type": kind, "data": data}),
         )?;
-        self.0.write_all(b"\n")
+        self.file.write_all(b"\n")
     }
 }
 
@@ -133,6 +139,35 @@ impl Session {
             updated = true;
         }
         Ok(updated)
+    }
+
+    pub fn trace(&self) -> io::Result<Value> {
+        crate::session_trace::read(&self.transcript.path)
+    }
+
+    pub fn export_trace(&self) -> io::Result<PathBuf> {
+        let path = self
+            .transcript
+            .path
+            .with_extension(format!("trace-{}.json", now()));
+        let mut options = OpenOptions::new();
+        options.create_new(true).write(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let trace = self.trace()?;
+        let mut file = options.open(&path)?;
+        if let Err(error) = serde_json::to_writer_pretty(&mut file, &trace)
+            .map_err(io::Error::from)
+            .and_then(|()| file.write_all(b"\n"))
+        {
+            drop(file);
+            let _ = fs::remove_file(&path);
+            return Err(error);
+        }
+        Ok(path)
     }
 
     pub fn visible_entries(&self) -> &[Entry] {

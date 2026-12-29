@@ -1,3 +1,5 @@
+mod workbench;
+
 use aul::session::Session;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -72,6 +74,25 @@ async fn update_harness(
     }
     .map_err(|error| error.to_string())?;
     Ok(Some(harness_snapshot(session)))
+}
+
+#[tauri::command]
+fn get_trace(state: State<'_, AppState>) -> Result<Value, String> {
+    let slot = state.harness.lock().map_err(|error| error.to_string())?;
+    match slot.as_ref() {
+        Some(session) => session.trace().map_err(|error| error.to_string()),
+        None => Ok(json!({"turns": []})),
+    }
+}
+
+#[tauri::command]
+fn export_trace(state: State<'_, AppState>) -> Result<String, String> {
+    let slot = state.harness.lock().map_err(|error| error.to_string())?;
+    slot.as_ref()
+        .ok_or("Start a Codex turn before exporting a trace.")?
+        .export_trace()
+        .map(|path| path.display().to_string())
+        .map_err(|error| error.to_string())
 }
 
 fn parse_result(output: &str) -> AumResult {
@@ -169,6 +190,7 @@ fn get_known_words() -> Vec<String> {
 pub fn run() {
     tauri::Builder::default()
         .manage(AppState::default())
+        .manage(workbench::EvalSlot::default())
         .setup(|app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(
@@ -181,6 +203,10 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             update_harness,
+            get_trace,
+            export_trace,
+            workbench::run_eval,
+            workbench::mcp_request,
             execute_command,
             get_completions,
             get_history,

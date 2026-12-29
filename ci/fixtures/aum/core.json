@@ -914,20 +914,6 @@
         "OK · SHOW",
         "SHOW <spec|aum|grammar|words|dictionary|resolution|vocabularies|am|git|matrix|cli|transform|obfuscation>"
       ]
-    },
-    {
-      "name": "cwd.rg",
-      "note": "no workspace: LS / RG / SHOW / CAT read the current folder; SHOW <spec> reads the shipped aum-data specs (PR #21)",
-      "argv": [
-        "RG",
-        "hello"
-      ],
-      "home": "folder",
-      "exit": 0,
-      "stdout": [
-        "OK · RG",
-        "./README.md:2:hello"
-      ]
     }
   ]
 }

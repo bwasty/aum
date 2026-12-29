@@ -352,6 +352,28 @@
       "stdout": [
         "PARTIAL · ticket ABC-123 · ask the tracker (agent: use your issue-tracker tool, e.g. Jira/Linear/GitHub Issues)"
       ]
+    },
+    {
+      "name": "tasks.whole_words",
+      "note": "keywords like ready/open/off/demo/due match whole words only (Python \\b), never inside already/reopened/office/demolition",
+      "argv": [
+        "tasks"
+      ],
+      "home": "board-words",
+      "env": {
+        "COLUMNS": "76",
+        "LINES": "20"
+      },
+      "exit": 0,
+      "stdout": [
+        "OK · TASKS · 6 NOT DONE · TOP 1 · NEXT 1 · NEW 3 · LATER 1",
+        "TOP     #6    Due is TOP",
+        "NEXT    #2    Really ready",
+        "NEW     #5    Not a demo: \"demolition\" is no WAITING",
+        "NEW     #4    Not off: \"office\" is no LATER",
+        "NEW     #1    Not ready: \"already\" is no NEXT",
+        "LATER   #3    Not open: \"reopened\" is no NEXT, but \"later\" is LATER"
+      ]
     }
   ]
 }

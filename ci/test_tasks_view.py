@@ -93,7 +93,8 @@ class Ranking(unittest.TestCase):
         for head, state in (("[DONE] x", ""), ("✅ x", ""), ("[dropped] x", ""), ("x (done 2026-01-02)", ""),
                             ("DONE x", ""), ("x", "Done. Shipped."), ("[closed, moved to #5] x", "")):
             self.assertTrue(t.closed(head, state), head + " / " + state)
-        for head, state in (("Moved files cleanup", ""), ("x (see the moved files)", ""), ("x", "open. Done: step 1")):
+        for head, state in (("Moved files cleanup", ""), ("x (see the moved files)", ""), ("x", "open. Done: step 1"),
+                            ("[WAITING: not before Monday, and only when the notes are done] x", "")):
             self.assertFalse(t.closed(head, state), head + " / " + state)
 
     def test_ticket_verbatim(self):

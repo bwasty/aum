@@ -282,9 +282,9 @@ def _tier(head, state):
 def closed(head, state=""):
     if "✅" in head or re.match(rf"(?:{CLOSED_WORDS})\b", head):
         return True
-    if any(_CLOSED_I.search(t) for t in re.findall(r"\[([^\]]*)\]", head)):
-        return True
-    for p in re.findall(r"\(([^)]*)\)", head):
+    # a [tag] or (note) closes the ticket only if it starts with a closed word, or names one in capitals:
+    # "[DONE 2026-01-02]", "[dropped]", "(done …)", "[REVIEW, then CLOSED]"; never "[WAITING: … notes are done]"
+    for p in re.findall(r"\[([^\]]*)\]", head) + re.findall(r"\(([^)]*)\)", head):
         if _CLOSED_UP.search(p) or re.match(rf"\s*(?:{CLOSED_WORDS})\b", p, re.I):
             return True
     return bool(state) and bool(_CLOSED_I.search(state.split(".")[0]))

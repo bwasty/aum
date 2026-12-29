@@ -167,6 +167,11 @@ def main():
         check_pty(env, "aum", b"summ\t\r", b"OK \xc2\xb7 aum", b"summary", "--repl")
         check_pty(env, "am", b"\\vers\t\r", b"OK \xc2\xb7 version", b"\\version")
         check_pty(env, "aumsh", b"git st\r", b"git status --short --branch", b"git st")
+        top = home / "top"
+        top.write_text("#!/bin/sh\n[ -t 0 ] && [ -t 1 ] && [ -t 2 ] && echo TOP_HAS_TTY\n")
+        top.chmod(0o700)
+        shell_env = dict(env, PATH=os.pathsep.join([str(home), env["PATH"]]))
+        check_pty(shell_env, "aumsh", b"top\r\r", b"TOP_HAS_TTY", b"top")
         check_harness(env, home, project)
     print("OK · native Rust smoke · stack, forest, gate, workspaces, three PTY editors")
 

@@ -1,4 +1,10 @@
-use std::{collections::BTreeMap, env, fs, io::Write, path::PathBuf, process::Command};
+use std::{
+    collections::BTreeMap,
+    env, fs,
+    io::{self, IsTerminal, Write},
+    path::PathBuf,
+    process::{Command, ExitStatus},
+};
 
 pub fn home() -> PathBuf {
     env::var_os("HOME").map(PathBuf::from).unwrap_or_default()
@@ -340,6 +346,43 @@ pub fn translate(line: &str) -> Result<Translation, String> {
     })
 }
 pub fn execute(t: &Translation) -> String {
+    execute_with_terminal(t, false)
+}
+
+fn result_label(status: ExitStatus) -> String {
+    if status.success() {
+        "OK".into()
+    } else {
+        format!("FAIL {}", status.code().unwrap_or(1))
+    }
+}
+
+#[cfg(unix)]
+fn foreground_status(command: &mut Command) -> io::Result<ExitStatus> {
+    extern "C" fn ignore_interrupt(_: libc::c_int) {}
+
+    // The shell and child share the foreground process group. Catch SIGINT
+    // here so the prompt survives. Exec resets the caught signal in the child.
+    unsafe {
+        let mut action: libc::sigaction = std::mem::zeroed();
+        let mut previous = std::mem::MaybeUninit::uninit();
+        action.sa_sigaction = ignore_interrupt as *const () as libc::sighandler_t;
+        libc::sigemptyset(&mut action.sa_mask);
+        if libc::sigaction(libc::SIGINT, &action, previous.as_mut_ptr()) == -1 {
+            return Err(io::Error::last_os_error());
+        }
+        let status = command.status();
+        libc::sigaction(libc::SIGINT, previous.as_ptr(), std::ptr::null_mut());
+        status
+    }
+}
+
+#[cfg(not(unix))]
+fn foreground_status(command: &mut Command) -> io::Result<ExitStatus> {
+    command.status()
+}
+
+fn execute_with_terminal(t: &Translation, interactive: bool) -> String {
     let b = &t.bash;
     let words: Vec<_> = b.split_whitespace().collect();
     if words.first() == Some(&"cd") && words.len() <= 2 {
@@ -359,16 +402,20 @@ pub fn execute(t: &Translation) -> String {
             Err(e) => format!("FAIL · cd · {e}"),
         };
     }
-    match Command::new("bash").args(["-c", b]).output() {
+    let mut command = Command::new("bash");
+    command.args(["-c", b]);
+    if interactive {
+        return match foreground_status(&mut command) {
+            Ok(status) => format!("{} · {b}", result_label(status)),
+            Err(e) => format!("FAIL · {b} · {e}"),
+        };
+    }
+    match command.output() {
         Ok(o) => {
             let mut body = o.stdout;
             body.extend(o.stderr);
             let body = String::from_utf8_lossy(&body);
-            let result = if o.status.success() {
-                "OK".into()
-            } else {
-                format!("FAIL {}", o.status.code().unwrap_or(1))
-            };
+            let result = result_label(o.status);
             format!(
                 "{result} · {b}{}",
                 if body.trim_end_matches('\n').is_empty() {
@@ -393,6 +440,7 @@ pub fn repl() -> i32 {
     let mut pending: Option<Translation> = None;
     use crate::line_edit::{Editor, Mode, ReadLine};
     let mut editor = Editor::new(Mode::Shell);
+    let interactive = io::stdin().is_terminal() && io::stdout().is_terminal();
     loop {
         let l = match editor.read() {
             ReadLine::Line(l) => l,
@@ -424,7 +472,7 @@ pub fn repl() -> i32 {
                     println!("FAIL · gated · type: confirm {}", p.bash);
                     continue;
                 }
-                println!("{}", execute(p));
+                println!("{}", execute_with_terminal(p, interactive));
                 pending = None;
             } else {
                 println!("PARTIAL · aumsh · nothing pending")

@@ -211,4 +211,5 @@ Fit to the SpaceXSI Forward Deployed Engineer listing: agents and tool-calling, 
 3. Trace pane: per turn latency, tokens, tool calls, approvals; export a run as JSON.
 4. Evals pane: run `evals/` cases with `claude-cli`/`codex-cli`, show pass rate, safety violations, p50/p95.
 5. MCP: the window lists the `mcp/` server's tools and can call them.
+Brew follow-up (Claw #93): ship the macOS `aum-desk` binary alongside `aum` in the formula, or provide a cask with the desk binary on PATH. The Linux formula can keep shipping the CLI alone.
 Keep the existing palette, history, stage view. Tauri build on the Mac only. Done when Benjamin runs `aum ui`, has one agent turn with an approval, sees its trace, and runs a small eval from the window.

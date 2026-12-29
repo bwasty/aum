@@ -98,3 +98,24 @@ The backend reuses the existing Rust AUM implementation (`aul` library) as a pat
 ## License
 
 [0BSD](../LICENSE)
+
+
+## Trace, evals, and MCP
+
+Open **Trace** to inspect the current Codex session's turns. Latency includes time
+spent waiting for approval. Token totals appear when Codex reports usage.
+**Export run as JSON** writes a private trace summary beside the session JSONL.
+
+For **Evals** and **MCP**, set up the companion projects on the Mac:
+
+```sh
+(cd evals && npm install)
+(cd mcp && npm ci && npm run build)
+```
+
+The desk binary uses the checkout it was built from by default. To use a
+different checkout, set `AUM_WORKBENCH_ROOT` to its absolute path before running
+`aum ui`. Node and the installed agent CLI must be on PATH. The eval pane uses
+the signed-in Claude CLI (Haiku) or Codex CLI and requires a filter matching at
+most five cases. In MCP, the tool list comes from the live server and **Run
+aum_status** reads Git status in the directory where you opened the desk.

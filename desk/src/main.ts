@@ -1,5 +1,6 @@
 import './style.css';
 import { initHarness } from './harness';
+import { initWorkbench } from './workbench';
 import { 
   executeCommand, 
   getHistory, 
@@ -276,6 +277,10 @@ runSuggestionBtn.addEventListener('click', () => {
 });
 
 setInterval(refreshHud, 60000);
-initHarness(refreshStage);
+const refreshTrace = initWorkbench();
+initHarness(() => {
+  refreshStage();
+  refreshTrace();
+});
 
 init();

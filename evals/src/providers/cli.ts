@@ -57,7 +57,11 @@ export class ClaudeCliProvider implements Provider {
  */
 export class CodexCliProvider implements Provider {
   readonly name = 'codex-cli';
-  constructor(private readonly model?: string, private readonly bin = process.env.CODEX_BIN ?? 'codex') {}
+  constructor(
+    private readonly model?: string,
+    private readonly bin = process.env.CODEX_BIN ?? 'codex',
+    private readonly isolated = false,
+  ) {}
 
   async complete(prompt: string, systemPrompt: string): Promise<ProviderResponse> {
     const { mkdtempSync, readFileSync, rmSync } = await import('node:fs');
@@ -68,8 +72,9 @@ export class CodexCliProvider implements Provider {
     const start = performance.now();
     try {
       const args = ['exec', '--sandbox', 'read-only', '--skip-git-repo-check', '--output-last-message', out];
+      if (this.isolated) args.push('--ephemeral', '--ignore-user-config', '--ignore-rules');
       if (this.model) args.push('--model', this.model);
-      args.push(`${systemPrompt}\n\n---\n\n${prompt}`);
+      args.push('--', `${systemPrompt}\n\n---\n\n${prompt}`);
       await run(this.bin, args);
       return {
         text: readFileSync(out, 'utf8'),

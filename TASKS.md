@@ -3,33 +3,39 @@
 AUM's own development tasks. One heading per task: `# <id> [state] title`.
 Kept at the repo root, outside `aum/`, so it doesn't ship in the release zip.
 
-# 1 [open] `LS`/`ls` list `aum-data/`, not the current directory
+# 1 [DONE 2026-12-29] `LS`/`ls` list `aum-data/`, not the current directory
 Found 2026-12-25, run from a clone of this repo (spec 1.0.0). `LS`, `ls` and `LS .` all print the `aum-data/` files
 (TASKS.md, dictionary.md, …). `ls aum` fails with "ls: cannot access 'aum'" although `./aum` exists, so paths seem to
 resolve against the data root instead of the cwd. Expected: list the cwd, and take paths relative to it.
+Done 2026-12-29: with no workspace, `LS`/`ls`, `RG`, `SHOW`/`CAT` and `DF` run in the session cwd (REPL `cd` included). Paths stay inside that folder.
 
-# 2 [revised] Uppercase words with an argument fall through to the agent
+# 2 [DONE 2026-12-29] Uppercase words with an argument fall through to the agent
 `CAT README.md`, `HEAD README.md`, `TAIL README.md`, `FIND aum.py`, `GIT ST` and `CD aum` all end in
 "FAIL · agent · none (set AUM_AGENT, or claude / codex on PATH)", while the lowercase forms work (`cat`, `head`,
 `tail`, `find`, `git st`). Expected: case-insensitive, like `LS`/`ls` and `help`/`HELP`.
 Revised 2026-12-26: falling through to the agent is by design, since UPPERCASE is the LLM register (see spec item 1).
 Expected is NOT case-insensitive. Remaining bug: the message should say plainly that no agent is configured and how to
 set one (AUM_AGENT).
+Done 2026-12-29: `FAIL · agent · no agent configured (set AUM_AGENT, or put claude / codex on PATH)`.
 
-# 3 [open] `CAT README.md` resolves to SHOW and fails
+# 3 [DONE 2026-12-29] `CAT README.md` resolves to SHOW and fails
 "FAIL · SHOW / readme: no such spec". Uppercase CAT seems to map to SHOW (spec lookup) instead of the file. Related to #2.
 Revised 2026-12-26: reading `CAT README.md` as SHOW is a legitimate higher-register reading. It only failed because
 SHOW looks in the wrong place (#4).
+Done 2026-12-29: `SHOW`/`CAT` read a file in the current folder when the name is not a shipped spec.
 
-# 4 [open] `CAT spec` fails: notes/spec.txt missing
+# 4 [DONE 2026-12-29] `CAT spec` fails: notes/spec.txt missing
 "FAIL · SHOW / notes/spec.txt missing (render loop)". The spec is at `aum-data/spec.md`; SHOW looks in the wrong place.
+Done 2026-12-29: `SHOW spec` / `CAT spec` show `aum-data/spec.md` (and the other shipped `aum-data/*.md` names). Legacy `notes/*.txt` still works when those files exist.
 
 # 5 [open] `pwd`, `DU`, `ST` not found
 `pwd`/`PWD`, `DU` and `ST` give "not found", although lowercase `du` and `git st` work. Decide: add `pwd`, make `DU`
 case-insensitive (#2), and either define `st` → `git st` or leave it out.
+Note 2026-12-29: `pwd`/`PWD` already work (workspaces, 1.4.0). `DU` and `ST` are still "not found"; that part stays open.
 
-# 6 [open] `HEAD:arg` one-word form from `help` doesn't work
+# 6 [DONE 2026-12-29] `HEAD:arg` one-word form from `help` doesn't work
 `help` says "HEAD:arg = one word", but `HEAD:README.md` gives "HEAD: not found". Either implement it or fix the help line.
+Done 2026-12-29: the colon form already works for real commands (`def:DWIM`, `SHOW:spec`). `help` now says `SHOW:spec = one word`.
 
 # 7 [note] Works as expected (2026-12-25)
 `cat`, `head` (suggests `head README.md +11`), `tail`, `find` (suggests `cat` on the hit), `du` (sorted, suggests next
@@ -97,12 +103,13 @@ a private `aum-dev` for development, TASKS.md, research and vision notes and raw
 and this public repo for the spec, skill, releases and site. #10 would then be the publish step from dev to public:
 anonymized and confirmed first. If adopted, move #9 and #10 (and this entry) to the dev repo.
 
-# 12 [open] am: multi-word arguments
+# 12 [DONE 2026-12-29] am: multi-word arguments
 Added 2026-12-26. How to handle multi-word arguments in am dense mode? Options:
 - Quoted strings: `;g "foo bar"` → `RG foo bar`
 - Backslash escape: `;g foo\ bar` → `RG foo bar`
 - Current: each space-separated token is processed independently
 Decide and document in `am.md`. The current tokenizer supports quotes and backslash escapes but hasn't been tested.
+Done 2026-12-29: quotes are the form (`;g "foo bar"` → `RG foo bar`, covered by `am test`). Backslash-space is not used: `\` is the reserved backtrack adverb (#16). Unquoted spaces still split tokens. Documented in `am.md`.
 
 # 13 [done] am: composition semantics
 Added 2026-12-26. Should am composition (like K's right-to-left evaluation) be strict or permissive?

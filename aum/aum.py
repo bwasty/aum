@@ -985,10 +985,14 @@ class Shell:
         return r
 
     def run_in_scope(self, line):
-        """run(LINE); in a workspace project, a per-project word (LS, RG, CAT, status, DIFF, LOG) runs with the
-        project's root as chat-shell's root and the cwd (aum_ws.scoped), so its path rules confine it there."""
+        """run(LINE); in a workspace project, a per-project word (LS, RG, SHOW, status, DIFF, LOG) runs with the
+        project's root as chat-shell's root and the cwd (aum_ws.scoped), so its path rules confine it there.
+        With no workspace, LS / RG / SHOW / DF run in the session cwd (TASKS #1, #4)."""
         if self.ws is not None and self.project is not None and aum_ws.scoped_word(line.strip()):
             with aum_ws.scoped(self.project.root):
+                return self.run(line)
+        if self.ws is None and _cwd_word(line):
+            with aum_ws.scoped(getattr(self, "cwd", None) or os.getcwd()):
                 return self.run(line)
         return self.run(line)
 
@@ -1095,7 +1099,7 @@ class Shell:
         """Any non-AUM line: one non-interactive agent turn (prespec §2). Gate on the first call per session."""
         argv = find_agent()
         if not argv:
-            return self.done("FAIL", "FAIL · agent · none (set AUM_AGENT, or claude / codex on PATH)", line)
+            return self.done("FAIL", "FAIL · agent · no agent configured (set AUM_AGENT, or put claude / codex on PATH)", line)
         name = agent_name(argv)
         if not self.agent_ok:
             a = self.ask(f"send to {' '.join([name] + argv[1:])}? [y/N] ")
@@ -1350,6 +1354,17 @@ AUM_WORDS["test"] = lambda rest: __import__("aum_stress").run(rest.split()[1:]) 
 AUM_HELP["test"] = "test stress [name]: your fixtures in $AUM_STRESS_DIR (default ~/.local/share/aum/stress), one PASS|FAIL line each"
 AUM_WORDS["forest"] = lambda rest: __import__("aum_forest").run(rest, sys.modules[__name__])
 AUM_HELP["forest"] = "forest LINE [--brief] [--svg FILE]: every possible derivation per word (parse forest, org + SVG), no model"
+
+
+CWD_WORDS = {"LS", "RG", "SHOW", "DF"}  # no workspace: these read the session cwd, not aum-data
+
+
+def _cwd_word(line):
+    """True when LINE is a chat-shell word that should run in the cwd (LS, ls, RG, SHOW, CAT, DF)."""
+    s = (line or "").strip()
+    if not s:
+        return False
+    return aum_ws.chat_head(s) in CWD_WORDS
 
 
 def command_words():

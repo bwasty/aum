@@ -1,6 +1,6 @@
 # AUM grammar: surface syntax + rules
 
-Version: 1.4.1
+Version: 1.4.2
 Status: starter
 
 ## Surface syntax (EBNF, W3C notation)

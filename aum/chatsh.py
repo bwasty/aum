@@ -20,6 +20,7 @@ except ImportError:
 
 HIST = os.path.expanduser(os.environ.get("CHATSH_HISTORY", "~/.chatsh_history"))
 ROOT = os.path.realpath(os.environ.get("CHATSH_ROOT", os.getcwd()))
+DATA = ROOT  # shipped specs and words.md; ROOT may move to the cwd for LS/RG/SHOW
 PAGE = int(os.environ.get("CHATSH_PAGE", "8"))
 MORE_FILE = HIST + ".more"
 REVIEW_PATCH = HIST + ".spec.patch"
@@ -49,7 +50,7 @@ def ls(args):
     for a in args or ["."]:
         p = confine(a)
         if p is None:
-            return "FAIL", f"{a}: outside the workspace"
+            return "FAIL", f"{a}: outside the current folder"
         paths.append(shlex.quote(os.path.relpath(p, ROOT)))
     return sh("ls -p " + " ".join(paths))
 
@@ -128,7 +129,7 @@ def glossary_names(bold, keep_case=False):
 def glossary_entries():
     """[(line_no, names, text)] for every '- **Name** ...' entry; text = rest of the line + indented continuation."""
     try:
-        lines = open(os.path.join(ROOT, GLOSSARY)).read().splitlines()
+        lines = open(os.path.join(DATA, GLOSSARY)).read().splitlines()
     except FileNotFoundError:
         return []
     out = []
@@ -192,7 +193,7 @@ def help_(args):
         n = n if n.lower() in COMMANDS and n.upper() in COMMANDS else n.lower()
         if n not in shown:
             shown.append(n)
-    return "OK", (f"keys: {keys}\n<cmd>? = dry run · q = quit · HEAD:arg = one word\n" + " ".join(shown))
+    return "OK", (f"keys: {keys}\n<cmd>? = dry run · q = quit · SHOW:spec = one word\n" + " ".join(shown))
 
 
 def find_emacs():
@@ -413,6 +414,10 @@ def key_lookup(line):
 W_SPECS = {"spec": "notes/spec", "aum": "notes/aum/spec-v4", "grammar": "notes/aum/grammar", "git": "notes/aum/git-spec",
            "matrix": "notes/aum/matrix", "cli": "notes/aum/cli-layer", "transform": "notes/transform/spec-v1",
            "obfuscation": "notes/obfuscation/spec"}
+# Shipped skill files (aum-data/). First hit wins over the legacy notes/*.txt layout.
+DATA_SPECS = {"spec": "spec.md", "aum": "spec.md", "grammar": "grammar.md", "words": "words.md",
+              "dictionary": "dictionary.md", "resolution": "resolution.md", "vocabularies": "vocabularies.md",
+              "am": "am.md"}
 
 
 def diff(args):
@@ -498,7 +503,7 @@ def tasks_file():
 
 def starter_view():
     """TASKS starter: the example list next to the data, labelled as such (never shown as your board)."""
-    for p in (os.path.join(ROOT, "TASKS.starter.md"), os.path.join(HERE, "aum-data", "TASKS.starter.md")):
+    for p in (os.path.join(DATA, "TASKS.starter.md"), os.path.join(HERE, "aum-data", "TASKS.starter.md")):
         try:
             text = open(p, encoding="utf-8", errors="replace").read().rstrip()
         except OSError:
@@ -592,21 +597,49 @@ def next_view(args):
         return "OK", "\n".join(out[:1] + ["⏎ .", f"… (+{len(out) - 1} · MORE)"])
     return "OK", "\n".join(out[:1] + ["⏎ ."])
 
+def _read_text(path):
+    try:
+        return open(path, encoding="utf-8", errors="replace").read().rstrip()
+    except OSError:
+        return None
+
+
+def _data_dirs():
+    """Folders that may hold the shipped specs: the data root, then aum-data next to this file."""
+    dirs = [DATA]
+    skill = os.path.realpath(os.path.join(HERE, "aum-data"))
+    if skill not in dirs and os.path.isdir(skill):
+        dirs.append(skill)
+    return dirs
+
+
 def show(args):
-    """git show for a root spec: its ASCII view (MORE pages)."""
+    """Show a shipped spec (aum-data/*.md), a legacy notes/*.txt view, or a file in the current folder."""
     if not args:
-        return "OK", "SHOW <" + "|".join(W_SPECS) + ">"
-    key = args[0].lower().split(".")[0]
-    if key not in W_SPECS:
+        names = list(DATA_SPECS) + [k for k in W_SPECS if k not in DATA_SPECS]
+        return "OK", "SHOW <" + "|".join(names) + ">"
+    key = args[0].lower().rsplit(".", 1)[0]
+    if "/" in args[0] or "." in args[0]:  # SHOW README.md / SHOW ./spec.md: the file in this folder first
         f = cat_file(args[0])
         if f:
             return "OK", f
-        n = difflib.get_close_matches(key, W_SPECS, n=1, cutoff=0.6)
-        return "FAIL", f"{key}: no such spec" + (f" · did you mean {n[0]}?" if n else "")
-    try:
-        return "OK", open(os.path.join(ROOT, W_SPECS[key] + ".txt")).read().rstrip()
-    except FileNotFoundError:
-        return "FAIL", W_SPECS[key] + ".txt missing (render loop)"
+    if key in DATA_SPECS:
+        for d in _data_dirs():
+            text = _read_text(os.path.join(d, DATA_SPECS[key]))
+            if text is not None:
+                return "OK", text
+    if key in W_SPECS:
+        text = _read_text(os.path.join(ROOT, W_SPECS[key] + ".txt"))
+        if text is not None:
+            return "OK", text
+    f = cat_file(args[0])
+    if f:
+        return "OK", f
+    n = difflib.get_close_matches(key, list(DATA_SPECS) + list(W_SPECS), n=1, cutoff=0.6)
+    if key in W_SPECS or key in DATA_SPECS:
+        missing = DATA_SPECS.get(key) or (W_SPECS[key] + ".txt")
+        return "FAIL", missing + " missing"
+    return "FAIL", f"{key}: no such spec" + (f" · did you mean {n[0]}?" if n else "")
 
 
 # The command table (spec section 4). Single source of truth for HELP.
@@ -638,7 +671,7 @@ COMMANDS = {
     "NEXT":    {"args": "", "class": "none", "help": "what's next: open TASKS, top item first; Enter approves", "runs": "TASKS.md", "fn": lambda a: next_view(a)},
     "TASKS":   {"args": "", "class": "none", "help": "show the task list ($AUM_TASKS, private, repo, else workspace); TASKS starter: the example",
                 "runs": "SHOW TASKS.md", "fn": tasks_view, "max_args": 1},
-    "SHOW":    {"args": "<spec>", "class": "none", "help": "a root spec's ASCII view", "runs": "<spec>.txt", "fn": show},
+    "SHOW":    {"args": "<spec|file>", "class": "none", "help": "a shipped spec, or a file in the current folder", "runs": "spec.md / the file", "fn": show},
     "EL":      {"args": "<form>", "class": "none", "help": "evaluate one Emacs Lisp form (unsafep-checked)",
                 "runs": "emacs --batch: (prin1 (eval FORM))", "fn": el, "raw": True},
     "ADD":     {"args": "<item>", "class": "local", "help": "push an item on the stack (key a, as a:<item>)",

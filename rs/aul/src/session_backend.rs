@@ -5,7 +5,7 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 
-pub trait Backend {
+pub trait Backend: Send {
     fn send(&mut self, message: Value) -> io::Result<()>;
     fn events(&self) -> &Receiver<Event>;
 }

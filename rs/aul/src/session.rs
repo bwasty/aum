@@ -1,0 +1,495 @@
+use crate::session_backend::{request, Backend, Codex, Event};
+use serde_json::{json, Value};
+use std::collections::VecDeque;
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Write};
+use std::path::PathBuf;
+use std::process::Command;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+fn now() -> u128 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis()
+}
+
+struct Transcript(File);
+
+impl Transcript {
+    fn open() -> io::Result<Self> {
+        let state = std::env::var_os("XDG_STATE_HOME")
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| std::env::home_dir().map(|home| home.join(".local/state")))
+            .ok_or_else(|| io::Error::other("Set XDG_STATE_HOME to store AUM sessions"))?;
+        let directory = state.join("aum/sessions");
+        fs::create_dir_all(&directory)?;
+        let date = Command::new("date").arg("+%F").output()?;
+        if !date.status.success() {
+            return Err(io::Error::other("Could not date the AUM session"));
+        }
+        let date = String::from_utf8_lossy(&date.stdout);
+        let path = directory.join(format!(
+            "{}-{}-{}.jsonl",
+            date.trim(),
+            std::process::id(),
+            now()
+        ));
+        let mut options = OpenOptions::new();
+        options.create_new(true).write(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        Ok(Self(options.open(path)?))
+    }
+
+    fn record(&mut self, kind: &str, data: Value) -> io::Result<()> {
+        serde_json::to_writer(
+            &mut self.0,
+            &json!({"timestamp_ms": now(), "type": kind, "data": data}),
+        )?;
+        self.0.write_all(b"\n")
+    }
+}
+
+pub struct Entry {
+    pub label: &'static str,
+    id: Option<String>,
+    pub text: String,
+    pub collapsed: bool,
+}
+
+pub struct Session {
+    pub cwd: PathBuf,
+    backend: Option<Box<dyn Backend>>,
+    transcript: Transcript,
+    entries: Vec<Entry>,
+    visible_from: usize,
+    approvals: VecDeque<Value>,
+    thread: Option<String>,
+    turn: Option<String>,
+    pending: Option<String>,
+    pub active: bool,
+    interrupt_pending: bool,
+    pub model: String,
+    pub tasks: String,
+    last_tasks_refresh: Instant,
+}
+
+impl Session {
+    pub fn open(agent: Option<&str>) -> io::Result<Self> {
+        let configured = std::env::var("AUM_AGENT").ok();
+        let agent = agent
+            .or(configured.as_deref())
+            .filter(|name| !name.is_empty())
+            .unwrap_or("codex");
+        if agent != "codex" {
+            return Err(io::Error::other(format!(
+                "unknown harness backend {agent:?}; use codex"
+            )));
+        }
+        let cwd = std::env::current_dir()?;
+        let mut transcript = Transcript::open()?;
+        transcript.record("session", json!({"cwd": cwd, "backend": "codex"}))?;
+        let mut session = Self {
+            cwd,
+            backend: None,
+            transcript,
+            entries: Vec::new(),
+            visible_from: 0,
+            approvals: VecDeque::new(),
+            thread: None,
+            turn: None,
+            pending: None,
+            active: false,
+            interrupt_pending: false,
+            model: "default".into(),
+            tasks: String::new(),
+            last_tasks_refresh: Instant::now(),
+        };
+        session.refresh_tasks();
+        Ok(session)
+    }
+
+    pub fn poll(&mut self) -> io::Result<bool> {
+        let mut updated = false;
+        if self.last_tasks_refresh.elapsed() >= Duration::from_secs(2) {
+            self.refresh_tasks();
+            self.last_tasks_refresh = Instant::now();
+            updated = true;
+        }
+        for _ in 0..128 {
+            let Some(event) = self
+                .backend
+                .as_ref()
+                .and_then(|backend| backend.events().try_recv().ok())
+            else {
+                break;
+            };
+            self.handle(event)?;
+            updated = true;
+        }
+        Ok(updated)
+    }
+
+    pub fn visible_entries(&self) -> &[Entry] {
+        &self.entries[self.visible_from..]
+    }
+
+    pub fn toggle_visible_tools(&mut self) {
+        let visible = &mut self.entries[self.visible_from..];
+        let expand = visible
+            .iter()
+            .any(|entry| entry.label == "tool" && entry.collapsed);
+        for entry in visible.iter_mut().filter(|entry| entry.label == "tool") {
+            entry.collapsed = !expand;
+        }
+    }
+
+    pub fn approval_id(&self) -> Option<&Value> {
+        self.approvals.front().map(|approval| &approval["id"])
+    }
+
+    pub fn approval(&self) -> Option<(&Value, String)> {
+        let approval = self.approvals.front()?;
+        let params = &approval["params"];
+        let mut details = params.to_string();
+        if let Some(item) = self
+            .entries
+            .iter()
+            .find(|entry| entry.id.as_deref().is_some_and(|id| params["itemId"] == id))
+        {
+            details.push('\n');
+            details.push_str(&item.text);
+        }
+        Some((&approval["id"], details))
+    }
+
+    fn send(&mut self, message: Value) -> io::Result<()> {
+        self.backend
+            .as_mut()
+            .expect("connected backend")
+            .send(message)
+    }
+
+    fn add(&mut self, label: &'static str, text: &str) {
+        self.entries.push(Entry {
+            label,
+            id: None,
+            text: text.into(),
+            collapsed: false,
+        });
+    }
+
+    fn refresh_tasks(&mut self) {
+        self.tasks = crate::core::tasks_preview(&self.cwd);
+    }
+
+    pub fn submit(&mut self, line: String) -> io::Result<()> {
+        if line.is_empty() {
+            return Ok(());
+        }
+        if line == "clear" {
+            self.visible_from = self.entries.len();
+            return self.transcript.record("clear", Value::Null);
+        }
+        if !self.approvals.is_empty() {
+            return self.approve(&line);
+        }
+        if let Some(output) = crate::core::dispatch_local(&line) {
+            self.transcript
+                .record("aum", json!({"command": line, "output": output}))?;
+            self.add("aum", &output);
+            self.refresh_tasks();
+        } else if self.active {
+            self.add("aum", "A turn is running. Ctrl-C interrupts it.");
+        } else {
+            if let Err(error) = self.submit_prompt(line) {
+                if self.active {
+                    return Err(error);
+                }
+                self.add("aum", &format!("Could not start Codex: {error}"));
+            }
+        }
+        Ok(())
+    }
+
+    /// Send explicit prompt input without interpreting it as an AUM command or approval.
+    pub fn submit_prompt(&mut self, line: String) -> io::Result<()> {
+        if line.trim().is_empty() {
+            return Ok(());
+        }
+        if self.active || !self.approvals.is_empty() {
+            return Err(io::Error::other("A turn is already running"));
+        }
+        self.transcript.record("prompt", json!(line))?;
+        self.add("you", &line);
+        self.pending = Some(line);
+        self.active = true;
+        if self.thread.is_some() {
+            return self.start_turn();
+        }
+        match Codex::spawn() {
+            Ok(backend) => self.backend = Some(Box::new(backend)),
+            Err(error) => {
+                self.finish_turn();
+                return Err(error);
+            }
+        }
+        self.send(request(
+            "init",
+            "initialize",
+            json!({
+                "clientInfo": {"name": "aum", "version": env!("CARGO_PKG_VERSION")}
+            }),
+        ))
+    }
+
+    /// Bind a decision to the exact request displayed by the caller.
+    pub fn approve_pending(&mut self, id: &Value, answer: &str) -> io::Result<()> {
+        if self.approval_id() != Some(id) {
+            return Err(io::Error::other(
+                "This approval request is no longer pending",
+            ));
+        }
+        match answer {
+            "." | ".." | "..." => self.approve("."),
+            "n" => self.approve("n"),
+            _ => Err(io::Error::other("Invalid approval answer")),
+        }
+    }
+
+    fn start_turn(&mut self) -> io::Result<()> {
+        if let Some(prompt) = self.pending.take() {
+            let params =
+                json!({"threadId": self.thread, "input": [{"type": "text", "text": prompt}]});
+            self.send(request("turn", "turn/start", params))?;
+        }
+        Ok(())
+    }
+
+    fn finish_turn(&mut self) {
+        self.active = false;
+        self.interrupt_pending = false;
+        self.pending = None;
+        self.turn = None;
+        self.approvals.clear();
+        self.refresh_tasks();
+    }
+
+    pub fn interrupt(&mut self) -> io::Result<()> {
+        if self.turn.is_some() {
+            let params = json!({"threadId": self.thread, "turnId": self.turn});
+            self.send(request("interrupt", "turn/interrupt", params))?;
+            self.add("aum", "Interrupt requested.");
+        } else if self.pending.is_some() {
+            self.backend = None;
+            self.thread = None;
+            self.finish_turn();
+            self.add("aum", "Stopped before the turn started.");
+        } else if self.active {
+            self.interrupt_pending = true;
+        }
+        self.transcript.record("interrupt", Value::Null)
+    }
+
+    fn approve(&mut self, input: &str) -> io::Result<()> {
+        let Some(approval) = self.approvals.front() else {
+            return Ok(());
+        };
+        let allow = match input {
+            "y" | "." => true,
+            "n" => false,
+            _ => {
+                self.add("aum", "Answer the approval with y, n, or .");
+                return Ok(());
+            }
+        };
+        let params = &approval["params"];
+        let result = if approval["method"] == "item/permissions/requestApproval" {
+            let permissions = if allow {
+                params["permissions"].clone()
+            } else {
+                json!({})
+            };
+            json!({"permissions": permissions, "scope": "turn"})
+        } else {
+            let choices = params["availableDecisions"].as_array();
+            let decision = if allow {
+                "accept"
+            } else if choices.is_some_and(|choices| {
+                !choices.iter().any(|choice| choice == "decline")
+                    && choices.iter().any(|choice| choice == "cancel")
+            }) {
+                "cancel"
+            } else {
+                "decline"
+            };
+            if let Some(choices) = choices {
+                if !choices.iter().any(|choice| choice == decision) {
+                    self.add(
+                        "aum",
+                        "That answer is unavailable for this request. Ctrl-C interrupts the turn.",
+                    );
+                    return Ok(());
+                }
+            }
+            json!({"decision": decision})
+        };
+        let reply = json!({"id": approval["id"], "result": result});
+        self.transcript.record("approval", reply.clone())?;
+        self.send(reply)?;
+        self.approvals.pop_front();
+        self.add("approval", if allow { "Allowed once" } else { "Declined" });
+        Ok(())
+    }
+
+    fn handle(&mut self, event: Event) -> io::Result<()> {
+        match event {
+            Event::Diagnostic(line) => {
+                self.transcript.record("backend_stderr", json!(line))?;
+                self.add("codex", &line);
+                Ok(())
+            }
+            Event::Closed => {
+                self.transcript.record("backend_closed", Value::Null)?;
+                self.add("aum", "Codex disconnected.");
+                self.backend = None;
+                self.thread = None;
+                self.finish_turn();
+                Ok(())
+            }
+            Event::Message(message) => {
+                self.transcript.record("backend_event", message.clone())?;
+                self.message(message)
+            }
+        }
+    }
+
+    fn message(&mut self, message: Value) -> io::Result<()> {
+        let params = &message["params"];
+        if let Some(method) = message["method"].as_str() {
+            if let Some(id) = message.get("id") {
+                if matches!(
+                    method,
+                    "item/commandExecution/requestApproval"
+                        | "item/fileChange/requestApproval"
+                        | "item/permissions/requestApproval"
+                ) {
+                    self.approvals.push_back(message);
+                } else {
+                    self.send(json!({"id": id, "error": {"code": -32601, "message": "Unsupported Codex server request"}}))?;
+                    self.add(
+                        "aum",
+                        &format!("Codex requested an unsupported interaction ({method})."),
+                    );
+                }
+                return Ok(());
+            }
+            match method {
+                "turn/started" => {
+                    self.turn = params["turn"]["id"].as_str().map(str::to_owned);
+                    if std::mem::take(&mut self.interrupt_pending) {
+                        self.interrupt()?;
+                    }
+                }
+                "turn/completed" => {
+                    if let Some(error) = params["turn"]["error"]["message"].as_str() {
+                        self.add("codex", error);
+                    }
+                    self.finish_turn();
+                }
+                "serverRequest/resolved" => self
+                    .approvals
+                    .retain(|approval| approval["id"] != params["requestId"]),
+                "item/started" | "item/completed" => self.item(&params["item"]),
+                "item/agentMessage/delta" => {
+                    let delta = params["delta"].as_str().unwrap_or_default();
+                    if let Some(entry) = self.entry(&params["itemId"]) {
+                        entry.text.push_str(delta);
+                    }
+                }
+                "error" => {
+                    if let Some(error) = params["error"]["message"].as_str() {
+                        self.add("codex", error);
+                    }
+                }
+                _ => {}
+            }
+        } else if let Some(error) = message.get("error") {
+            self.add(
+                "codex",
+                error["message"].as_str().unwrap_or("Protocol error"),
+            );
+            match message["id"].as_str() {
+                Some("init" | "thread") => {
+                    self.backend = None;
+                    self.finish_turn();
+                }
+                Some("turn") => self.finish_turn(),
+                _ => {}
+            }
+        } else {
+            let result = &message["result"];
+            match message["id"].as_str() {
+                Some("init") => {
+                    self.send(json!({"method": "initialized"}))?;
+                    let params = json!({"cwd": self.cwd, "ephemeral": true});
+                    self.send(request("thread", "thread/start", params))?;
+                }
+                Some("thread") => {
+                    self.thread = result["thread"]["id"].as_str().map(str::to_owned);
+                    if self.thread.is_none() {
+                        return Err(io::Error::other("Codex did not return a thread ID"));
+                    }
+                    self.model = result["model"].as_str().unwrap_or("default").into();
+                    self.start_turn()?;
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn entry(&mut self, id: &Value) -> Option<&mut Entry> {
+        let id = id.as_str()?;
+        self.entries
+            .iter_mut()
+            .find(|entry| entry.id.as_deref() == Some(id))
+    }
+
+    fn item(&mut self, item: &Value) {
+        let Some(id) = item["id"].as_str() else {
+            return;
+        };
+        let (label, text) = match item["type"].as_str() {
+            Some("agentMessage") => ("codex", item["text"].as_str().unwrap_or_default().into()),
+            Some("commandExecution") => (
+                "tool",
+                format!(
+                    "{}\n{}",
+                    item["command"].as_str().unwrap_or_default(),
+                    item["aggregatedOutput"].as_str().unwrap_or_default()
+                ),
+            ),
+            Some("fileChange") => ("tool", item["changes"].to_string()),
+            Some(
+                "mcpToolCall" | "dynamicToolCall" | "webSearch" | "imageGeneration" | "imageView",
+            ) => ("tool", item.to_string()),
+            _ => return,
+        };
+        if let Some(entry) = self.entry(&item["id"]) {
+            entry.text = text;
+        } else {
+            self.entries.push(Entry {
+                label,
+                id: Some(id.into()),
+                text,
+                collapsed: label == "tool",
+            });
+        }
+    }
+}

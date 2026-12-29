@@ -59,6 +59,9 @@ header h1 {
 }
 
 main {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -86,7 +89,7 @@ main {
 
 #stage-view {
   flex: 0 0 auto;
-  max-height: 200px;
+  max-height: 135px;
 }
 
 #stage-content {
@@ -102,8 +105,8 @@ main {
 }
 
 #output-pane {
-  flex: 1;
-  min-height: 100px;
+  flex: 0 1 112px;
+  min-height: 72px;
 }
 
 #output-content {
@@ -157,6 +160,7 @@ main {
 }
 
 #history-panel {
+  grid-column: 2;
   grid-row: 2 / 4;
   border-left: 1px solid var(--border);
   overflow-y: auto;
@@ -189,7 +193,8 @@ main {
 #history-list li.partial { border-left: 3px solid var(--partial); }
 
 footer {
-  grid-column: 1 / 2;
+  grid-column: 1;
+  grid-row: 3;
   padding: 12px;
   background: var(--bg-secondary);
   border-top: 1px solid var(--border);
@@ -348,3 +353,82 @@ footer {
     grid-column: 1;
   }
 }
+
+#harness-pane {
+  display: flex;
+  flex: 1;
+  min-height: 150px;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#harness-pane h2 {
+  display: flex;
+  justify-content: space-between;
+}
+
+#harness-status { color: var(--accent); }
+
+#harness-entries {
+  flex: 1;
+  overflow: auto;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+#harness-entries article, #harness-entries details {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+#harness-entries strong { color: var(--accent); }
+#harness-entries summary { cursor: pointer; color: var(--text-dim); }
+
+#harness-approval {
+  padding: 8px 12px;
+  border-top: 1px solid var(--partial);
+  background: var(--bg-secondary);
+}
+
+#harness-approval-details {
+  max-height: 90px;
+  overflow: auto;
+  margin: 4px 0 8px;
+}
+
+.harness-actions, #harness-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#harness-form {
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+}
+
+#harness-prompt {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 8px;
+}
+
+#harness-pane button {
+  padding: 6px 10px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+#harness-pane button:disabled { opacity: 0.5; cursor: default; }
+#harness-error { padding: 4px 12px; color: var(--fail); }

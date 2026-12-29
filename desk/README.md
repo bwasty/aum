@@ -11,53 +11,30 @@ A desktop application for the AUM command language, built with Tauri 2 + TypeScr
 - **Approval buttons**: Explicit `.` `..` `...` buttons when AUM asks for approval
 - **Suggestions**: Shows suggested next command with ⏎ to run
 
-## Prerequisites
+## Run on macOS
 
-### Linux (Ubuntu/Debian)
+Build the desk app with Node.js, Rust, and Xcode Command Line Tools.
 
-```bash
-sudo apt update
-sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file \
-  libssl-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
+```sh
+cd desk
+npm ci
+npm run build
+cargo build --locked --release --features tauri/custom-protocol --manifest-path src-tauri/Cargo.toml
 ```
 
-### macOS
+Install the resulting `src-tauri/target/release/aum-desk` binary beside the Rust
+`aum` binary or on `PATH`. Then run `aum ui` in the project folder. On
+Linux, `aum ui` reports that it was built without the desktop UI.
 
-Xcode Command Line Tools:
-```bash
-xcode-select --install
-```
+The **Codex** pane starts the installed `codex app-server` with the project as its
+working directory. Use the command palette for AUM commands. Use **Interrupt**
+to stop a turn in progress. For a pending Codex approval, each dot button
+allows that request once and **Decline** denies it. Codex may end the turn
+when its only rejection option is cancellation. Codex retains its own
+permission policy. Both desktop and terminal runs write JSONL to
+`${XDG_STATE_HOME:-~/.local/state}/aum/sessions/`.
 
-### Windows
-
-- WebView2 (usually pre-installed on Windows 10/11)
-- Visual Studio Build Tools with "Desktop development with C++" workload
-
-## Development
-
-Install dependencies:
-
-```bash
-npm install
-```
-
-Run in development mode (requires the prerequisites above):
-
-```bash
-npm run tauri dev
-```
-
-This starts the Vite dev server and opens the Tauri window.
-
-## Building
-
-Build for production:
-
-```bash
-npm run tauri build
-```
-
-The built application will be in `src-tauri/target/release/bundle/`.
+Run `npm run tauri dev` for frontend development with a Vite dev server.
 
 ## Testing
 
@@ -102,7 +79,8 @@ The backend reuses the existing Rust AUM implementation (`aul` library) as a pat
 
 ### Backend commands
 
-- `execute_command(line)`: Execute an AUM command and return result
+- `update_harness(action)`: Submit input, poll the shared Rust session, answer approvals, or interrupt
+- `execute_command(line)`: Execute an AUM command and return its result
 - `get_completions(prefix)`: Get completion suggestions for a prefix
 - `get_history()`: Get command history
 - `clear_history()`: Clear command history

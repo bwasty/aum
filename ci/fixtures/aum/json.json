@@ -1,0 +1,112 @@
+{
+  "tool": "aum",
+  "note": "aum --json LINE: one JSON object {code, text, suggestion, project}; the exit code is always 0",
+  "cases": [
+    {
+      "name": "json.version",
+      "argv": [
+        "--json",
+        "version"
+      ],
+      "exit": 0,
+      "compare": "json",
+      "stdout": [
+        "{",
+        "  \"code\": \"OK\",",
+        "  \"text\": \"OK · version · aum skill 1.5.0\",",
+        "  \"suggestion\": null,",
+        "  \"project\": null",
+        "}"
+      ]
+    },
+    {
+      "name": "json.def",
+      "argv": [
+        "--json",
+        "def",
+        "BLINK"
+      ],
+      "exit": 0,
+      "compare": "json",
+      "stdout": [
+        "{",
+        "  \"code\": \"OK\",",
+        "  \"text\": \"OK · def BLINK · 4 hits (words.md 1 · grammar.md 2 · dictionary 1)\\n\\nwords.md:6 · public · resolve 3\\n**BLINK** show the newest line of the log once, then stop.\\n… (+8 lines · MORE)\",",
+        "  \"suggestion\": \"MORE\",",
+        "  \"project\": null",
+        "}"
+      ]
+    },
+    {
+      "name": "json.unknown",
+      "argv": [
+        "--json",
+        "frobnicate"
+      ],
+      "exit": 0,
+      "compare": "json",
+      "stdout": [
+        "{",
+        "  \"code\": \"FAIL\",",
+        "  \"text\": \"FAIL · FROBNICATE\\nFROBNICATE: not found · HELP · MORE lists commands\",",
+        "  \"suggestion\": null,",
+        "  \"project\": null",
+        "}"
+      ]
+    },
+    {
+      "name": "json.near",
+      "tags": [
+        "difflib"
+      ],
+      "argv": [
+        "--json",
+        "summry"
+      ],
+      "exit": 0,
+      "compare": "json",
+      "stdout": [
+        "{",
+        "  \"code\": \"FAIL\",",
+        "  \"text\": \"FAIL · summry: not found · did you mean summary?\",",
+        "  \"suggestion\": \"summary\",",
+        "  \"project\": null",
+        "}"
+      ]
+    },
+    {
+      "name": "json.empty",
+      "argv": [
+        "--json"
+      ],
+      "exit": 0,
+      "compare": "json",
+      "stdout": [
+        "{",
+        "  \"code\": \"PARTIAL\",",
+        "  \"text\": \"PARTIAL · aum · empty line\",",
+        "  \"suggestion\": null,",
+        "  \"project\": null",
+        "}"
+      ]
+    },
+    {
+      "name": "json.partial",
+      "argv": [
+        "--json",
+        "def",
+        "nosuchword"
+      ],
+      "exit": 0,
+      "compare": "json",
+      "stdout": [
+        "{",
+        "  \"code\": \"PARTIAL\",",
+        "  \"text\": \"PARTIAL · def nosuchword · no hits (words.md 0 · grammar.md 0 · dictionary 0)\",",
+        "  \"suggestion\": null,",
+        "  \"project\": null",
+        "}"
+      ]
+    }
+  ]
+}

@@ -233,6 +233,8 @@ $ aum pr SHIP
 - [Package README](aum/README.md): files, options, exit codes
 - [Core spec](aum/aum-data/spec.md), [how words are resolved](aum/aum-data/resolution.md) and [vocabularies](aum/aum-data/vocabularies.md)
 - [Releases](https://github.com/bwasty/aum/releases)
+- [Shared test fixtures](ci/fixtures/README.md): language-independent cases (input → exit code and output) that any
+  implementation of `am`, `aum` and `aumsh` runs with `python3 -I ci/run_fixtures.py --tool am --impl "<command>"`
 
 Updating replaces the files in `aum-data/`. If you edited `words.md` there, save a copy first. Words you defined with
 `WORD -> meaning` are in your private home (`~/.config/aum/`) and stay. An older `aum-data/local/words.md` is moved

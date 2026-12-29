@@ -1,0 +1,102 @@
+{
+  "tool": "aum",
+  "note": "status: git's short status of the cwd (a temp repo made by the runner)",
+  "cases": [
+    {
+      "name": "status.untracked",
+      "tags": [
+        "git"
+      ],
+      "argv": [
+        "status"
+      ],
+      "home": "repo",
+      "git": "init",
+      "exit": 0,
+      "stdout": [
+        "OK · STATUS",
+        "## No commits yet on main",
+        "?? notes.txt"
+      ]
+    },
+    {
+      "name": "status.clean",
+      "tags": [
+        "git"
+      ],
+      "argv": [
+        "status"
+      ],
+      "home": "repo",
+      "git": "commit",
+      "exit": 0,
+      "stdout": [
+        "OK · STATUS",
+        "## main"
+      ]
+    },
+    {
+      "name": "status.key",
+      "tags": [
+        "git"
+      ],
+      "argv": [
+        "s"
+      ],
+      "home": "repo",
+      "git": "commit",
+      "exit": 0,
+      "stdout": [
+        "OK · s → STATUS",
+        "## main"
+      ]
+    },
+    {
+      "name": "STATUS",
+      "tags": [
+        "git"
+      ],
+      "argv": [
+        "STATUS"
+      ],
+      "home": "repo",
+      "git": "commit",
+      "exit": 0,
+      "stdout": [
+        "OK · STATUS",
+        "## main"
+      ]
+    },
+    {
+      "name": "status.args",
+      "tags": [
+        "git"
+      ],
+      "argv": [
+        "status",
+        "x"
+      ],
+      "home": "repo",
+      "git": "commit",
+      "exit": 2,
+      "stdout": [
+        "FAIL · STATUS",
+        "STATUS takes no arguments"
+      ]
+    },
+    {
+      "name": "status.no_repo",
+      "tags": [
+        "git"
+      ],
+      "argv": [
+        "status"
+      ],
+      "exit": 2,
+      "stdout": [
+        "FAIL · STATUS",
+        "fatal: not a git repository (or any of the parent directories): .git"
+      ]
+    }
+  ]
+}

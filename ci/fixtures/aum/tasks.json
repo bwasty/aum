@@ -1,0 +1,357 @@
+{
+  "tool": "aum",
+  "note": "the board: tasks / TASKS / #N / TOP / NEXT, with and without a TASKS.md",
+  "cases": [
+    {
+      "name": "tasks.none",
+      "argv": [
+        "tasks"
+      ],
+      "exit": 1,
+      "stdout": [
+        "PARTIAL · TASKS · no TASKS.md here (agent: ask the tracker for my open tickets, most important first)"
+      ]
+    },
+    {
+      "name": "TASKS.none",
+      "argv": [
+        "TASKS"
+      ],
+      "exit": 1,
+      "stdout": [
+        "PARTIAL · TASKS · no TASKS.md here (agent: ask the tracker for my open tickets, most important first)"
+      ]
+    },
+    {
+      "name": "TOP.none",
+      "argv": [
+        "TOP"
+      ],
+      "exit": 1,
+      "stdout": [
+        "PARTIAL · TOP · no TASKS.md here (agent: ask the tracker for my open tickets, most important first)"
+      ]
+    },
+    {
+      "name": "NEXT.none",
+      "argv": [
+        "NEXT"
+      ],
+      "exit": 1,
+      "stdout": [
+        "PARTIAL · NEXT · no TASKS.md here (agent: ask the tracker for my open tickets, most important first)"
+      ]
+    },
+    {
+      "name": "t.none",
+      "argv": [
+        "t"
+      ],
+      "exit": 1,
+      "stdout": [
+        "PARTIAL · TOP · no TASKS.md here (agent: ask the tracker for my open tickets, most important first)"
+      ]
+    },
+    {
+      "name": "n.none",
+      "argv": [
+        "n"
+      ],
+      "exit": 1,
+      "stdout": [
+        "PARTIAL · NEXT · no TASKS.md here (agent: ask the tracker for my open tickets, most important first)"
+      ]
+    },
+    {
+      "name": "ticket.none",
+      "argv": [
+        "#3"
+      ],
+      "exit": 1,
+      "stdout": [
+        "PARTIAL · #3 · no TASKS.md here (agent: ask the tracker for my open tickets, most important first)"
+      ]
+    },
+    {
+      "name": "tasks",
+      "argv": [
+        "tasks"
+      ],
+      "home": "board",
+      "exit": 0,
+      "stdout": [
+        "OK · TASKS · 9 NOT DONE · DOING 2 · TOP 1 · NEXT 1 · WAITING 2 · NEW 2 · LA…",
+        "DOING   #20   New-format ticket in progress",
+        "DOING   #7    TOP PRIO Repaint the hallway",
+        "TOP     #6    TOP PRIO Fix the leaking tap",
+        "NEXT    #9    Oil the bicycle chain",
+        "WAITING #23   Waiting on review",
+        "WAITING #3    Ask the locksmith",
+        "NEW     #24   No state line at all",
+        "NEW     #5    Plain ticket, no state",
+        "… (+1 lines · MORE)"
+      ]
+    },
+    {
+      "name": "TASKS",
+      "argv": [
+        "TASKS"
+      ],
+      "home": "board",
+      "exit": 0,
+      "stdout": [
+        "OK · TASKS · 9 NOT DONE · DOING 2 · TOP 1 · NEXT 1 · WAITING 2 · NEW 2 · LA…",
+        "DOING   #20   New-format ticket in progress",
+        "DOING   #7    TOP PRIO Repaint the hallway",
+        "TOP     #6    TOP PRIO Fix the leaking tap",
+        "NEXT    #9    Oil the bicycle chain",
+        "WAITING #23   Waiting on review",
+        "WAITING #3    Ask the locksmith",
+        "NEW     #24   No state line at all",
+        "NEW     #5    Plain ticket, no state",
+        "… (+1 lines · MORE)"
+      ]
+    },
+    {
+      "name": "tasks.raw",
+      "argv": [
+        "tasks",
+        "--raw"
+      ],
+      "home": "board",
+      "exit": 0,
+      "stdout": [
+        "OK · TASKS --raw",
+        "~/.config/aum/TASKS.md · 31 lines",
+        "# Tasks (fixture board)",
+        "",
+        "Invented tickets for the shared fixtures. The fenced one below is no ticket:",
+        "",
+        "```",
+        "# 99 [open] an example inside a fence",
+        "```",
+        "… (+24 lines · MORE)"
+      ]
+    },
+    {
+      "name": "ticket",
+      "argv": [
+        "#9"
+      ],
+      "home": "board",
+      "exit": 0,
+      "stdout": [
+        "OK · #9 · ~/.config/aum/TASKS.md:17 · 4 lines",
+        "# 9 [ready] Oil the bicycle chain",
+        "",
+        "Ticket 9's body, line one.",
+        "Ticket 9's body, line two."
+      ]
+    },
+    {
+      "name": "ticket.new_format",
+      "argv": [
+        "#20"
+      ],
+      "home": "board",
+      "exit": 0,
+      "stdout": [
+        "OK · #20 · ~/.config/aum/TASKS.md:22 · 2 lines",
+        "### #20 New-format ticket in progress",
+        "- State: in progress since Monday"
+      ]
+    },
+    {
+      "name": "ticket.show",
+      "argv": [
+        "show",
+        "#6"
+      ],
+      "home": "board",
+      "exit": 0,
+      "stdout": [
+        "OK · #6 · ~/.config/aum/TASKS.md:14 · 1 lines",
+        "# 6 [open] TOP PRIO Fix the leaking tap"
+      ]
+    },
+    {
+      "name": "ticket.TASKS",
+      "argv": [
+        "TASKS",
+        "#7"
+      ],
+      "home": "board",
+      "exit": 0,
+      "stdout": [
+        "OK · #7 · ~/.config/aum/TASKS.md:15 · 1 lines",
+        "# 7 [IN PROGRESS] TOP PRIO Repaint the hallway"
+      ]
+    },
+    {
+      "name": "ticket.missing",
+      "argv": [
+        "#42"
+      ],
+      "home": "board",
+      "exit": 2,
+      "stdout": [
+        "FAIL · #42 · no such ticket in ~/.config/aum/TASKS.md"
+      ]
+    },
+    {
+      "name": "ticket.fenced",
+      "argv": [
+        "#99"
+      ],
+      "home": "board",
+      "exit": 2,
+      "stdout": [
+        "FAIL · #99 · no such ticket in ~/.config/aum/TASKS.md"
+      ]
+    },
+    {
+      "name": "tasks.bad",
+      "argv": [
+        "tasks",
+        "--bogus"
+      ],
+      "home": "board",
+      "exit": 2,
+      "stdout": [
+        "FAIL · tasks --bogus · TASKS [#N | --watch [SECONDS] | --raw | starter]"
+      ]
+    },
+    {
+      "name": "tasks.watch_no_tty",
+      "argv": [
+        "tasks",
+        "--watch"
+      ],
+      "home": "board",
+      "exit": 2,
+      "stdout": [
+        "FAIL · TASKS --watch · needs a terminal (aum tasks shows one screen)"
+      ]
+    },
+    {
+      "name": "TOP",
+      "argv": [
+        "TOP"
+      ],
+      "home": "board",
+      "exit": 0,
+      "stdout": [
+        "OK · TOP",
+        "#7 TOP PRIO Repaint the hallway",
+        "… (+6 lines · MORE)"
+      ]
+    },
+    {
+      "name": "NEXT",
+      "argv": [
+        "NEXT"
+      ],
+      "home": "board",
+      "exit": 0,
+      "stdout": [
+        "OK · NEXT",
+        "#7 · next · TOP PRIO Repaint the hallway",
+        "⏎ .",
+        "… (+6 · MORE)"
+      ]
+    },
+    {
+      "name": "tasks.AUM_TASKS",
+      "argv": [
+        "tasks"
+      ],
+      "env": {
+        "AUM_TASKS": "{TMP}/home/.config/aum/TASKS.md",
+        "AUM_HOME": "{TMP}/elsewhere"
+      },
+      "home": "board",
+      "exit": 0,
+      "stdout": [
+        "OK · TASKS · 9 NOT DONE · DOING 2 · TOP 1 · NEXT 1 · WAITING 2 · NEW 2 · LA…",
+        "DOING   #20   New-format ticket in progress",
+        "DOING   #7    TOP PRIO Repaint the hallway",
+        "TOP     #6    TOP PRIO Fix the leaking tap",
+        "NEXT    #9    Oil the bicycle chain",
+        "WAITING #23   Waiting on review",
+        "WAITING #3    Ask the locksmith",
+        "NEW     #24   No state line at all",
+        "NEW     #5    Plain ticket, no state",
+        "… (+1 lines · MORE)"
+      ]
+    },
+    {
+      "name": "tasks.page",
+      "note": "CHATSH_PAGE sets the page height",
+      "argv": [
+        "tasks"
+      ],
+      "env": {
+        "CHATSH_PAGE": "3"
+      },
+      "home": "board",
+      "exit": 0,
+      "stdout": [
+        "OK · TASKS · 9 NOT DONE · DOING 2 · TOP 1 · NEXT 1 · WAITING 2 · NEW 2 · LA…",
+        "DOING   #20   New-format ticket in progress",
+        "DOING   #7    TOP PRIO Repaint the hallway",
+        "TOP     #6    TOP PRIO Fix the leaking tap",
+        "… (+6 lines · MORE)"
+      ]
+    },
+    {
+      "name": "tasks.columns",
+      "note": "COLUMNS/LINES set: the view fits them",
+      "argv": [
+        "tasks"
+      ],
+      "env": {
+        "COLUMNS": "30",
+        "LINES": "8"
+      },
+      "home": "board",
+      "exit": 0,
+      "stdout": [
+        "OK · TASKS · 9 NOT DONE · DOI…",
+        "DOING   #20   New-format tick…",
+        "DOING   #7    TOP PRIO Repain…",
+        "TOP     #6    TOP PRIO Fix th…",
+        "NEXT    #9    Oil the bicycle…",
+        "WAITING #23   Waiting on revi…",
+        "… (+4 lines · MORE)"
+      ]
+    },
+    {
+      "name": "tasks.json",
+      "argv": [
+        "--json",
+        "tasks"
+      ],
+      "home": "board",
+      "exit": 0,
+      "compare": "json",
+      "stdout": [
+        "{",
+        "  \"code\": \"OK\",",
+        "  \"text\": \"OK · TASKS · 9 NOT DONE · DOING 2 · TOP 1 · NEXT 1 · WAITING 2 · NEW 2 · LA…\\nDOING   #20   New-format ticket in progress\\nDOING   #7    TOP PRIO Repaint the hallway\\nTOP     #6    TOP PRIO Fix the leaking tap\\nNEXT    #9    Oil the bicycle chain\\nWAITING #23   Waiting on review\\nWAITING #3    Ask the locksmith\\nNEW     #24   No state line at all\\nNEW     #5    Plain ticket, no state\\n… (+1 lines · MORE)\",",
+        "  \"suggestion\": \"MORE\",",
+        "  \"project\": null",
+        "}"
+      ]
+    },
+    {
+      "name": "ticket_ref",
+      "argv": [
+        "ABC-123"
+      ],
+      "exit": 1,
+      "stdout": [
+        "PARTIAL · ticket ABC-123 · ask the tracker (agent: use your issue-tracker tool, e.g. Jira/Linear/GitHub Issues)"
+      ]
+    }
+  ]
+}

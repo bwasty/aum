@@ -105,11 +105,14 @@ ln -s ~/.claude/skills/aum/aumsh ~/.local/bin/aumsh   # the shell, optional
 
 ### From source (latest)
 
-Native Rust binaries (M3; requires [Rust](https://www.rust-lang.org)).
+Native Rust binaries (requires [Rust](https://www.rust-lang.org)): the CLI and harness `aum`, the shell `aumsh`, the dense mode `am`, and `aum serve` for the phone app.
 
 ```sh
-cargo install --git https://github.com/bwasty/aum.git aum aumsh aum-am
+cargo install --locked --git https://github.com/bwasty/aum.git --tag v1.5.0 aum aumsh aum-am   # this release
+cargo install --locked --git https://github.com/bwasty/aum.git aum aumsh aum-am                # latest main
 ```
+
+`aum ui` (macOS) also needs the desk window, built from `desk/` (`npm install && npm run tauri build`) and placed next to `aum` or on PATH.
 
 The Cargo package `aum-am` installs the binary `am`; the other two packages and
 binaries are both named `aum` and `aumsh`. Install latest main globally.

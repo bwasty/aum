@@ -1,0 +1,25 @@
+name: Rust
+
+on:
+  push:
+    paths: ["rs/**", "ci/**", ".github/workflows/rust.yml"]
+  pull_request:
+    paths: ["rs/**", "ci/**", ".github/workflows/rust.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Rust tests
+        run: cargo test --locked --manifest-path rs/Cargo.toml
+      - name: Build
+        run: cargo build --locked --release --manifest-path rs/Cargo.toml
+      - name: Shared AM fixtures (M1a parser and one-shot commands)
+        run: python3 -I ci/run_fixtures.py --tool am --impl rs/target/release/am --skip-tag repl --skip-tag introspection

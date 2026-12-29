@@ -74,6 +74,7 @@ struct Session {
     backend: Option<Box<dyn Backend>>,
     transcript: Transcript,
     entries: Vec<Entry>,
+    visible_from: usize,
     approvals: VecDeque<Value>,
     thread: Option<String>,
     turn: Option<String>,
@@ -110,6 +111,11 @@ impl Session {
     fn submit(&mut self, line: String) -> io::Result<()> {
         if line.is_empty() {
             return Ok(());
+        }
+        if line == "clear" {
+            self.visible_from = self.entries.len();
+            self.scroll_from_bottom = 0;
+            return self.transcript.record("clear", Value::Null);
         }
         if !self.approvals.is_empty() {
             return self.approve(&line);
@@ -394,7 +400,7 @@ fn draw(frame: &mut ratatui::Frame, session: &Session) {
         .constraints([Constraint::Percentage(70), Constraint::Percentage(30)])
         .split(outer[0]);
     let mut conversation = String::new();
-    for entry in &session.entries {
+    for entry in &session.entries[session.visible_from..] {
         let text = if entry.collapsed {
             entry.text.lines().next().unwrap_or_default()
         } else {
@@ -494,6 +500,7 @@ pub fn run(agent: Option<&str>) -> io::Result<()> {
         backend: None,
         transcript,
         entries: Vec::new(),
+        visible_from: 0,
         approvals: VecDeque::new(),
         thread: None,
         turn: None,
@@ -567,15 +574,11 @@ fn event_loop(terminal: &mut ratatui::DefaultTerminal, session: &mut Session) ->
                     session.scroll_from_bottom = session.scroll_from_bottom.saturating_sub(12)
                 }
                 KeyCode::F(2) => {
-                    let expand = session
-                        .entries
+                    let visible = &mut session.entries[session.visible_from..];
+                    let expand = visible
                         .iter()
                         .any(|entry| entry.label == "tool" && entry.collapsed);
-                    for entry in session
-                        .entries
-                        .iter_mut()
-                        .filter(|entry| entry.label == "tool")
-                    {
+                    for entry in visible.iter_mut().filter(|entry| entry.label == "tool") {
                         entry.collapsed = !expand;
                     }
                 }

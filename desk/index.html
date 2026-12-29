@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AUM desk</title>
+  </head>
+  <body>
+    <div id="app">
+      <header>
+        <h1>AUM desk</h1>
+        <div id="hud"></div>
+      </header>
+      
+      <main>
+        <section id="stage-view" class="panel">
+          <h2>Stage</h2>
+          <div id="stage-content" class="mono"></div>
+        </section>
+        
+        <section id="output-pane" class="panel">
+          <h2>Output</h2>
+          <div id="output-content" class="mono"></div>
+        </section>
+      </main>
+      
+      <aside id="history-panel" class="panel">
+        <h2>History</h2>
+        <ul id="history-list"></ul>
+      </aside>
+      
+      <footer>
+        <div id="approval-buttons" class="hidden">
+          <button id="approve-single" class="approve-btn" data-mark=".">.</button>
+          <button id="approve-double" class="approve-btn" data-mark="..">. .</button>
+          <button id="approve-triple" class="approve-btn" data-mark="...">. . .</button>
+        </div>
+        
+        <div id="command-palette">
+          <div id="completions" class="hidden"></div>
+          <input type="text" id="command-input" placeholder="Enter AUM command..." autocomplete="off" spellcheck="false" />
+          <button id="send-btn" type="button">⏎</button>
+        </div>
+        
+        <div id="suggestion" class="hidden">
+          <span id="suggestion-text"></span>
+          <button id="run-suggestion">⏎</button>
+        </div>
+      </footer>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

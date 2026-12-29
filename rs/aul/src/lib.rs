@@ -29,3 +29,6 @@ pub mod core;
 pub mod line_edit;
 pub mod stack;
 pub mod workspace;
+
+pub mod session;
+mod session_backend;

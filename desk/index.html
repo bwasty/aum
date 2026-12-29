@@ -18,6 +18,28 @@
           <div id="stage-content" class="mono"></div>
         </section>
         
+        <section id="harness-pane" class="panel">
+          <h2>Codex <span id="harness-status" role="status">Idle</span></h2>
+          <div id="harness-entries" class="mono" aria-label="Codex conversation"></div>
+          <div id="harness-approval" hidden>
+            <strong>Codex requests approval</strong>
+            <pre id="harness-approval-details" class="mono"></pre>
+            <div class="harness-actions">
+              <span>Allow once</span>
+              <button type="button" data-answer="." aria-label="Approve once (.)">.</button>
+              <button type="button" data-answer=".." aria-label="Approve once (..)">..</button>
+              <button type="button" data-answer="..." aria-label="Approve once (...)">...</button>
+              <button type="button" data-answer="n">Decline</button>
+            </div>
+          </div>
+          <form id="harness-form">
+            <input id="harness-prompt" type="text" aria-label="Codex prompt" placeholder="Ask Codex" autocomplete="off" disabled />
+            <button id="harness-send" type="submit" disabled>Send</button>
+            <button id="harness-interrupt" type="button" disabled>Interrupt</button>
+          </form>
+          <p id="harness-error" role="alert" hidden></p>
+        </section>
+
         <section id="output-pane" class="panel">
           <h2>Output</h2>
           <div id="output-content" class="mono"></div>

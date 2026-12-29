@@ -15,7 +15,6 @@ dependencies = [
  "aum-aul",
  "crossterm",
  "ratatui",
- "serde_json",
  "unicode-segmentation",
  "unicode-width 0.2.0",
 ]
@@ -32,6 +31,7 @@ name = "aum-aul"
 version = "1.5.0"
 dependencies = [
  "libc",
+ "serde_json",
 ]
 
 [[package]]

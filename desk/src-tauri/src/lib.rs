@@ -1,4 +1,6 @@
+use aul::session::Session;
 use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
 use std::sync::Mutex;
 use tauri::State;
 
@@ -15,16 +17,61 @@ pub struct HistoryEntry {
     pub output: AumResult,
 }
 
+#[derive(Default)]
 pub struct AppState {
-    pub history: Mutex<Vec<HistoryEntry>>,
+    history: Mutex<Vec<HistoryEntry>>,
+    harness: Mutex<Option<Session>>,
 }
 
-impl Default for AppState {
-    fn default() -> Self {
-        Self {
-            history: Mutex::new(Vec::new()),
-        }
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+enum HarnessAction {
+    Prompt { text: String },
+    Approve { id: Value, answer: String },
+    Interrupt,
+    Poll,
+}
+
+fn harness_snapshot(session: &Session) -> Value {
+    let entries: Vec<_> = session
+        .visible_entries()
+        .iter()
+        .map(|entry| json!({"label": entry.label, "text": entry.text}))
+        .collect();
+    let approval = session
+        .approval()
+        .map(|(id, details)| json!({"id": id, "details": details}));
+    json!({
+        "cwd": session.cwd.to_string_lossy(),
+        "model": session.model,
+        "active": session.active,
+        "approval": approval,
+        "entries": entries,
+    })
+}
+
+#[tauri::command]
+async fn update_harness(
+    action: HarnessAction,
+    state: State<'_, AppState>,
+) -> Result<Option<Value>, String> {
+    let mut slot = state.harness.lock().map_err(|error| error.to_string())?;
+    if slot.is_none() && matches!(action, HarnessAction::Prompt { .. }) {
+        *slot = Some(Session::open(None).map_err(|error| error.to_string())?);
     }
+    let Some(session) = slot.as_mut() else {
+        return Ok(None);
+    };
+    let updated = session.poll().map_err(|error| error.to_string())?;
+    match action {
+        HarnessAction::Prompt { text } => session.submit_prompt(text),
+        HarnessAction::Approve { id, answer } => session.approve_pending(&id, &answer),
+        HarnessAction::Interrupt => session.interrupt(),
+        HarnessAction::Poll if !updated => return Ok(None),
+        HarnessAction::Poll => Ok(()),
+    }
+    .map_err(|error| error.to_string())?;
+    Ok(Some(harness_snapshot(session)))
 }
 
 fn parse_result(output: &str) -> AumResult {
@@ -69,7 +116,8 @@ fn execute_command(line: String, state: State<'_, AppState>) -> Result<AumResult
         });
     }
 
-    let output = aul::core::dispatch(trimmed);
+    let output = aul::core::dispatch_local(trimmed)
+        .unwrap_or_else(|| "PARTIAL · aum · use the Codex pane to send a prompt".into());
     let result = parse_result(&output);
 
     let mut history = state.history.lock().map_err(|e| e.to_string())?;
@@ -132,6 +180,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            update_harness,
             execute_command,
             get_completions,
             get_history,

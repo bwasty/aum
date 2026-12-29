@@ -6,6 +6,7 @@ from pathlib import Path
 import pty
 import select
 import struct
+import sys
 import subprocess
 import tempfile
 import termios
@@ -90,9 +91,9 @@ for line in sys.stdin:
         send({"id": key, "result": {}})
         send({"method": "turn/started", "params": {"turn": {"id": "turn-1"}}})
         send({"id": 41, "method": "item/commandExecution/requestApproval",
-              "params": {"command": "echo AUM_APPROVAL_PROBE", "availableDecisions": ["accept", "decline"]}})
+              "params": {"command": "echo AUM_APPROVAL_PROBE", "availableDecisions": ["accept", "cancel"]}})
     elif key == 41:
-        assert call["result"]["decision"] == "decline"
+        assert call["result"]["decision"] == "cancel"
         send({"method": "item/completed", "params": {"item":
               {"id": "reply", "type": "agentMessage", "text": "AUM_DECLINED"}}})
         send({"method": "turn/completed", "params": {"turn": {"id": "turn-1"}}})
@@ -183,6 +184,10 @@ def main():
         top.chmod(0o700)
         shell_env = dict(env, PATH=os.pathsep.join([str(home), env["PATH"]]))
         check_pty(shell_env, "aumsh", b"top\r\r", b"TOP_HAS_TTY", b"top")
+        if sys.platform != "darwin":
+            ui = run(env, "ui")
+            assert ui.returncode != 0
+            assert "not built with ui" in ui.stderr
         check_harness(env, home, project)
     print("OK · native Rust smoke · stack, forest, gate, workspaces, three PTY editors")
 

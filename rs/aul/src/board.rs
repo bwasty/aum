@@ -157,33 +157,53 @@ pub fn parse(text: &str) -> Vec<Ticket> {
                 rest
             };
             let lower = classifier.to_lowercase();
-            let sets = [
-                &["in progress", "doing", "in development", "running", "wip"][..],
-                &["top prio", "urgent", "due", "today"],
+            // (keyword, whole word?) per tier, same as the Python reference's TIERS regexes: `\bready\b` must not
+            // match inside "already", `\bopen\b` not inside "opened", `\boff\b` not inside "office".
+            let sets: [&[(&str, bool)]; 6] = [
                 &[
-                    "next",
-                    "ready",
-                    "groomed",
-                    "approved",
-                    "authorized",
-                    "authorised",
-                    "open",
+                    ("in progress", false),
+                    ("doing", true),
+                    ("in development", false),
+                    ("running", true),
+                    ("wip", true),
                 ],
                 &[
-                    "waiting", "review", "blocked", "on hold", "queued", "staged", "demo",
+                    ("top prio", false),
+                    ("urgent", true),
+                    ("due", true),
+                    ("today", true),
+                ],
+                &[
+                    ("next", true),
+                    ("ready", true),
+                    ("groomed", false),
+                    ("approved", false),
+                    ("authorized", false),
+                    ("authorised", false),
+                    ("open", true),
+                ],
+                &[
+                    ("waiting", false),
+                    ("review", false),
+                    ("blocked", false),
+                    ("on hold", false),
+                    ("queued", false),
+                    ("staged", false),
+                    ("demo", true),
                 ],
                 &[],
                 &[
-                    "backlog",
-                    "maybe",
-                    "idea",
-                    "postponed",
-                    "parked",
-                    "tabled",
-                    "off",
-                    "later",
-                    "dormant",
-                    "someday",
+                    ("backlog", false),
+                    ("maybe", false),
+                    ("idea", true),
+                    ("ideas", true),
+                    ("postponed", false),
+                    ("parked", false),
+                    ("tabled", false),
+                    ("off", true),
+                    ("later", true),
+                    ("dormant", false),
+                    ("someday", false),
                 ],
             ];
             let lower = &lower;
@@ -191,9 +211,9 @@ pub fn parse(text: &str) -> Vec<Ticket> {
                 .iter()
                 .enumerate()
                 .flat_map(|(i, words)| {
-                    words
-                        .iter()
-                        .filter_map(move |w| lower.find(w).map(|pos| (pos, i)))
+                    words.iter().filter_map(move |&(w, whole)| {
+                        find_keyword(lower, w, whole).map(|pos| (pos, i))
+                    })
                 })
                 .min()
                 .map(|(_, i)| i)
@@ -244,8 +264,43 @@ pub fn top(t: &[Ticket]) -> Vec<&Ticket> {
     a
 }
 
+/// First position of keyword `w` in `hay` (both lowercase). With `whole`, the match must not touch a word
+/// character on either side, like a regex `\bw\b` (word character = alphanumeric or `_`).
+fn find_keyword(hay: &str, w: &str, whole: bool) -> Option<usize> {
+    if !whole {
+        return hay.find(w);
+    }
+    let is_word = |c: char| c.is_alphanumeric() || c == '_';
+    let mut from = 0;
+    while let Some(off) = hay[from..].find(w) {
+        let pos = from + off;
+        let before = hay[..pos].chars().next_back();
+        let after = hay[pos + w.len()..].chars().next();
+        if !before.is_some_and(is_word) && !after.is_some_and(is_word) {
+            return Some(pos);
+        }
+        from = pos + w.len();
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn keywords_match_whole_words() {
+        assert_eq!(
+            super::find_keyword("this can already be tried", "ready", true),
+            None
+        );
+        assert_eq!(super::find_keyword("ready", "ready", true), Some(0));
+        assert_eq!(
+            super::find_keyword("reopened, open", "open", true),
+            Some(10)
+        );
+        assert_eq!(super::find_keyword("office", "off", true), None);
+        assert_eq!(super::find_keyword("in review", "review", false), Some(3));
+    }
+
     use super::*;
     #[test]
     fn mixed_board_and_fences() {

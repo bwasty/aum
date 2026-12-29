@@ -5,7 +5,7 @@
   aum status          Git working tree status
   aum summary         one screen: spec-v4, grammar, primary dictionary, TOP PRIO tasks
   aum def WORD        WORD, case-sensitive, in words.md, grammar.md and the primary dictionary
-  aum TASKS           the board ranked: DOING TOP NEXT WAITING NEW LATER (aum_tasks.py); --watch [S] redraws until
+  aum tasks           the board ranked: DOING TOP NEXT WAITING NEW LATER (aum_tasks.py); --watch [S] redraws until
                       Ctrl-C; --raw the whole file; aum #N (show #N, TASKS #N) one ticket verbatim
   aum HUD             the one-line HUD (the summary in one line)
   aum <chatsh line>   any chat-shell command, e.g. aum LS, aum HELP d (chatsh.py's dispatch, not a copy)
@@ -458,11 +458,11 @@ def tasks_ranked(path, watch=False, as_json=False):
     import aum_tasks
     text = aum_tasks.read_board(path)
     if text is None:
-        return "FAIL", f"FAIL · TASKS · {aum_define.show_path(path)} missing"
+        return "FAIL", f"FAIL · tasks · {aum_define.show_path(path)} missing"
     rows = aum_tasks.live(text)
     counts = [(lab, sum(1 for r in rows if r[0] == lab)) for lab in aum_tasks.TIER_LABELS]
     cols, limit = tasks_fit(watch, as_json)
-    head = cut(" · ".join(["OK · TASKS", f"{len(rows)} not done"] + [f"{lab} {n}" for lab, n in counts if n]), cols)
+    head = cut(" · ".join(["OK · tasks", f"{len(rows)} not done"] + [f"{lab} {n}" for lab, n in counts if n]), cols)
     if not rows:
         return "OK", head + "\nnothing open"
     out = [cut(f"{lab:<7} #{tid:<4} {title}", cols) for lab, tid, title in rows]
@@ -484,7 +484,7 @@ def tasks_ticket(path, tid, line):
 def tasks_watch(path, seconds, shell=None):
     """Redraw the ranked view every SECONDS until Ctrl-C (no watch(1): macOS has none). Reads the board each time."""
     if getattr(shell, "json", False) or not sys.stdout.isatty():
-        return "FAIL", "FAIL · TASKS --watch · needs a terminal (TASKS shows one screen)"
+        return "FAIL", "FAIL · tasks --watch · needs a terminal (tasks shows one screen)"
     try:
         while True:
             _, text = tasks_ranked(path, watch=True)
@@ -493,7 +493,7 @@ def tasks_watch(path, seconds, shell=None):
             time.sleep(seconds)
     except KeyboardInterrupt:
         sys.stdout.write("\n")
-    return "OK", f"OK · TASKS --watch {seconds:g} · stopped"
+    return "OK", f"OK · tasks --watch {seconds:g} · stopped"
 
 
 def tasks_cmd(s, shell=None):
@@ -518,10 +518,10 @@ def tasks_cmd(s, shell=None):
         if shell is not None and shell.project is not None:  # a project's board: the file as aum_ws shows it
             import aum_tasks
             text = (aum_tasks.read_board(path) or "").rstrip()
-            return "OK", f"OK · TASKS --raw · {aum_define.show_path(path)} · {text.count(chr(10)) + 1} lines\n" + \
+            return "OK", f"OK · tasks --raw · {aum_define.show_path(path)} · {text.count(chr(10)) + 1} lines\n" + \
                 chatsh.page(text)
         code, out = chatsh.tasks_view([])
-        return code, f"{code} · TASKS --raw\n{chatsh.page(out)}"
+        return code, f"{code} · tasks --raw\n{chatsh.page(out)}"
     if args[0] == "--watch" and len(args) <= 2:
         try:
             sec = float(args[1]) if len(args) == 2 else 10.0

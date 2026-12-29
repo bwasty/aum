@@ -207,7 +207,7 @@ def counts(items):
     return c
 
 
-# --- the live view (aum TASKS): every open ticket ranked by its state, both heading formats in one file -------------
+# --- the live view (aum tasks): every open ticket ranked by its state, both heading formats in one file -------------
 #
 #   tickets      `# 12 [STATE] Title` (aum) and `## #12 Title` … `###### #12 Title` with an optional `State:` / `Status:`
 #                line below it (before any sub-heading), mixed freely; a ticket runs to the next ticket heading or a

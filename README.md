@@ -45,8 +45,8 @@ through the tool it already has. aum itself never talks to the tracker and holds
 ### Your task list at a glance
 
 ```
-$ aum TASKS                  # every open ticket in TASKS.md, most urgent first
-OK · TASKS · 6 not done · DOING 1 · TOP 1 · NEXT 1 · WAITING 1 · NEW 1 · LATER 1
+$ aum tasks                  # every open ticket in TASKS.md, most urgent first
+OK · tasks · 6 not done · DOING 1 · TOP 1 · NEXT 1 · WAITING 1 · NEW 1 · LATER 1
 DOING   #12   Dark mode toggle in settings
 TOP     #14   TOP PRIO Flaky upload test
 NEXT    #15   Export as CSV
@@ -58,8 +58,8 @@ $ aum '#13'                  # one ticket, verbatim (also: show #13)
 
 The tier comes from the words in a ticket's state (`# 13 [waiting: review, next after the release] …`, or a
 `State:` line under a `### #13` heading); the earliest one wins, so that ticket is WAITING, not NEXT. The keyword
-list is in [words.md](aum/aum-data/words.md). `TASKS --watch` keeps the list on screen and redraws it every 10 s
-until Ctrl-C (no `watch` needed, macOS has none); `TASKS --raw` prints the whole file.
+list is in [words.md](aum/aum-data/words.md). `aum tasks --watch` keeps the list on screen and redraws it every 10 s
+until Ctrl-C (no `watch` needed, macOS has none); `aum tasks --raw` prints the whole file. In an AI chat, `TASKS` is the same word.
 
 ## Why AUM
 

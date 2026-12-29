@@ -1,5 +1,5 @@
-"""Tests for the TASKS live view (1.5.0): `aum TASKS` ranks the open tickets (DOING TOP NEXT WAITING NEW LATER),
-`aum #N` / `show #N` / `TASKS #N` print one ticket verbatim, `TASKS --watch` redraws until Ctrl-C, `TASKS --raw` is
+"""Tests for the TASKS live view (1.5.0): `aum tasks` ranks the open tickets (DOING TOP NEXT WAITING NEW LATER),
+`aum #N` / `show #N` / `TASKS #N` print one ticket verbatim, `aum tasks --watch` redraws until Ctrl-C, `aum tasks --raw` is
 the whole file (the old TASKS).
 
 Run from the repo root: python3 -I ci/test_tasks_view.py. Stdlib only. Every test gets its own temp HOME, AUM_HOME,
@@ -139,7 +139,7 @@ class Cli(unittest.TestCase):
             rc, out, err = self.aum(word, LINES="40", COLUMNS="100")
             self.assertEqual(rc, 0, out + err)
             lines = out.splitlines()
-            self.assertEqual(lines[0], "OK · TASKS · 9 not done · DOING 2 · TOP 1 · NEXT 1 · WAITING 2 · NEW 2 · LATER 1")
+            self.assertEqual(lines[0], "OK · tasks · 9 not done · DOING 2 · TOP 1 · NEXT 1 · WAITING 2 · NEW 2 · LATER 1")
             self.assertEqual(lines[1], "DOING   #20   New-format ticket in progress")
             self.assertEqual(lines[5], "WAITING #23   Waiting on review")
             self.assertEqual([(l.split()[0], l.split()[1]) for l in lines[1:]], [(a, "#" + b) for a, b in ORDER])
@@ -190,7 +190,7 @@ class Cli(unittest.TestCase):
         rc, out, _ = self.aum("TASKS", "--raw")
         self.assertEqual(rc, 0, out)
         lines = out.splitlines()
-        self.assertEqual(lines[0], "OK · TASKS --raw")
+        self.assertEqual(lines[0], "OK · tasks --raw")
         self.assertRegex(lines[1], r"board\.md · 41 lines$")
         self.assertEqual(lines[2], "# Tasks")
         rc, out, _ = self.aum("TASKS", "starter")  # the example list stays chatsh's
@@ -222,7 +222,7 @@ class Cli(unittest.TestCase):
     def test_watch_needs_a_terminal(self):
         rc, out, _ = self.aum("TASKS", "--watch")
         self.assertEqual(rc, 2, out)
-        self.assertEqual(out.strip(), "FAIL · TASKS --watch · needs a terminal (TASKS shows one screen)")
+        self.assertEqual(out.strip(), "FAIL · tasks --watch · needs a terminal (tasks shows one screen)")
 
     @unittest.skipIf(sys.platform == "win32", "no pty on Windows")
     def test_watch_redraws_until_ctrl_c(self):
@@ -256,9 +256,9 @@ class Cli(unittest.TestCase):
             os.close(master)
         text = buf.decode("utf-8", "replace")
         self.assertEqual(rc, 0, text)
-        self.assertIn("OK · TASKS · 9 not done", text)
+        self.assertIn("OK · tasks · 9 not done", text)
         self.assertIn("TOP     #50   Appeared while watching", text)  # the board is read on every redraw
-        self.assertIn("OK · TASKS --watch 0.2 · stopped", text)
+        self.assertIn("OK · tasks --watch 0.2 · stopped", text)
         self.assertNotIn("Traceback", text)
 
 

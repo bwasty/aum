@@ -1,0 +1,28 @@
+[package]
+name = "aum-desk"
+version = "0.1.0"
+description = "AUM desk - a Tauri desktop app for the AUM command language"
+authors = ["AUM contributors"]
+license = "0BSD"
+repository = "https://github.com/bwasty/aum"
+edition = "2021"
+rust-version = "1.70"
+
+[lib]
+name = "app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.1" }
+
+[dependencies]
+serde_json = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+log = "0.4"
+tauri = { version = "2.13.1" }
+tauri-plugin-log = "2"
+
+# Path dependency to the existing AUM Rust implementation
+aum-aul = { path = "../../rs/aul" }
+
+[dev-dependencies]

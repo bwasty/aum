@@ -14,11 +14,26 @@ pub struct AppState {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 enum HarnessAction {
-    Prompt { text: String },
-    Local { text: String },
-    Approve { id: Value, answer: String },
+    Prompt {
+        text: String,
+        display: Option<String>,
+    },
+    Preview {
+        text: String,
+        output: String,
+    },
+    Local {
+        text: String,
+    },
+    Approve {
+        id: Value,
+        answer: String,
+    },
     Interrupt,
-    New { agent: String, mode: ApprovalMode },
+    New {
+        agent: String,
+        mode: ApprovalMode,
+    },
     Poll,
 }
 
@@ -62,7 +77,8 @@ async fn update_harness(
     let session = slot.as_mut().ok_or("Start a session first.")?;
     let updated = session.poll().map_err(|error| error.to_string())?;
     match action {
-        HarnessAction::Prompt { text } => session.submit_prompt(text),
+        HarnessAction::Prompt { text, display } => session.submit_prompt_as(text, display),
+        HarnessAction::Preview { text, output } => session.record_desktop_output(&text, &output),
         HarnessAction::Local { text } => session.submit_local(&text),
         HarnessAction::Approve { id, answer } => session.approve_pending(&id, &answer),
         HarnessAction::Interrupt => session.interrupt(),

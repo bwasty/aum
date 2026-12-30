@@ -1,11 +1,14 @@
 import { invoke } from '@tauri-apps/api/core';
+import { insertMark, parseInput, type Mark } from './modifiers';
 
 type ApprovalId = string | number;
 type Mode = 'auto' | 'ask';
 
 type Action =
   | { kind: 'new'; agent: string; mode: Mode }
-  | { kind: 'prompt' | 'local'; text: string }
+  | { kind: 'prompt'; text: string; display?: string }
+  | { kind: 'local'; text: string }
+  | { kind: 'preview'; text: string; output: string }
   | { kind: 'approve'; id: ApprovalId; answer: '.' | 'n' }
   | { kind: 'interrupt' | 'poll' };
 
@@ -47,6 +50,10 @@ export function initHarness(onChange: () => void): void {
   const newSession = el<HTMLButtonElement>('new-session');
   const returnToLive = el<HTMLButtonElement>('return-to-live');
   const form = el<HTMLFormElement>('harness-form');
+  const bar = el('modifier-bar');
+  const toggleModifiers = el<HTMLButtonElement>('toggle-modifiers');
+  const modifierButtons = [...bar.querySelectorAll<HTMLButtonElement>('button[data-mark]')];
+  let modifiersHidden = localStorage.getItem('desk.modifiersHidden') === 'true';
   const approvalPanel = el('harness-approval');
   const approve = approvalPanel.querySelector<HTMLButtonElement>('[data-answer="."]')!;
   const decline = approvalPanel.querySelector<HTMLButtonElement>('[data-answer="n"]')!;
@@ -63,6 +70,7 @@ export function initHarness(onChange: () => void): void {
   let archiveRead = 0;
   let listRead = 0;
   let busy = false;
+  let savedDraft = '';
   let timer: ReturnType<typeof setTimeout>;
   let polling: Promise<boolean> | null = null;
 
@@ -74,7 +82,15 @@ export function initHarness(onChange: () => void): void {
   function controls(): void {
     const active = !!snapshot?.active;
     agent.disabled = mode.disabled = newSession.disabled = busy || active;
-    prompt.disabled = send.disabled = busy || active || !snapshot;
+    const waiting = !!snapshot?.approval;
+    const editingBlocked = (busy && !polling) || !snapshot || (active && !waiting);
+    prompt.disabled = editingBlocked;
+    prompt.placeholder = waiting ? 'Enter . to approve once' : 'Message or ; AUM command';
+    const input = waiting ? prompt.value.trim() : '';
+    send.disabled = editingBlocked || (waiting && input !== '.');
+    for (const button of modifierButtons) {
+      button.disabled = editingBlocked || ((button.dataset.mark === '.') !== waiting);
+    }
     mode.hidden = agent.value === 'claw';
     form.hidden = !!archive;
     returnToLive.hidden = !archive;
@@ -194,19 +210,24 @@ export function initHarness(onChange: () => void): void {
       const next = await invoke<Snapshot | null>('update_harness', { action });
       if (next) {
         const ended = snapshot?.active && !next.active;
-        const wasAwaitingApproval = !!snapshot?.approval;
+        const previousApproval = snapshot?.approval?.id;
+        const nextApproval = next.approval?.id;
+        if (previousApproval !== nextApproval) {
+          if (previousApproval === undefined) savedDraft = prompt.value;
+          prompt.value = nextApproval === undefined ? savedDraft : '';
+        }
         snapshot = next;
         const folder = el('project-folder');
         folder.textContent = next.cwd.split(/[\\/]/).filter(Boolean).at(-1) ?? next.cwd;
         folder.title = next.cwd;
         render();
-        if (next.approval && !wasAwaitingApproval && !archive && !el('harness-pane').hidden) {
+        if (next.approval && previousApproval === undefined && !archive && !el('harness-pane').hidden) {
           approve.disabled = false;
           approve.focus();
         }
         if (ended || action.kind === 'local' || action.kind === 'new') onChange();
       }
-      if (action.kind === 'prompt' || action.kind === 'local' || action.kind === 'new') {
+      if (action.kind === 'prompt' || action.kind === 'local' || action.kind === 'preview' || action.kind === 'new') {
         void refreshHistory();
       }
       return true;
@@ -239,7 +260,7 @@ export function initHarness(onChange: () => void): void {
   }
 
   function decide(answer: '.' | 'n'): void {
-    if (!busy && !archive && snapshot?.approval) {
+    if ((!busy || polling) && !archive && snapshot?.approval) {
       void update({ kind: 'approve', id: snapshot.approval.id, answer });
     }
   }
@@ -252,13 +273,43 @@ export function initHarness(onChange: () => void): void {
   newSession.addEventListener('click', () => void startSession());
   returnToLive.addEventListener('click', showLive);
 
+  function showModifiers(): void {
+    bar.hidden = modifiersHidden;
+    toggleModifiers.textContent = modifiersHidden ? 'Show modifiers' : 'Hide modifiers';
+    toggleModifiers.setAttribute('aria-expanded', String(!modifiersHidden));
+  }
+
+  toggleModifiers.addEventListener('click', () => {
+    modifiersHidden = !modifiersHidden;
+    localStorage.setItem('desk.modifiersHidden', String(modifiersHidden));
+    showModifiers();
+  });
+  for (const button of modifierButtons) {
+    button.addEventListener('click', event => {
+      prompt.value = insertMark(prompt.value, button.dataset.mark as Mark, event.shiftKey);
+      controls();
+      prompt.focus();
+    });
+  }
+  showModifiers();
+
+  prompt.addEventListener('input', controls);
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    const text = prompt.value.trim();
-    if (!archive && text && await update({ kind: text.startsWith(';') ? 'local' : 'prompt', text })) {
-      prompt.value = '';
-      if (!snapshot?.active) prompt.focus();
+    if (archive || prompt.disabled || send.disabled) return;
+    const draft = prompt.value;
+    const input = parseInput(draft, !!snapshot?.approval);
+    if (input.kind === 'empty') return;
+    if (input.kind === 'approval') {
+      decide('.');
+      return;
     }
+    prompt.value = '';
+    if (!await update(input)) {
+      if (snapshot?.approval) savedDraft = draft;
+      else prompt.value = draft;
+    }
+    if (!snapshot?.active) prompt.focus();
   });
   interrupt.addEventListener('click', () => void update({ kind: 'interrupt' }));
   approve.addEventListener('click', () => decide('.'));
@@ -266,7 +317,7 @@ export function initHarness(onChange: () => void): void {
   document.addEventListener('keydown', event => {
     if (!snapshot?.approval || archive || approvalPanel.hidden || el('harness-pane').hidden ||
         event.repeat || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (event.key === '.' || event.key === 'Escape') {
+    if ((event.key === '.' && event.target !== prompt) || event.key === 'Escape') {
       event.preventDefault();
       decide(event.key === '.' ? '.' : 'n');
     }

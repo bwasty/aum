@@ -91,13 +91,14 @@ agent  Public: please confirm in words.</pre>
 aum --repl   (a REPL with history)</pre>
       <p>The Rust build (<code>cargo install</code>, in dev) passes the same shared fixtures as <code>aum.py</code>.</p></article>
     <article class="layer"><span class="tag dev">dev</span><h3>aum, the harness</h3>
-      <p>Run <code>aum</code> with no words in a project folder and it becomes a small coding harness in the terminal, like <code>codex</code> or <code>claude</code>: it drives Codex over stdio, streams the reply, shows each tool call for approval inline (<code>y</code> / <code>.</code> / <code>n</code>), and keeps every session as a file. Your AUM words work in the same input line.</p>
+      <p>Run <code>aum</code> with no words in a project folder and it becomes a small coding harness in the terminal, like <code>codex</code> or <code>claude</code>. It drives <b>Codex</b>, <b>Grok Build</b> or your own <b>OpenClaw</b> agent (<code>aum --agent grok</code>, <code>--agent claw</code>) over stdio and ACP, streams the reply, shows each tool call for approval inline, and keeps every session as a file. Everything you type goes to the agent; a line starting with <code>;</code> runs AUM locally, with no model. The tasks pane resizes with the mouse or <code>C-x {</code> <code>}</code>.</p>
       <pre>$ aum
 › ;s            → STATUS, no model
-› fix the flaky test   → Codex, approvals inline</pre></article>
+› fix the flaky test   → the agent, approvals inline
+$ aum upgrade      (update aum, aumsh, am)</pre></article>
     <article class="layer"><span class="tag dev">dev</span><h3>AUM Desktop</h3>
-      <p>The same harness in a desktop window (Tauri, Rust core, TypeScript UI): conversation, tool calls with <code>.</code> <code>..</code> <code>...</code> buttons, interrupt, the task board beside it. Each run can be read back as a trace, and a small eval set checks that agents read AUM words the way the spec says.</p>
-      <pre>aum desktop   (macOS; aum ui also works)</pre></article>
+      <p>The same harness as a desktop app (Tauri, Rust core, TypeScript UI), close to Codex or Claude Desktop, light: one conversation, past sessions in a sidebar, an Auto or Ask approval mode per agent, Approve and Decline for each tool call, the task board beside it. A small bar puts AUM's marks next to the input: <code>.</code> approve, <code>;</code> local, <code>?</code> dry run, <code>!</code> shell or go, <code>:</code>. Traces, a small eval set and the MCP tools sit under Tools.</p>
+      <pre>aum desktop   (or aum ui; macOS)</pre></article>
     <article class="layer"><span class="tag dev">dev</span><h3>MCP server</h3>
       <p>AUM as tools for any MCP client: Claude Desktop, Grok Build, OpenClaw. The server runs the same <code>aum</code> binary, so the answers match the CLI word for word; the spec, words and grammar come along as resources. Anything public still waits for your sentence.</p>
       <pre>"aum": { "command": "node", "args": [".../mcp/dist/index.js"] }</pre></article>
@@ -212,7 +213,7 @@ OK · forest · 1 word · 4 branches · 0 void</pre></article>
   <div class="paths">
     <article class="path"><h3>In a chat</h3><p>Claude Code or Codex with the skill. Type <code>aum</code>, then short words. The agent runs the shell and shows its answer.</p></article>
     <article class="path"><h3>In a terminal</h3><p>Link the launcher into your PATH: <code>aum</code> opens a REPL with history; <code>aum s</code> runs one word.</p></article>
-    <article class="path"><h3>In a window</h3><p><code>aum desktop</code> or <code>aum ui</code> opens AUM Desktop: the conversation, approvals as buttons, the board beside it.</p></article>
+    <article class="path"><h3>In a window</h3><p><code>aum desktop</code> or <code>aum ui</code> opens AUM Desktop: one conversation with Codex, Grok or your OpenClaw agent, past sessions beside it.</p></article>
     <article class="path"><h3>From an MCP client</h3><p>Add the aum server to Claude Desktop, Grok Build or OpenClaw, and every agent there can call AUM words as tools.</p></article>
     <article class="path"><h3>On the phone</h3><p>Demo offline anywhere. Live mode reaches <code>aum serve</code> (or the Workbench) on your own computer over a private network (e.g. Tailscale): same origin, your devices only, nothing public.</p></article>
   </div>

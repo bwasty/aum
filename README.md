@@ -158,7 +158,7 @@ offers both backends in the Agent pane. AUM launches Grok with
 
 Backends: `aum` (Codex, default), `aum --agent grok` (Grok Build), `aum --agent claw` (your OpenClaw Gateway via `openclaw acp`; `AUM_CLAW_SESSION=<key>` joins an existing session). `AUM_AGENT` sets the default. Gateway in Docker: `export AUM_CLAW_CWD=/home/node/.openclaw/workspace` (the Gateway checks the folder on its own host). CLIs outside PATH: `AUM_GROK_BIN`, `AUM_CLAW_BIN`.
 
-Enter an AUM command or a coding prompt in the terminal. The selected CLI
+Type to the agent; start a line with `;` to run an AUM command locally without a model (`;s`, `;n`, `;def x`). The selected CLI
 streams replies and handles its own permissions. Enter `y` or `.` for a
 one-time approval, or `n` to decline. Use Ctrl-C to interrupt, Ctrl-O to show or hide
 tool output (F2 also works), Shift+↑/↓ or the mouse wheel to scroll (also `C-v` / `M-v`, PgUp/PgDn),

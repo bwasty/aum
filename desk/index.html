@@ -7,56 +7,67 @@
   </head>
   <body>
     <div id="app">
-      <header>
+      <header class="topbar">
         <h1>AUM Desktop</h1>
-        <div id="hud"></div>
+        <span id="project-folder"></span>
+        <div class="top-controls">
+          <select id="harness-agent" aria-label="Agent backend" title="Changing agents starts a new session">
+            <option value="codex">Codex</option>
+            <option value="grok">Grok</option>
+            <option value="claw">Claw (Alethe)</option>
+          </select>
+          <select id="harness-mode" aria-label="Approval mode" title="Changing approval mode starts a new session">
+            <option value="auto">Auto</option>
+            <option value="ask">Ask</option>
+          </select>
+          <button type="button" aria-controls="tools-pane" aria-pressed="false" id="toggle-tools">Tools</button>
+          <button type="button" aria-controls="board-pane" aria-expanded="false" id="toggle-board">Board</button>
+        </div>
       </header>
-      
-      <main>
-        <section id="stage-view" class="panel">
-          <h2>Stage</h2>
-          <div id="stage-content" class="mono"></div>
-        </section>
-        
-        <nav id="workbench-nav" aria-label="Workbench panes">
-          <button type="button" aria-controls="harness-pane" aria-pressed="true">Agent</button>
-          <button type="button" aria-controls="trace-pane" aria-pressed="false">Trace</button>
-          <button type="button" aria-controls="eval-pane" aria-pressed="false">Evals</button>
-          <button type="button" aria-controls="mcp-pane" aria-pressed="false">MCP</button>
-        </nav>
 
-        <section id="harness-pane" class="panel">
-          <h2>
-            <label>
-              <select id="harness-agent" aria-label="Agent backend">
-                <option value="codex">Codex</option>
-                <option value="grok">Grok</option>
-                <option value="claw">Claw (Alethe)</option>
-              </select>
-            </label>
+      <aside class="sidebar" aria-label="Session history">
+        <div class="sidebar-heading">
+          <h2>Sessions</h2>
+          <button type="button" id="new-session">New</button>
+        </div>
+        <p id="history-message" role="status">Loading sessions…</p>
+        <ul id="session-list"></ul>
+      </aside>
+
+      <main>
+        <section id="harness-pane" aria-label="Conversation">
+          <div class="conversation-heading">
+            <h2 id="conversation-title">Conversation</h2>
+            <button type="button" id="return-to-live" hidden>Back to conversation</button>
             <span id="harness-status" role="status">Idle</span>
-          </h2>
-          <div id="harness-entries" class="mono" aria-label="Agent conversation"></div>
+          </div>
+          <div id="conversation-scroll">
+            <div id="harness-entries" aria-label="Messages"></div>
+            <p id="conversation-empty">Send a message, or start a line with <kbd>;</kbd> to run AUM locally.</p>
+          </div>
           <div id="harness-approval" hidden>
             <strong>Tool permission requested</strong>
             <pre id="harness-approval-details" class="mono"></pre>
             <div class="harness-actions">
-              <span>Allow once</span>
-              <button type="button" data-answer="." aria-label="Approve once (.)">.</button>
-              <button type="button" data-answer=".." aria-label="Approve once (..)">..</button>
-              <button type="button" data-answer="..." aria-label="Approve once (...)">...</button>
-              <button type="button" data-answer="n">Decline</button>
+              <button type="button" data-answer="." title="`.` approve this once" aria-keyshortcuts=".">Approve</button>
+              <button type="button" data-answer="n" title="Esc to decline" aria-keyshortcuts="Escape">Decline</button>
             </div>
           </div>
-          <form id="harness-form">
-            <input id="harness-prompt" type="text" aria-label="Agent prompt" placeholder="Send a prompt" autocomplete="off" disabled />
-            <button id="harness-send" type="submit" disabled>Send</button>
-            <button id="harness-interrupt" type="button" disabled>Interrupt</button>
-          </form>
           <p id="harness-error" role="alert" hidden></p>
+          <form id="harness-form">
+            <input id="harness-prompt" type="text" aria-label="Message" placeholder="Message or ; AUM command" autocomplete="off" disabled />
+            <button id="harness-send" type="submit" disabled>Send</button>
+            <button id="harness-interrupt" type="button" hidden>Interrupt</button>
+          </form>
         </section>
 
-        <section id="trace-pane" class="panel workbench-pane" aria-label="Trace" hidden>
+        <section id="tools-pane" aria-label="Tools" hidden>
+          <nav id="workbench-nav" aria-label="Tools panes">
+            <button type="button" aria-controls="trace-pane" aria-pressed="true">Trace</button>
+            <button type="button" aria-controls="eval-pane" aria-pressed="false">Evals</button>
+            <button type="button" aria-controls="mcp-pane" aria-pressed="false">MCP</button>
+          </nav>
+        <section id="trace-pane" class="panel workbench-pane" aria-label="Trace">
           <div class="workbench-controls">
             <button type="button" id="trace-refresh">Refresh</button>
             <button type="button" id="trace-export" disabled>Export run as JSON</button>
@@ -92,35 +103,13 @@
           <ul id="mcp-tools" aria-label="Server tools"></ul>
         </section>
 
-        <section id="output-pane" class="panel">
-          <h2>Output</h2>
-          <div id="output-content" class="mono"></div>
         </section>
       </main>
-      
-      <aside id="history-panel" class="panel">
-        <h2>History</h2>
-        <ul id="history-list"></ul>
+
+      <aside id="board-pane" aria-label="Task board" hidden>
+        <h2>Board</h2>
+        <div id="stage-content" class="mono"></div>
       </aside>
-      
-      <footer>
-        <div id="approval-buttons" class="hidden">
-          <button id="approve-single" class="approve-btn" data-mark=".">.</button>
-          <button id="approve-double" class="approve-btn" data-mark="..">. .</button>
-          <button id="approve-triple" class="approve-btn" data-mark="...">. . .</button>
-        </div>
-        
-        <div id="command-palette">
-          <div id="completions" class="hidden"></div>
-          <input type="text" id="command-input" placeholder="Enter AUM command..." autocomplete="off" spellcheck="false" />
-          <button id="send-btn" type="button">⏎</button>
-        </div>
-        
-        <div id="suggestion" class="hidden">
-          <span id="suggestion-text"></span>
-          <button id="run-suggestion">⏎</button>
-        </div>
-      </footer>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

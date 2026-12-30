@@ -8,6 +8,7 @@ fn main() {
     let code = match args.as_slice() {
         [flag] if flag == "ui" => launch_ui(),
         [flag, rest @ ..] if flag == "serve" => serve::run(rest),
+        [flag, rest @ ..] if flag == "upgrade" => upgrade(rest),
         [flag] if flag == "--repl" => aul::core::repl(false),
         [] if io::stdin().is_terminal() && io::stdout().is_terminal() => launch(None),
         [flag, name] if flag == "--agent" => launch(Some(name)),
@@ -75,4 +76,51 @@ fn ensure_host() {
 fn launch_ui() -> i32 {
     eprintln!("aum: not built with ui");
     2
+}
+
+/// `aum upgrade [--tag vX.Y.Z | --path CHECKOUT]`: reinstall aum, aumsh and am with cargo (latest main by default).
+/// Prints the cargo line first, then runs it in this terminal. A Homebrew install upgrades with brew instead.
+fn upgrade(args: &[String]) -> i32 {
+    use std::process::Command;
+    const REPO: &str = "https://github.com/bwasty/aum.git";
+    if let Ok(exe) = std::env::current_exe() {
+        let path = exe.to_string_lossy().to_string();
+        if path.contains("/Cellar/") || path.contains("/homebrew/") || path.contains("/linuxbrew/") {
+            println!("OK · upgrade · installed by Homebrew: run brew upgrade aum");
+            return 0;
+        }
+    }
+    let mut runs: Vec<Vec<String>> = Vec::new();
+    let base = ["install", "--locked", "--force"].map(String::from);
+    match args {
+        [] => runs.push([&base[..], &["--git".into(), REPO.into(), "aum".into(), "aumsh".into(), "aum-am".into()]].concat()),
+        [flag, tag] if flag == "--tag" => runs.push(
+            [&base[..], &["--git".into(), REPO.into(), "--tag".into(), tag.clone(), "aum".into(), "aumsh".into(), "aum-am".into()]].concat(),
+        ),
+        [flag, dir] if flag == "--path" => {
+            for crate_dir in ["aum", "aumsh", "am"] {
+                runs.push([&base[..], &["--path".into(), format!("{dir}/rs/{crate_dir}")]].concat());
+            }
+        }
+        _ => {
+            eprintln!("usage: aum upgrade [--tag vX.Y.Z | --path CHECKOUT]");
+            return 2;
+        }
+    }
+    for run in runs {
+        println!("$ cargo {}", run.join(" "));
+        match Command::new("cargo").args(&run).status() {
+            Ok(status) if status.success() => {}
+            Ok(status) => {
+                eprintln!("FAIL · upgrade · cargo exited {}", status.code().unwrap_or(1));
+                return status.code().unwrap_or(1);
+            }
+            Err(error) => {
+                eprintln!("FAIL · upgrade · cargo not found ({error}); install Rust from rustup.rs");
+                return 2;
+            }
+        }
+    }
+    println!("OK · upgrade · aum, aumsh and am reinstalled");
+    0
 }

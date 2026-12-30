@@ -2,7 +2,13 @@
 name = "aum-am"
 version.workspace = true
 edition.workspace = true
-publish = false
+description = "am: the dense, K-inspired mode of AUM (one-character primitives, no model)."
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [[bin]]
 name = "am"

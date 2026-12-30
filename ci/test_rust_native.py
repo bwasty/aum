@@ -258,6 +258,8 @@ sys.stdin.read()
 
 
 def main():
+    # crates.io packages carry copies of the specs, the phone app and the aumsh help: they must match the sources
+    subprocess.run([sys.executable, "-I", str(Path(__file__).with_name("sync_rust_assets.py"))], check=True)
     with tempfile.TemporaryDirectory() as d:
         home = Path(d)
         env = dict(os.environ, HOME=d, AUM_ROOT=str(REPO / "ci/fixtures/data"),

@@ -18,15 +18,15 @@ use std::{
 pub const DEFAULT_PORT: u16 = 8765;
 
 const APP_FILES: &[(&str, &str, &[u8])] = &[
-    ("index.html", "text/html; charset=utf-8", include_bytes!("../../../app/index.html")),
-    ("app.js", "text/javascript; charset=utf-8", include_bytes!("../../../app/app.js")),
-    ("aum-demo.js", "text/javascript; charset=utf-8", include_bytes!("../../../app/aum-demo.js")),
-    ("aum-demo-data.js", "text/javascript; charset=utf-8", include_bytes!("../../../app/aum-demo-data.js")),
-    ("sw.js", "text/javascript; charset=utf-8", include_bytes!("../../../app/sw.js")),
-    ("manifest.webmanifest", "application/manifest+json", include_bytes!("../../../app/manifest.webmanifest")),
-    ("icon-180.png", "image/png", include_bytes!("../../../app/icon-180.png")),
-    ("icon-192.png", "image/png", include_bytes!("../../../app/icon-192.png")),
-    ("icon-512.png", "image/png", include_bytes!("../../../app/icon-512.png")),
+    ("index.html", "text/html; charset=utf-8", include_bytes!("../app/index.html")),
+    ("app.js", "text/javascript; charset=utf-8", include_bytes!("../app/app.js")),
+    ("aum-demo.js", "text/javascript; charset=utf-8", include_bytes!("../app/aum-demo.js")),
+    ("aum-demo-data.js", "text/javascript; charset=utf-8", include_bytes!("../app/aum-demo-data.js")),
+    ("sw.js", "text/javascript; charset=utf-8", include_bytes!("../app/sw.js")),
+    ("manifest.webmanifest", "application/manifest+json", include_bytes!("../app/manifest.webmanifest")),
+    ("icon-180.png", "image/png", include_bytes!("../app/icon-180.png")),
+    ("icon-192.png", "image/png", include_bytes!("../app/icon-192.png")),
+    ("icon-512.png", "image/png", include_bytes!("../app/icon-512.png")),
 ];
 
 const APP_CSP: &str = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; \

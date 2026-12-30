@@ -1,0 +1,12 @@
+aumsh: AUM line -> one visible bash line -> Enter runs it.
+
+  aumsh                 REPL: each line prints '→ <bash>'; Enter or '.' runs it, 'd' drops it, q quits
+  aumsh -n LINE         translate only: print '→ <bash>' (or the FAIL line) and exit
+  aum --sh              the same REPL
+
+Translation, first hit wins, deterministic (no model anywhere in this path):
+  aliases (the aum_alias table) -> the Unix words (git st, find NAME, du [DIR])
+  -> a lowercase word on PATH or a bash builtin: passed through as typed -> chat-shell words (LS, RG, TOP, s, ...)
+  -> aum words without a bash form: FAIL, use aum -> unknown: 'command not found' + one guess (never silent).
+Gated lines (rm, kill, mv, cp, git commit) never run on Enter: type 'confirm <bash>' exactly.
+Exit codes of -n: 0 translated · 1 not translatable · 2 usage.

@@ -2,7 +2,13 @@
 name = "aumsh"
 version.workspace = true
 edition.workspace = true
-publish = false
+description = "aumsh: a shell where AUM words become one visible bash line each."
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [[bin]]
 name = "aumsh"

@@ -143,7 +143,7 @@ fn self_test() -> i32 {
 fn validate() -> i32 {
     let mut targets = PRIMITIVES.to_vec();
     targets.sort_by_key(|p| p.key);
-    let grammar = include_str!("../../../aum/aum-data/grammar.md");
+    let grammar = include_str!("../data/grammar.md");
     let mut findings = Vec::new();
     for p in targets {
         let mut words = Vec::new();

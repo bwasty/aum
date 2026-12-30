@@ -18,7 +18,7 @@ fn main() {
             }
         },
         _ => {
-            print!("{}", include_str!("../../aul/src/aumsh-help.txt"));
+            print!("{}", include_str!("aumsh-help.txt"));
             2
         }
     };

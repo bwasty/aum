@@ -5,3 +5,9 @@ resolver = "2"
 [workspace.package]
 version = "1.5.0"
 edition = "2021"
+license = "0BSD"
+repository = "https://github.com/bwasty/aum"
+homepage = "https://bwasty.github.io/aum/"
+authors = ["Benjamin Wasty"]
+keywords = ["cli", "agents", "shell", "command-language", "llm"]
+categories = ["command-line-utilities"]

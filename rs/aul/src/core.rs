@@ -40,13 +40,13 @@ pub(crate) fn read(name: &str) -> String {
             return String::new();
         }
         match name {
-            "words.md" => include_str!("../../../aum/aum-data/words.md").into(),
-            "grammar.md" => include_str!("../../../aum/aum-data/grammar.md").into(),
-            "spec.md" => include_str!("../../../aum/aum-data/spec.md").into(),
-            "dictionary.md" => include_str!("../../../aum/aum-data/dictionary.md").into(),
-            "resolution.md" => include_str!("../../../aum/aum-data/resolution.md").into(),
-            "vocabularies.md" => include_str!("../../../aum/aum-data/vocabularies.md").into(),
-            "am.md" => include_str!("../../../aum/aum-data/am.md").into(),
+            "words.md" => include_str!("../data/words.md").into(),
+            "grammar.md" => include_str!("../data/grammar.md").into(),
+            "spec.md" => include_str!("../data/spec.md").into(),
+            "dictionary.md" => include_str!("../data/dictionary.md").into(),
+            "resolution.md" => include_str!("../data/resolution.md").into(),
+            "vocabularies.md" => include_str!("../data/vocabularies.md").into(),
+            "am.md" => include_str!("../data/am.md").into(),
             _ => String::new(),
         }
     })
@@ -583,7 +583,7 @@ fn tasks_view(s: &str, watch: bool) -> String {
     if matches!(s, "tasks starter" | "TASKS starter") {
         let t = read("TASKS.starter.md");
         let text = if t.is_empty() {
-            include_str!("../../../aum/aum-data/TASKS.starter.md").into()
+            include_str!("../data/TASKS.starter.md").into()
         } else {
             t
         };

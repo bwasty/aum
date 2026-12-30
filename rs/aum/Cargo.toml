@@ -2,7 +2,13 @@
 name = "aum"
 version.workspace = true
 edition.workspace = true
-publish = false
+description = "AUM, a terse command language for coding agents: the CLI, the terminal harness and aum serve."
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [[bin]]
 name = "aum"

@@ -26,7 +26,8 @@ The Rust build (cargo install aum aumsh aum-am) adds:
   aum --repl          the plain REPL above instead of the harness
   aum desktop         AUM Desktop, the window (macOS; aum ui there too)
   aum serve [--port N]  the phone app's server
-  aum upgrade         reinstall aum, aumsh and am with cargo (--tag vX.Y.Z | --path CHECKOUT)
+  aum upgrade         update the way it was installed: crates.io → latest release, git → latest of that branch,
+                      a checkout → that checkout (--main | --tag vX.Y.Z | --path CHECKOUT override)
 
 Stdlib only; runs on macOS python3 (3.9+) and in the container. Read-only, except the history files, local/
 (aliases) and the private home (define); pr writes only through a temporary git worktree and a draft PR.

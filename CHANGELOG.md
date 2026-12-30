@@ -5,6 +5,7 @@ Each entry: what changed, and how to try it. Newest first.
 ## Unreleased
 
 - **Release = one tag push**: pushing `vX.Y.Z` now also checks VERSION/Cargo agree and publishes the crates to crates.io (needs the `CARGO_REGISTRY_TOKEN` repo secret once; skipped without it, and skips versions already published per crate). Try: the next release.
+- **`aum upgrade` follows the install** (#67): installed from crates.io → the latest release; via `--git` → the latest commit of that branch (main if none); from a checkout → that checkout. `--main` forces latest main. Try: `aum upgrade` and read its first line.
 
 ## 1.5.1 (2026-12-30)
 

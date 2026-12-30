@@ -103,16 +103,22 @@ ln -s ~/.claude/skills/aum/aum ~/.local/bin/aum
 ln -s ~/.claude/skills/aum/aumsh ~/.local/bin/aumsh   # the shell, optional
 ```
 
-### From source (latest)
+### From crates.io
 
 Native Rust binaries (requires [Rust](https://www.rust-lang.org)): the CLI and harness `aum`, the shell `aumsh`, the dense mode `am`, and `aum serve` for the phone app.
 
 ```sh
-cargo install --locked --git https://github.com/bwasty/aum.git --tag v1.5.0 aum aumsh aum-am   # this release
-cargo install --locked --git https://github.com/bwasty/aum.git aum aumsh aum-am                # latest main
+cargo install aum aumsh aum-am
 ```
 
-From crates.io (once published): `cargo install aum aumsh aum-am`. Maintainers: the crates embed copies of `aum/aum-data/`, `app/` and the aumsh help; after editing those, run `python3 -I ci/sync_rust_assets.py --write` (CI checks it). Publish with `cd rs && cargo publish --workspace`.
+### From source (latest main)
+
+```sh
+cargo install --locked --git https://github.com/bwasty/aum.git aum aumsh aum-am                # latest main
+cargo install --locked --git https://github.com/bwasty/aum.git --tag v1.5.0 aum aumsh aum-am   # a tagged release
+```
+
+Maintainers: the crates embed copies of `aum/aum-data/`, `app/` and the aumsh help; after editing those, run `python3 -I ci/sync_rust_assets.py --write` (CI checks it). Publish with `cd rs && cargo publish --workspace`.
 
 Update later with `aum upgrade` (latest main), `aum upgrade --tag v1.5.0`, or `aum upgrade --path ~/code/bwasty/aum` from a local checkout.
 

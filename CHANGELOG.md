@@ -2,6 +2,10 @@
 
 Each entry: what changed, and how to try it. Newest first.
 
+## Unreleased
+
+- **Release = one tag push**: pushing `vX.Y.Z` now also checks VERSION/Cargo agree and publishes the crates to crates.io (needs the `CARGO_REGISTRY_TOKEN` repo secret once; skipped without it, and skips versions already published per crate). Try: the next release.
+
 ## 1.5.1 (2026-12-30)
 
 Everything below up to v1.5.0 ships as 1.5.1 on crates.io and as the `v1.5.1` tag. Why a patch number: crates.io 1.5.0 (30.12. 17:00) was built from main after the v1.5.0 tag, so the two 1.5.0s differed; 1.5.1 also carries #65 (`--help`, claw folder). Licence from 1.5.1: FSL-1.1-MIT (crates.io 1.5.0 already was).

@@ -118,7 +118,7 @@ cargo install --locked --git https://github.com/bwasty/aum.git aum aumsh aum-am 
 cargo install --locked --git https://github.com/bwasty/aum.git --tag v1.5.1 aum aumsh aum-am   # a tagged release
 ```
 
-Maintainers: the crates embed copies of `aum/aum-data/`, `app/` and the aumsh help; after editing those, run `python3 -I ci/sync_rust_assets.py --write` (CI checks it). Publish with `cd rs && cargo publish --workspace`.
+Maintainers: the crates embed copies of `aum/aum-data/`, `app/` and the aumsh help; after editing those, run `python3 -I ci/sync_rust_assets.py --write` (CI checks it). Release: bump `VERSION` on main (a PR), then push the tag (`git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`). The release workflow checks that the versions agree, builds the skill zip and GitHub release, and publishes the crates when the repo secret `CARGO_REGISTRY_TOKEN` is set (else by hand: `cd rs && cargo publish --workspace`).
 
 Update later with `aum upgrade` (latest main), `aum upgrade --tag v1.5.1`, or `aum upgrade --path ~/code/bwasty/aum` from a local checkout.
 

@@ -156,8 +156,9 @@ offers both backends in the Agent pane. AUM launches Grok with
 
 Enter an AUM command or a coding prompt in the terminal. The selected CLI
 streams replies and handles its own permissions. Enter `y` or `.` for a
-one-time approval, or `n` to decline. Use Ctrl-C to interrupt, F2 to fold or
-unfold tool calls, and `q` then Enter to quit. Enter `clear` to clear the
+one-time approval, or `n` to decline. Use Ctrl-C to interrupt, Ctrl-O to show or hide
+tool output (F2 also works), Shift+↑/↓ or the mouse wheel to scroll (also `C-v` / `M-v`, PgUp/PgDn),
+and `q` then Enter to quit. Resize the tasks pane by dragging its border, with `C-x {` / `C-x }`, or `;split 40`. Enter `clear` to clear the
 conversation pane while keeping the agent session and transcript.
 
 Session transcripts land in

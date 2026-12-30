@@ -4,6 +4,7 @@ Each entry: what changed, and how to try it. Newest first.
 
 ## Unreleased
 
+- **Colour in the harness** (#68): `you` cyan, the agent green, `aum` magenta, errors red, tool output and frames dim, approvals yellow; only the terminal's 16 colours, so your theme decides the shades. `NO_COLOR` or `AUM_COLOR=0` turns it off. Try: `aum` in a folder, then `;s` and a sentence.
 - **`aum upgrade` follows the install** (#67): installed from crates.io → the latest release; via `--git` → the latest commit of that branch (main if none); from a checkout → that checkout. `--main` forces latest main. Try: `aum upgrade` and read its first line.
 
 ## 1.5.1 (2026-12-30)

@@ -5,8 +5,8 @@ use crossterm::event::{
 };
 use crossterm::execute;
 use ratatui::layout::{Constraint, Direction, Layout};
-use ratatui::style::{Color, Style};
-use ratatui::text::Text;
+use ratatui::style::{Color, Modifier, Style};
+use ratatui::text::{Line, Span, Text};
 use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
 use std::io::{self, IsTerminal};
 use std::time::Duration;
@@ -75,29 +75,42 @@ fn draw(frame: &mut ratatui::Frame, session: &Session, input: &str, scroll: u16,
         .direction(Direction::Horizontal)
         .constraints([Constraint::Percentage(100 - split), Constraint::Percentage(split)])
         .split(outer[0]);
-    let mut conversation = String::new();
+    let theme = Theme::from_env();
+    let mut lines: Vec<Line> = Vec::new();
     for entry in session.visible_entries() {
         let text = if entry.collapsed {
-            entry.text.lines().next().unwrap_or_default()
+            entry.text.lines().next().unwrap_or_default().to_string()
         } else {
-            &entry.text
+            display(&entry.text)
         };
         let marker = if entry.collapsed { " [+]" } else { "" };
-        conversation.push_str(&format!("{}{marker}  {}\n\n", entry.label, display(text)));
+        let body = theme.body(entry.label, &text);
+        for (i, line) in text.split('\n').enumerate() {
+            if i == 0 {
+                lines.push(Line::from(vec![
+                    Span::styled(format!("{}{marker}", entry.label), theme.label(entry.label, session.agent())),
+                    Span::raw("  "),
+                    Span::styled(line.to_string(), body),
+                ]));
+            } else {
+                lines.push(Line::from(Span::styled(line.to_string(), body)));
+            }
+        }
+        lines.push(Line::default());
     }
+    let approving = session.approval().is_some();
     let input_title = if let Some((_, details)) = session.approval() {
-        conversation.push_str(&format!(
-            "{} approval\n{}\n",
-            session.agent(),
-            display(&details)
-        ));
+        lines.push(Line::from(Span::styled(format!("{} approval", session.agent()), theme.approval())));
+        for line in display(&details).split('\n') {
+            lines.push(Line::from(line.to_string()));
+        }
         "Approval · y / n / ."
     } else if session.active {
         "Running · Ctrl-C interrupts"
     } else {
         "Prompt · Enter sends"
     };
-    let conversation = Paragraph::new(Text::raw(conversation)).wrap(Wrap { trim: false });
+    let conversation = Paragraph::new(Text::from(lines)).wrap(Wrap { trim: false });
     let content_width = panes[0].width.saturating_sub(2);
     let max_scroll = conversation
         .line_count(content_width)
@@ -108,16 +121,16 @@ fn draw(frame: &mut ratatui::Frame, session: &Session, input: &str, scroll: u16,
     frame.render_widget(
         conversation
             .scroll((offset, 0))
-            .block(Block::default().title("Conversation").borders(Borders::ALL)),
+            .block(theme.block("Conversation")),
         panes[0],
     );
     frame.render_widget(
         Paragraph::new(display(&session.tasks))
             .wrap(Wrap { trim: false })
-            .block(Block::default().title("Tasks").borders(Borders::ALL)),
+            .block(theme.block("Tasks")),
         panes[1],
     );
-    let prompt = Block::default().title(input_title).borders(Borders::ALL);
+    let prompt = theme.prompt(input_title, approving, session.active);
     let input_area = prompt.inner(outer[1]);
     frame.render_widget(prompt, outer[1]);
     if !input_area.is_empty() {
@@ -144,9 +157,79 @@ fn draw(frame: &mut ratatui::Frame, session: &Session, input: &str, scroll: u16,
             session.agent(),
             display(&session.model)
         ))
-        .style(Style::default().fg(Color::Cyan)),
+        .style(theme.status()),
         outer[2],
     );
+}
+
+/// The harness colours: the terminal's 16 ANSI colours only, so the user's theme decides the shades
+/// (his 2026-12-30, Q1 = 1). NO_COLOR (any value) or AUM_COLOR=0 turns them off.
+struct Theme {
+    on: bool,
+}
+
+impl Theme {
+    fn from_env() -> Self {
+        let off = std::env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty())
+            || std::env::var("AUM_COLOR").is_ok_and(|v| v == "0");
+        Self { on: !off }
+    }
+
+    fn style(&self, style: Style) -> Style {
+        if self.on { style } else { Style::default() }
+    }
+
+    fn label(&self, label: &str, agent: &str) -> Style {
+        let bold = Style::default().add_modifier(Modifier::BOLD);
+        self.style(match label {
+            "you" => bold.fg(Color::Cyan),
+            "aum" => bold.fg(Color::Magenta),
+            "approval" => bold.fg(Color::Yellow),
+            "tool" => Style::default().fg(Color::DarkGray),
+            l if l == agent || matches!(l, "codex" | "grok" | "claw") => bold.fg(Color::Green),
+            _ => bold,
+        })
+    }
+
+    fn body(&self, label: &str, text: &str) -> Style {
+        let head = text.trim_start();
+        if head.starts_with("FAIL") || head.contains("Internal error") || head.starts_with("Could not start") {
+            self.style(Style::default().fg(Color::Red))
+        } else if label == "tool" {
+            self.style(Style::default().fg(Color::DarkGray))
+        } else {
+            Style::default()
+        }
+    }
+
+    fn approval(&self) -> Style {
+        self.style(Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD))
+    }
+
+    fn block<'a>(&self, title: &'a str) -> Block<'a> {
+        Block::default()
+            .title(Span::styled(title, self.style(Style::default().fg(Color::Reset).add_modifier(Modifier::BOLD))))
+            .borders(Borders::ALL)
+            .border_style(self.style(Style::default().fg(Color::DarkGray)))
+    }
+
+    fn prompt<'a>(&self, title: &'a str, approving: bool, running: bool) -> Block<'a> {
+        let (border, title_style) = if approving {
+            (Style::default().fg(Color::Yellow), Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD))
+        } else if running {
+            (Style::default().fg(Color::DarkGray), Style::default().fg(Color::Yellow))
+        } else {
+            (Style::default().fg(Color::DarkGray), Style::default().fg(Color::Reset).add_modifier(Modifier::BOLD))
+        };
+        Block::default()
+            .title(Span::styled(title, self.style(title_style)))
+            .borders(Borders::ALL)
+            .border_style(self.style(border))
+    }
+
+    fn status(&self) -> Style {
+        self.style(Style::default().fg(Color::Cyan))
+    }
 }
 
 pub fn run(agent: Option<&str>) -> io::Result<()> {

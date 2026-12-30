@@ -6,6 +6,8 @@ Each entry: what changed, and how to try it. Newest first.
 
 Update first: `aum upgrade` (or, once, `cargo install --locked --force --git https://github.com/bwasty/aum.git aum aumsh aum-am`).
 
+- **Modifier bar** (#59): `. ; ? ! :` next to the AUM Desktop input (hideable): `.` approves the pending tool call once, `;` runs AUM locally, `?` previews what would be sent, `!` at the start asks the agent to use its shell, `!` at the end is an explicit go, `:` marks follow TASKS #108. Try: type a request, click `?`.
+- **Landing page** (#61): harness backends (Codex, Grok Build, OpenClaw), `;` = local, `aum upgrade`, AUM Desktop as it is now. Try: bwasty.github.io/aum.
 - **One-conversation desktop** (#58): `aum ui` has one input (sentences to the agent, `;` lines local), a Sessions sidebar (past conversations, read-only), Auto/Ask approval mode per agent, Approve (`.`) / Decline (Esc), Trace/Evals/MCP under Tools, Board on the right. Try: rebuild the desktop, run `aum ui`, open a past session from the sidebar.
 - **AUM Desktop**: the macOS window and binary are now named AUM Desktop and `aum-desktop`. Try: rebuild from [desk/](desk/README.md), then run `aum desktop` or `aum ui`. The old `aum-desk` binary still works for this release.
 - **Only `;` runs locally in the harness** (#56): everything you type goes to the agent (including `.`, `confirm`, `push it`); `;s`, `;n`, `;def x` run in aum without a model; `clear`, `q`, `;split` stay. Try: answer an agent question with `confirm`.

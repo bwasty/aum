@@ -337,6 +337,14 @@ impl Session {
             }
             return Ok(());
         }
+        // A whole-message approval mark answers the agent's last proposal (AUM: "approve the item
+        // just before"), so once the conversation has an agent turn it goes to the agent, not to aum.
+        if is_approval_mark(&line) && self.thread.is_some() && !self.active {
+            if let Err(error) = self.submit_prompt(line) {
+                self.add("aum", &format!("Could not reach {}: {error}", self.agent()));
+            }
+            return Ok(());
+        }
         if let Some(output) = crate::core::dispatch_local(&line) {
             self.transcript
                 .record("aum", json!({"command": line, "output": output}))?;
@@ -649,6 +657,26 @@ impl Session {
                 text,
                 collapsed: label == "tool",
             });
+        }
+    }
+}
+
+/// `.` `..` `...` and `::` (fourth level) as the whole message.
+fn is_approval_mark(line: &str) -> bool {
+    matches!(line.trim(), "." | ".." | "..." | "::")
+}
+
+#[cfg(test)]
+mod mark_tests {
+    use super::is_approval_mark;
+
+    #[test]
+    fn marks() {
+        for m in [".", "..", "...", "::", " . "] {
+            assert!(is_approval_mark(m), "{m}");
+        }
+        for m in ["s", ". s", "....", ":", "d"] {
+            assert!(!is_approval_mark(m), "{m}");
         }
     }
 }

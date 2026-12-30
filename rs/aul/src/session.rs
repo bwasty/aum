@@ -87,6 +87,17 @@ impl Agent {
         }
     }
 
+    /// The folder sent in ACP session/new. OpenClaw checks it on the Gateway host, which may be a
+    /// container that cannot see this machine's paths: AUM_CLAW_CWD overrides it for claw.
+    fn acp_cwd(self, local: &std::path::Path) -> String {
+        if self == Self::Claw {
+            if let Some(dir) = std::env::var("AUM_CLAW_CWD").ok().filter(|v| !v.is_empty()) {
+                return dir;
+            }
+        }
+        local.display().to_string()
+    }
+
     /// Codex speaks its app-server protocol; Grok Build and OpenClaw speak ACP.
     fn is_acp(self) -> bool {
         matches!(self, Self::Grok | Self::Claw)
@@ -96,14 +107,14 @@ impl Agent {
         match self {
             Self::Codex => StdioBackend::spawn(Command::new("codex").arg("app-server"), "Codex"),
             Self::Grok => StdioBackend::spawn(
-                Command::new("grok")
+                Command::new(std::env::var("AUM_GROK_BIN").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| "grok".into()))
                     .args(["--no-auto-update", "agent", "stdio"])
                     .env_remove("XAI_API_KEY"),
                 "Grok",
             )
             .map_err(|error| {
                 if error.kind() == io::ErrorKind::NotFound {
-                    io::Error::new(error.kind(), "Grok Build CLI (grok) was not found on PATH")
+                    io::Error::new(error.kind(), "Grok Build CLI (grok) was not found on PATH; set AUM_GROK_BIN to its full path")
                 } else {
                     error
                 }
@@ -111,7 +122,9 @@ impl Agent {
             // A fresh Gateway session per run by default (Alethe: same agent, workspace and memory, not
             // the main chat). AUM_CLAW_SESSION=agent:main:main attaches to an existing session key.
             Self::Claw => {
-                let mut command = Command::new("openclaw");
+                let mut command = Command::new(
+                    std::env::var("AUM_CLAW_BIN").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| "openclaw".into()),
+                );
                 command.arg("acp");
                 if let Some(key) = std::env::var("AUM_CLAW_SESSION").ok().filter(|v| !v.is_empty()) {
                     command.args(["--session", &key]);

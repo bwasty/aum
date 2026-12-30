@@ -40,7 +40,7 @@ impl Session {
             "thread",
             "session/new",
             json!({
-                "cwd": self.cwd,
+                "cwd": self.agent.acp_cwd(&self.cwd),
                 "mcpServers": [],
             }),
         ))
@@ -140,8 +140,19 @@ impl Session {
 
         let id = message["id"].as_str().unwrap_or_default();
         if let Some(error) = message.get("error") {
-            let description = error["message"].as_str().unwrap_or("ACP protocol error");
-            self.add(self.agent.name(), description);
+            let mut description = error["message"]
+                .as_str()
+                .unwrap_or("ACP protocol error")
+                .to_string();
+            if let Some(details) = error["data"]["details"].as_str() {
+                description = format!("{description}: {details}");
+            }
+            if description.contains("cwd is unavailable") {
+                description.push_str(
+                    "\nThe Gateway cannot see this folder (e.g. it runs in Docker). Set AUM_CLAW_CWD to a path on the Gateway host, e.g. /home/node/.openclaw/workspace.",
+                );
+            }
+            self.add(self.agent.name(), &description);
             if id == "auth" || error["code"] == -32000 {
                 self.add("aum", "Check your Grok Build sign-in with grok login.");
             }
@@ -157,7 +168,10 @@ impl Session {
         match id {
             "init" if result["protocolVersion"] != 1 => {
                 let name = self.agent.name();
-                self.add(name, "Unsupported ACP protocol version. AUM supports ACP v1.");
+                self.add(
+                    name,
+                    "Unsupported ACP protocol version. AUM supports ACP v1.",
+                );
                 self.acp_setup_failed()?;
             }
             "init" => {
@@ -185,7 +199,10 @@ impl Session {
                 if self.thread.is_some() {
                     self.start_turn()?;
                 } else {
-                    self.add(self.agent.name(), "The agent did not return an ACP session ID.");
+                    self.add(
+                        self.agent.name(),
+                        "The agent did not return an ACP session ID.",
+                    );
                     self.acp_setup_failed()?;
                 }
             }
@@ -194,7 +211,10 @@ impl Session {
                     Some("end_turn") => {}
                     Some("cancelled") => self.add("aum", "Interrupted."),
                     Some(reason) => self.add(self.agent.name(), &format!("Turn stopped: {reason}")),
-                    None => self.add(self.agent.name(), "The agent did not return an ACP stop reason."),
+                    None => self.add(
+                        self.agent.name(),
+                        "The agent did not return an ACP stop reason.",
+                    ),
                 }
                 self.finish_turn();
             }

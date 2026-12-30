@@ -317,4 +317,4 @@ there on the first run.
 
 ## License
 
-[0BSD](LICENSE): use, change and share it for anything, no attribution needed.
+[FSL-1.1-MIT](LICENSE.md) (Functional Source License): free to use, change and share for anything except a competing commercial product; each version becomes MIT two years after its release. Versions up to v1.5.0 were released under 0BSD.

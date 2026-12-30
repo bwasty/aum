@@ -7,7 +7,7 @@ AUM (ASCII Ursprache) is a terse command language for talking to coding agents: 
 This folder is one drop-in Agent Skill (works in Codex and Claude Code):
 
 - `SKILL.md`: the skill
-- `LICENSE`: 0BSD
+- `LICENSE.md`: FSL-1.1-MIT
 - `aum.py` with `chatsh.py`, `aum_define.py`, `aum_unix.py`, `aum_alias.py`, `aum_ws.py` (workspaces, cd/pwd),
   `aum_tasks.py` (TASKS.md in four formats): the aum CLI, Python 3.9+, stdlib only
 - `aum` / `aum.cmd`: launchers (POSIX shell / Windows)
@@ -99,4 +99,4 @@ host:port, and any other browser Origin is refused. `tailscale serve --https=844
 
 ## License
 
-0BSD: use, change and share it for anything, no attribution needed. See `LICENSE`.
+FSL-1.1-MIT: free to use, change and share for anything except a competing commercial product; each version becomes MIT two years after its release. See `LICENSE.md`.

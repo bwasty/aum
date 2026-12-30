@@ -6,6 +6,7 @@ Each entry: what changed, and how to try it. Newest first.
 
 Update first: `aum upgrade` (or, once, `cargo install --locked --force --git https://github.com/bwasty/aum.git aum aumsh aum-am`).
 
+- **Licence: FSL-1.1-MIT** (#62): from this version on, AUM is under the Functional Source License: free to use, change and share for anything except a competing commercial product; each version becomes MIT two years after its release. Versions up to v1.5.0 stay 0BSD. Try: read LICENSE.md.
 - **Modifier bar** (#59): `. ; ? ! :` next to the AUM Desktop input (hideable): `.` approves the pending tool call once, `;` runs AUM locally, `?` previews what would be sent, `!` at the start asks the agent to use its shell, `!` at the end is an explicit go, `:` marks follow TASKS #108. Try: type a request, click `?`.
 - **Landing page** (#61): harness backends (Codex, Grok Build, OpenClaw), `;` = local, `aum upgrade`, AUM Desktop as it is now. Try: bwasty.github.io/aum.
 - **One-conversation desktop** (#58): `aum ui` has one input (sentences to the agent, `;` lines local), a Sessions sidebar (past conversations, read-only), Auto/Ask approval mode per agent, Approve (`.`) / Decline (Esc), Trace/Evals/MCP under Tools, Board on the right. Try: rebuild the desktop, run `aum ui`, open a past session from the sidebar.

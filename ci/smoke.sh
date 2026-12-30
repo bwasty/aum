@@ -8,7 +8,7 @@ ok() { echo "ok   $1"; }
 bad() { echo "FAIL $1"; fail=1; }
 
 [ -f "$root/aum/SKILL.md" ] && [ -f "$root/aum/aum.py" ] && ok "aum/ folder" || bad "aum/ folder missing"
-[ -f "$root/LICENSE" ] && cmp -s "$root/LICENSE" "$root/aum/LICENSE" && ok "LICENSE" || bad "LICENSE missing or not the same as aum/LICENSE"
+[ -f "$root/LICENSE.md" ] && cmp -s "$root/LICENSE.md" "$root/aum/LICENSE.md" && ok "LICENSE.md" || bad "LICENSE.md missing or not the same as aum/LICENSE.md"
 case "$(tr -d ' \n' < "$root/VERSION" 2>/dev/null)" in [0-9]*.[0-9]*.[0-9]*) ok "VERSION" ;; *) bad "VERSION" ;; esac
 PYTHONPYCACHEPREFIX=$(mktemp -d) python3 -m py_compile "$root"/aum/*.py && ok "py_compile" || bad "py_compile"
 

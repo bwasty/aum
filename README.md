@@ -114,6 +114,8 @@ cargo install --locked --git https://github.com/bwasty/aum.git aum aumsh aum-am 
 
 From crates.io (once published): `cargo install aum aumsh aum-am`. Maintainers: the crates embed copies of `aum/aum-data/`, `app/` and the aumsh help; after editing those, run `python3 -I ci/sync_rust_assets.py --write` (CI checks it). Publish with `cd rs && cargo publish --workspace`.
 
+If you also linked the Python launcher (`~/.local/bin/aum` from the skill install), remove or rename it: it comes first on PATH and shadows the Rust `aum`.
+
 `aum ui` (macOS) also needs the desk window, built from `desk/` (`npm install && npm run tauri build`) and placed next to `aum` or on PATH.
 
 The Cargo package `aum-am` installs the binary `am`; the other two packages and

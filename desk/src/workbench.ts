@@ -107,7 +107,10 @@ export function initWorkbench(): () => void {
   const buttons = [...document.querySelectorAll<HTMLButtonElement>('#workbench-nav button')];
   const traceMessage = el('trace-message');
   const traceExport = el<HTMLButtonElement>('trace-export');
-  let activePane = 'harness-pane';
+  const toolsToggle = el<HTMLButtonElement>('toggle-tools');
+  const toolsPane = el('tools-pane');
+  const conversation = el('harness-pane');
+  let activePane = 'trace-pane';
   let traceBusy = false;
 
   async function refreshTrace(): Promise<void> {
@@ -124,6 +127,13 @@ export function initWorkbench(): () => void {
       traceBusy = false;
     }
   }
+
+  toolsToggle.addEventListener('click', () => {
+    toolsPane.hidden = !toolsPane.hidden;
+    conversation.hidden = !toolsPane.hidden;
+    toolsToggle.setAttribute('aria-pressed', String(!toolsPane.hidden));
+    if (!toolsPane.hidden && activePane === 'trace-pane') void refreshTrace();
+  });
 
   el('trace-refresh').addEventListener('click', () => void refreshTrace());
   traceExport.addEventListener('click', async () => {
@@ -223,6 +233,6 @@ export function initWorkbench(): () => void {
   }
 
   return () => {
-    if (activePane === 'trace-pane') void refreshTrace();
+    if (!toolsPane.hidden && activePane === 'trace-pane') void refreshTrace();
   };
 }

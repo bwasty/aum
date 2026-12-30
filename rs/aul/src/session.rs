@@ -1,4 +1,5 @@
 mod acp;
+pub mod history;
 
 use crate::session_backend::{request, Backend, Event, StdioBackend};
 use serde_json::{json, Value};
@@ -22,13 +23,17 @@ struct Transcript {
 }
 
 impl Transcript {
-    fn open() -> io::Result<Self> {
+    fn directory() -> io::Result<PathBuf> {
         let state = std::env::var_os("XDG_STATE_HOME")
             .filter(|value| !value.is_empty())
             .map(PathBuf::from)
             .or_else(|| std::env::home_dir().map(|home| home.join(".local/state")))
             .ok_or_else(|| io::Error::other("Set XDG_STATE_HOME to store AUM sessions"))?;
-        let directory = state.join("aum/sessions");
+        Ok(state.join("aum/sessions"))
+    }
+
+    fn open() -> io::Result<Self> {
+        let directory = Self::directory()?;
         fs::create_dir_all(&directory)?;
         let date = Command::new("date").arg("+%F").output()?;
         if !date.status.success() {
@@ -68,6 +73,13 @@ pub struct Entry {
     id: Option<String>,
     pub text: String,
     pub collapsed: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ApprovalMode {
+    Auto,
+    Ask,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -144,6 +156,7 @@ impl Agent {
 pub struct Session {
     pub cwd: PathBuf,
     agent: Agent,
+    pub approval_mode: Option<ApprovalMode>,
     acp_message_entry: Option<usize>,
     backend: Option<Box<dyn Backend>>,
     transcript: Transcript,
@@ -169,6 +182,13 @@ impl Session {
     }
 
     pub fn open(agent: Option<&str>) -> io::Result<Self> {
+        Self::open_with_mode(agent, None)
+    }
+
+    pub fn open_with_mode(
+        agent: Option<&str>,
+        approval_mode: Option<ApprovalMode>,
+    ) -> io::Result<Self> {
         let agent = agent
             .filter(|name| !name.is_empty())
             .map(str::to_owned)
@@ -190,6 +210,11 @@ impl Session {
         let mut session = Self {
             cwd,
             agent,
+            approval_mode: if agent == Agent::Claw {
+                None
+            } else {
+                approval_mode
+            },
             acp_message_entry: None,
             backend: None,
             transcript,
@@ -211,6 +236,14 @@ impl Session {
 
     pub fn agent(&self) -> &'static str {
         self.agent.name()
+    }
+
+    pub fn id(&self) -> &str {
+        self.transcript
+            .path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("generated session filename")
     }
 
     pub fn poll(&mut self) -> io::Result<bool> {
@@ -339,33 +372,38 @@ impl Session {
         }
         // In the harness only `;` lines run in aum (no model): `;s`, `;n`, `;def x`. Everything else is
         // for the agent, including words aum also knows (`confirm`, `push it`), so replies always reach it.
-        let local = line.trim_start().starts_with(';');
-        if !local {
-            if self.active {
-                self.add("aum", "A turn is running. Ctrl-C interrupts it.");
-            } else if let Err(error) = self.submit_prompt(line) {
-                if self.active {
-                    return Err(error);
-                }
-                self.add("aum", &format!("Could not start {}: {error}", self.agent()));
-            }
-            return Ok(());
+        let text = line.trim_start();
+        if text.starts_with(';') {
+            return self.run_local(text);
         }
-        if let Some(output) = crate::core::dispatch_local(&line) {
-            self.transcript
-                .record("aum", json!({"command": line, "output": output}))?;
-            self.add("aum", &output);
-            self.refresh_tasks();
-        } else if self.active {
+        if self.active {
             self.add("aum", "A turn is running. Ctrl-C interrupts it.");
-        } else {
-            if let Err(error) = self.submit_prompt(line) {
-                if self.active {
-                    return Err(error);
-                }
-                self.add("aum", &format!("Could not start {}: {error}", self.agent()));
+        } else if let Err(error) = self.submit_prompt(line) {
+            if self.active {
+                return Err(error);
             }
+            self.add("aum", &format!("Could not start {}: {error}", self.agent()));
         }
+        Ok(())
+    }
+
+    pub fn submit_local(&mut self, line: &str) -> io::Result<()> {
+        if !line.starts_with(';') {
+            return Err(io::Error::other("Local AUM input must start with ;"));
+        }
+        self.add("you", line);
+        self.run_local(line)
+    }
+
+    fn run_local(&mut self, line: &str) -> io::Result<()> {
+        // Accept the spelled-out definition lookup alongside the dense form ;?word.
+        let command = line.strip_prefix(";def ").map_or(line, |_| &line[1..]);
+        let output = crate::core::dispatch_local(command)
+            .unwrap_or_else(|| "PARTIAL · aum · no local result".into());
+        self.transcript
+            .record("aum", json!({"command": line, "output": output}))?;
+        self.add("aum", &output);
+        self.refresh_tasks();
         Ok(())
     }
 
@@ -610,7 +648,15 @@ impl Session {
             match message["id"].as_str() {
                 Some("init") => {
                     self.send(json!({"method": "initialized"}))?;
-                    let params = json!({"cwd": self.cwd, "ephemeral": true});
+                    let mut params = json!({"cwd": self.cwd, "ephemeral": true});
+                    if let Some(mode) = self.approval_mode {
+                        let (policy, sandbox) = match mode {
+                            ApprovalMode::Auto => ("on-request", "workspace-write"),
+                            ApprovalMode::Ask => ("untrusted", "read-only"),
+                        };
+                        params["approvalPolicy"] = json!(policy);
+                        params["sandbox"] = json!(sandbox);
+                    }
                     self.send(request("thread", "thread/start", params))?;
                 }
                 Some("thread") => {
@@ -666,4 +712,3 @@ impl Session {
         }
     }
 }
-

@@ -1,5 +1,5 @@
 //! ACP v1 handling shared by the terminal and Workbench.
-use super::{io, json, Entry, Session, Value};
+use super::{io, json, ApprovalMode, Entry, Session, Value};
 
 fn request(id: &str, method: &str, params: Value) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})
@@ -20,6 +20,19 @@ fn permission_outcome(params: &Value, kind: &str) -> Option<Value> {
         .iter()
         .find(|option| option["kind"] == kind && option["optionId"].is_string())?;
     Some(json!({"outcome": "selected", "optionId": option["optionId"]}))
+}
+
+fn approval_mode_id(modes: &Value, mode: ApprovalMode) -> Option<&str> {
+    let advertised = modes["availableModes"].as_array()?;
+    let ids: &[&str] = match mode {
+        ApprovalMode::Auto => &["auto", "default"],
+        ApprovalMode::Ask => &["ask"],
+    };
+    ids.iter().find_map(|id| {
+        advertised
+            .iter()
+            .find_map(|mode| mode["id"].as_str().filter(|advertised| advertised == id))
+    })
 }
 
 impl Session {
@@ -157,7 +170,7 @@ impl Session {
                 self.add("aum", "Check your Grok Build sign-in with grok login.");
             }
             match id {
-                "init" | "auth" | "thread" => self.acp_setup_failed()?,
+                "init" | "auth" | "thread" | "mode" => self.acp_setup_failed()?,
                 "turn" => self.finish_turn(),
                 _ => {}
             }
@@ -196,16 +209,31 @@ impl Session {
                     .as_str()
                     .filter(|id| !id.is_empty())
                     .map(str::to_owned);
-                if self.thread.is_some() {
-                    self.start_turn()?;
-                } else {
+                if self.thread.is_none() {
                     self.add(
                         self.agent.name(),
                         "The agent did not return an ACP session ID.",
                     );
                     self.acp_setup_failed()?;
+                } else if let Some(mode) = self.approval_mode {
+                    if let Some(mode_id) = approval_mode_id(&result["modes"], mode) {
+                        self.send(request(
+                            "mode",
+                            "session/set_mode",
+                            json!({"sessionId": self.thread, "modeId": mode_id}),
+                        ))?;
+                    } else {
+                        self.add(
+                            self.agent.name(),
+                            "The agent did not advertise the selected approval mode.",
+                        );
+                        self.acp_setup_failed()?;
+                    }
+                } else {
+                    self.start_turn()?;
                 }
             }
+            "mode" => self.start_turn()?,
             "turn" => {
                 match result["stopReason"].as_str() {
                     Some("end_turn") => {}

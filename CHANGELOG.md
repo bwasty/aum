@@ -4,6 +4,7 @@ Each entry: what changed, and how to try it. Newest first.
 
 ## Unreleased
 
+- **Codex-style conversation** (#71): your messages sit in a shaded band with `›`, the agent's start with `•`, local `;` output with `;`, tool output with `▸`; no more `you` / `claw` labels. Try: `aum`, type a sentence.
 - **`aum --repl` removed** (#70): in a terminal, plain `aum` is the harness; `;` lines give the AUM words, and `aumsh` / `am` keep their own REPLs. Also: the Homebrew formula template and its renderer (`packaging/homebrew/`, `ci/render_formula.py`) for the release flow. Try: `aum --help`.
 - **Colour in the harness** (#69): `you` cyan, the agent green, `aum` magenta, errors red, tool output and frames dim, approvals yellow; only the terminal's 16 colours, so your theme decides the shades. `NO_COLOR` or `AUM_COLOR=0` turns it off. Try: `aum` in a folder, then `;s` and a sentence.
 - **Release = one tag push** (#68): pushing `vX.Y.Z` now also checks VERSION/Cargo agree and publishes the crates to crates.io (needs the `CARGO_REGISTRY_TOKEN` repo secret once; skipped without it, and skips versions already published per crate). Try: the next release.

@@ -76,24 +76,39 @@ fn draw(frame: &mut ratatui::Frame, session: &Session, input: &str, scroll: u16,
         .constraints([Constraint::Percentage(100 - split), Constraint::Percentage(split)])
         .split(outer[0]);
     let theme = Theme::from_env();
+    let width = usize::from(panes[0].width.saturating_sub(2)).max(4);
     let mut lines: Vec<Line> = Vec::new();
     for entry in session.visible_entries() {
         let text = if entry.collapsed {
-            entry.text.lines().next().unwrap_or_default().to_string()
+            format!("{} [+]", entry.text.lines().next().unwrap_or_default())
         } else {
             display(&entry.text)
         };
-        let marker = if entry.collapsed { " [+]" } else { "" };
         let body = theme.body(entry.label, &text);
-        for (i, line) in text.split('\n').enumerate() {
-            if i == 0 {
+        if entry.label == "you" {
+            // Codex-style: your message is a shaded band across the pane, no label.
+            let band = theme.band();
+            lines.push(Line::from(Span::styled(" ".repeat(width), band)));
+            for (i, row) in wrap(&text, width - 2).into_iter().enumerate() {
+                let lead = if i == 0 { "› " } else { "  " };
+                let pad = width.saturating_sub(2 + row.width());
                 lines.push(Line::from(vec![
-                    Span::styled(format!("{}{marker}", entry.label), theme.label(entry.label, session.agent())),
-                    Span::raw("  "),
-                    Span::styled(line.to_string(), body),
+                    Span::styled(lead, band.patch(theme.dim())),
+                    Span::styled(format!("{row}{}", " ".repeat(pad)), band),
                 ]));
-            } else {
-                lines.push(Line::from(Span::styled(line.to_string(), body)));
+            }
+            lines.push(Line::from(Span::styled(" ".repeat(width), band)));
+        } else {
+            let (lead, lead_style) = match entry.label {
+                "tool" => ("  ▸ ", theme.dim()),
+                "aum" => ("; ", theme.local()),
+                "approval" => ("✓ ", theme.approval()),
+                _ => ("• ", Style::default()),
+            };
+            let indent = " ".repeat(lead.width());
+            for (i, row) in wrap(&text, width.saturating_sub(lead.width())).into_iter().enumerate() {
+                let head = if i == 0 { Span::styled(lead, lead_style) } else { Span::raw(indent.clone()) };
+                lines.push(Line::from(vec![head, Span::styled(row, body)]));
             }
         }
         lines.push(Line::default());
@@ -101,8 +116,8 @@ fn draw(frame: &mut ratatui::Frame, session: &Session, input: &str, scroll: u16,
     let approving = session.approval().is_some();
     let input_title = if let Some((_, details)) = session.approval() {
         lines.push(Line::from(Span::styled(format!("{} approval", session.agent()), theme.approval())));
-        for line in display(&details).split('\n') {
-            lines.push(Line::from(line.to_string()));
+        for row in wrap(&display(&details), width) {
+            lines.push(Line::from(row));
         }
         "Approval · y / n / ."
     } else if session.active {
@@ -110,7 +125,8 @@ fn draw(frame: &mut ratatui::Frame, session: &Session, input: &str, scroll: u16,
     } else {
         "Prompt · Enter sends"
     };
-    let conversation = Paragraph::new(Text::from(lines)).wrap(Wrap { trim: false });
+    // Rows are wrapped above (so the bands fill exactly one pane width); no second wrap here.
+    let conversation = Paragraph::new(Text::from(lines));
     let content_width = panes[0].width.saturating_sub(2);
     let max_scroll = conversation
         .line_count(content_width)
@@ -162,6 +178,49 @@ fn draw(frame: &mut ratatui::Frame, session: &Session, input: &str, scroll: u16,
     );
 }
 
+/// Greedy word wrap to `width` display cells (long words are cut); keeps explicit line breaks.
+fn wrap(text: &str, width: usize) -> Vec<String> {
+    let width = width.max(1);
+    let mut rows = Vec::new();
+    for para in text.split('\n') {
+        let mut row = String::new();
+        for word in para.split(' ') {
+            let mut word = word.to_string();
+            loop {
+                let need = if row.is_empty() { word.width() } else { row.width() + 1 + word.width() };
+                if need <= width {
+                    if !row.is_empty() {
+                        row.push(' ');
+                    }
+                    row.push_str(&word);
+                    break;
+                }
+                if !row.is_empty() {
+                    rows.push(std::mem::take(&mut row));
+                    continue;
+                }
+                // a word wider than the row: cut it at the width
+                let mut cut = String::new();
+                let mut rest = String::new();
+                for g in word.graphemes(true) {
+                    if rest.is_empty() && cut.width() + g.width() <= width {
+                        cut.push_str(g);
+                    } else {
+                        rest.push_str(g);
+                    }
+                }
+                rows.push(cut);
+                word = rest;
+                if word.is_empty() {
+                    break;
+                }
+            }
+        }
+        rows.push(row);
+    }
+    rows
+}
+
 /// The harness colours: the terminal's 16 ANSI colours only, so the user's theme decides the shades
 /// (his 2026-12-30, Q1 = 1). NO_COLOR (any value) or AUM_COLOR=0 turns them off.
 struct Theme {
@@ -179,16 +238,18 @@ impl Theme {
         if self.on { style } else { Style::default() }
     }
 
-    fn label(&self, label: &str, agent: &str) -> Style {
-        let bold = Style::default().add_modifier(Modifier::BOLD);
-        self.style(match label {
-            "you" => bold.fg(Color::Cyan),
-            "aum" => bold.fg(Color::Magenta),
-            "approval" => bold.fg(Color::Yellow),
-            "tool" => Style::default().fg(Color::DarkGray),
-            l if l == agent || matches!(l, "codex" | "grok" | "claw") => bold.fg(Color::Green),
-            _ => bold,
-        })
+    /// The shaded band behind your messages (Codex / OpenClaw TUI style); bright black is the lightest
+    /// grey the 16-colour palette guarantees.
+    fn band(&self) -> Style {
+        self.style(Style::default().bg(Color::DarkGray))
+    }
+
+    fn dim(&self) -> Style {
+        self.style(Style::default().fg(Color::Gray))
+    }
+
+    fn local(&self) -> Style {
+        self.style(Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD))
     }
 
     fn body(&self, label: &str, text: &str) -> Style {

@@ -139,7 +139,7 @@ fn draw(frame: &mut ratatui::Frame, session: &Session, input: &str, scroll: u16,
     }
     frame.render_widget(
         Paragraph::new(format!(
-            "{} · {} · {}   |   PgUp/PgDn scroll · drag border or C-x {{ }} resize · F2 tools · q quit",
+            "{} · {} · {}   |   Shift ↑↓ scroll · Ctrl-O show/hide tool output · drag border to resize · q quit",
             display(&session.cwd.display().to_string()),
             session.agent(),
             display(&session.model)
@@ -212,6 +212,7 @@ fn event_loop(terminal: &mut ratatui::DefaultTerminal, session: &mut Session) ->
             }
             TerminalEvent::Key(key) if key.kind != KeyEventKind::Release => match key.code {
                 KeyCode::Char('x') if key.modifiers.contains(KeyModifiers::CONTROL) => chord = true,
+                KeyCode::Char('v') if key.modifiers.contains(KeyModifiers::CONTROL) => scroll = scroll.saturating_sub(12),
                 KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                     if !session.active {
                         input.clear();
@@ -251,8 +252,13 @@ fn event_loop(terminal: &mut ratatui::DefaultTerminal, session: &mut Session) ->
                 KeyCode::Backspace => {
                     input.pop();
                 }
+                // Laptop-friendly: Shift+arrows, Emacs C-v / M-v; PgUp/PgDn and F2 stay as aliases.
+                KeyCode::Up if key.modifiers.contains(KeyModifiers::SHIFT) => scroll = scroll.saturating_add(3),
+                KeyCode::Down if key.modifiers.contains(KeyModifiers::SHIFT) => scroll = scroll.saturating_sub(3),
+                KeyCode::Char('v') if key.modifiers.contains(KeyModifiers::ALT) => scroll = scroll.saturating_add(12),
                 KeyCode::PageUp => scroll = scroll.saturating_add(12),
                 KeyCode::PageDown => scroll = scroll.saturating_sub(12),
+                KeyCode::Char('o') if key.modifiers.contains(KeyModifiers::CONTROL) => session.toggle_visible_tools(),
                 KeyCode::F(2) => session.toggle_visible_tools(),
                 _ => {}
             },

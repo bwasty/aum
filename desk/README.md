@@ -1,4 +1,4 @@
-# AUM desk
+# AUM Desktop
 
 A desktop application for the AUM command language, built with Tauri 2 + TypeScript + Vite.
 
@@ -13,7 +13,7 @@ A desktop application for the AUM command language, built with Tauri 2 + TypeScr
 
 ## Run on macOS
 
-Build the desk app with Node.js, Rust, and Xcode Command Line Tools.
+Build AUM Desktop with Node.js, Rust, and Xcode Command Line Tools.
 
 ```sh
 cd desk
@@ -22,9 +22,9 @@ npm run build
 cargo build --locked --release --features tauri/custom-protocol --manifest-path src-tauri/Cargo.toml
 ```
 
-Install the resulting `src-tauri/target/release/aum-desk` binary beside the Rust
-`aum` binary or on `PATH`. Then run `aum ui` in the project folder. On
-Linux, `aum ui` reports that it was built without the desktop UI.
+Install the resulting `src-tauri/target/release/aum-desktop` binary beside the Rust
+`aum` binary or on `PATH`. Then run `aum ui` or `aum desktop` in the project
+folder. On Linux, both commands report that the build has no desktop UI.
 
 The **Codex** pane starts the installed `codex app-server` with the project as its
 working directory. Use the command palette for AUM commands. Use **Interrupt**

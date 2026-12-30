@@ -95,9 +95,9 @@ aum --repl   (a REPL with history)</pre>
       <pre>$ aum
 › ;s            → STATUS, no model
 › fix the flaky test   → Codex, approvals inline</pre></article>
-    <article class="layer"><span class="tag dev">dev</span><h3>aum ui, the window</h3>
+    <article class="layer"><span class="tag dev">dev</span><h3>AUM Desktop</h3>
       <p>The same harness in a desktop window (Tauri, Rust core, TypeScript UI): conversation, tool calls with <code>.</code> <code>..</code> <code>...</code> buttons, interrupt, the task board beside it. Each run can be read back as a trace, and a small eval set checks that agents read AUM words the way the spec says.</p>
-      <pre>aum ui   (macOS; opens the window for this folder)</pre></article>
+      <pre>aum desktop   (macOS; aum ui also works)</pre></article>
     <article class="layer"><span class="tag dev">dev</span><h3>MCP server</h3>
       <p>AUM as tools for any MCP client: Claude Desktop, Grok Build, OpenClaw. The server runs the same <code>aum</code> binary, so the answers match the CLI word for word; the spec, words and grammar come along as resources. Anything public still waits for your sentence.</p>
       <pre>"aum": { "command": "node", "args": [".../mcp/dist/index.js"] }</pre></article>
@@ -212,7 +212,7 @@ OK · forest · 1 word · 4 branches · 0 void</pre></article>
   <div class="paths">
     <article class="path"><h3>In a chat</h3><p>Claude Code or Codex with the skill. Type <code>aum</code>, then short words. The agent runs the shell and shows its answer.</p></article>
     <article class="path"><h3>In a terminal</h3><p>Link the launcher into your PATH: <code>aum</code> opens a REPL with history; <code>aum s</code> runs one word.</p></article>
-    <article class="path"><h3>In a window</h3><p><code>aum ui</code> opens the harness as a desktop app: the conversation, approvals as buttons, the board beside it.</p></article>
+    <article class="path"><h3>In a window</h3><p><code>aum desktop</code> or <code>aum ui</code> opens AUM Desktop: the conversation, approvals as buttons, the board beside it.</p></article>
     <article class="path"><h3>From an MCP client</h3><p>Add the aum server to Claude Desktop, Grok Build or OpenClaw, and every agent there can call AUM words as tools.</p></article>
     <article class="path"><h3>On the phone</h3><p>Demo offline anywhere. Live mode reaches <code>aum serve</code> (or the Workbench) on your own computer over a private network (e.g. Tailscale): same origin, your devices only, nothing public.</p></article>
   </div>

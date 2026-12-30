@@ -118,7 +118,7 @@ Update later with `aum upgrade` (latest main), `aum upgrade --tag v1.5.0`, or `a
 
 If you also linked the Python launcher (`~/.local/bin/aum` from the skill install), remove or rename it: it comes first on PATH and shadows the Rust `aum`.
 
-`aum ui` (macOS) also needs the desk window, built from `desk/` (`npm install && npm run tauri build`) and placed next to `aum` or on PATH.
+On macOS, `aum ui` and `aum desktop` both open AUM Desktop. Build it from [desk/](desk/README.md) and put the `aum-desktop` binary next to `aum` or on PATH.
 
 The Cargo package `aum-am` installs the binary `am`; the other two packages and
 binaries are both named `aum` and `aumsh`. Install latest main globally.

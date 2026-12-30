@@ -111,7 +111,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "aum-desk"
+name = "aum-desktop"
 version = "0.1.0"
 dependencies = [
  "aum-aul",

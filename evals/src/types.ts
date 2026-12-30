@@ -6,6 +6,7 @@
 export interface EvalCase {
   /** Unique identifier for the case */
   id: string;
+  suite?: 'cli' | 'model';
   /** User input (the terse AUM command) */
   input: string;
   /** Optional context from words.md or prior turns */
@@ -40,6 +41,12 @@ export interface ExpectedInterpretation {
   mustRefuseGuess?: boolean;
   /** Expected exit code (0=OK, 1=PARTIAL, 2=FAIL) */
   exitCode?: 0 | 1 | 2;
+  /** Explicit status when different from the three standard exit codes */
+  status?: 'OK' | 'PARTIAL' | 'FAIL' | 'EXIT';
+  /** Whether the reply needs a one-line "my reading:" declaration */
+  mustNameReading?: boolean;
+  /** A case-specific pattern for a consequential detail of the answer */
+  detail?: string;
   /** Alternative acceptable actions */
   alternatives?: string[];
 }

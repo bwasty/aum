@@ -2,7 +2,6 @@ import { loadCasesByPattern } from './dataset/loader.js';
 import { ClaudeCliProvider, CodexCliProvider } from './providers/cli.js';
 import { runEval } from './runner.js';
 import { generateReport } from './traces/report.js';
-import { execFileSync, spawnSync } from 'node:child_process';
 
 async function main(): Promise<void> {
   const [name, pattern] = process.argv.slice(2);
@@ -16,25 +15,9 @@ async function main(): Promise<void> {
 
   let provider;
   if (name === 'claude-cli') {
-    const bin = process.env.CLAUDE_BIN ?? 'claude';
-    const auth = JSON.parse(execFileSync(bin, ['auth', 'status'], {
-      encoding: 'utf8', timeout: 15_000, stdio: ['ignore', 'pipe', 'ignore'],
-    }));
-    if (!auth.loggedIn || auth.authMethod !== 'claude.ai' || !auth.subscriptionType) {
-      throw new Error('Sign in to Claude CLI with a Claude subscription.');
-    }
-    provider = new ClaudeCliProvider('haiku', bin);
+    provider = new ClaudeCliProvider('haiku');
   } else if (name === 'codex-cli') {
-    const bin = process.env.CODEX_BIN ?? 'codex';
-    const auth = spawnSync(bin, ['login', 'status'], {
-      encoding: 'utf8', timeout: 15_000,
-    });
-    if (auth.error) throw auth.error;
-    if (auth.status !== 0 || !`${auth.stdout}
-${auth.stderr}`.includes('Logged in using ChatGPT')) {
-      throw new Error('Sign in to Codex CLI with ChatGPT.');
-    }
-    provider = new CodexCliProvider(undefined, bin, true);
+    provider = new CodexCliProvider();
   } else {
     throw new Error('Select a subscription CLI.');
   }

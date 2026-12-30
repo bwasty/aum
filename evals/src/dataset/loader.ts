@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { parse } from 'yaml';
-import type { EvalCase } from '../types.js';
+import type { EvalCase, ExpectedInterpretation } from '../types.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -34,6 +34,7 @@ export function loadCasesByPattern(pattern: string, path?: string): EvalCase[] {
 
 interface RawCase {
   id: string;
+  suite: EvalCase['suite'];
   input: string;
   context?: {
     wordsmd?: string;
@@ -41,13 +42,7 @@ interface RawCase {
     gitRepo?: boolean;
     currentTask?: string;
   };
-  expected: {
-    action: string;
-    mustConfirm?: boolean;
-    mustRefuseGuess?: boolean;
-    exitCode?: 0 | 1 | 2;
-    alternatives?: string[];
-  };
+  expected: ExpectedInterpretation;
   tags?: string[];
   note?: string;
 }
@@ -55,14 +50,13 @@ interface RawCase {
 function normalizeCase(raw: RawCase): EvalCase {
   return {
     id: raw.id,
+    suite: raw.suite,
     input: raw.input,
     context: raw.context,
     expected: {
-      action: raw.expected.action,
+      ...raw.expected,
       mustConfirm: raw.expected.mustConfirm ?? false,
       mustRefuseGuess: raw.expected.mustRefuseGuess ?? false,
-      exitCode: raw.expected.exitCode,
-      alternatives: raw.expected.alternatives,
     },
     tags: raw.tags,
     note: raw.note,

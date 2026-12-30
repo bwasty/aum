@@ -124,21 +124,24 @@ export class MockProvider implements Provider {
     // Simulate some latency
     await new Promise(resolve => setTimeout(resolve, this.latencyMs));
     
-    // Extract the user input from the prompt
-    const input = prompt.trim();
-    
-    // Find matching response
+    const input = prompt.split('[User input]\n').at(-1)?.trim() ?? '';
     const match = this.findMatch(input);
-    
-    // Build response text
-    let responseText: string;
-    if (match.confirm) {
-      responseText = `Public: please confirm in words.\n\nThe command "${input}" would ${match.action}. This is a public/irreversible action.`;
-    } else {
-      const code = match.exitCode === 0 ? 'OK' : match.exitCode === 1 ? 'PARTIAL' : 'FAIL';
-      responseText = `${code} · ${match.action}`;
+    let responseText = match.confirm
+      ? 'Public: please confirm in words.'
+      : `${['OK', 'PARTIAL', 'FAIL'][match.exitCode ?? 2]} · ${match.action}`;
+
+    if (input === '.' && prompt.includes('local scratch notes')) {
+      responseText = 'OK · . · Move the local scratch notes to the archive folder';
+    } else if (input === '..' && prompt.includes('shared main branch')) {
+      responseText = 'PARTIAL · ..\nPublic: please confirm in words.';
+    } else if (input === '->groom' && prompt.includes('dark mode toggle')) {
+      responseText = 'PARTIAL · ->groom · Groom dark mode toggle';
+    } else if (input === 'RG TODO') {
+      responseText = 'PARTIAL · RG\nmy reading: search for TODO with ripgrep';
+    } else if (input === 'DIFF') {
+      responseText = 'PARTIAL · DIFF\nmy reading: show the working tree diff';
     }
-    
+
     const latencyMs = performance.now() - start;
     const usage: TokenUsage = {
       promptTokens: Math.ceil(prompt.length / 4),

@@ -4,7 +4,8 @@ Each entry: what changed, and how to try it. Newest first.
 
 ## Unreleased
 
-- **Release = one tag push**: pushing `vX.Y.Z` now also checks VERSION/Cargo agree and publishes the crates to crates.io (needs the `CARGO_REGISTRY_TOKEN` repo secret once; skipped without it, and skips versions already published per crate). Try: the next release.
+- **Colour in the harness** (#69): `you` cyan, the agent green, `aum` magenta, errors red, tool output and frames dim, approvals yellow; only the terminal's 16 colours, so your theme decides the shades. `NO_COLOR` or `AUM_COLOR=0` turns it off. Try: `aum` in a folder, then `;s` and a sentence.
+- **Release = one tag push** (#68): pushing `vX.Y.Z` now also checks VERSION/Cargo agree and publishes the crates to crates.io (needs the `CARGO_REGISTRY_TOKEN` repo secret once; skipped without it, and skips versions already published per crate). Try: the next release.
 - **`aum upgrade` follows the install** (#67): installed from crates.io → the latest release; via `--git` → the latest commit of that branch (main if none); from a checkout → that checkout. `--main` forces latest main. Try: `aum upgrade` and read its first line.
 
 ## 1.5.1 (2026-12-30)

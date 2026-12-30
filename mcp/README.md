@@ -208,7 +208,7 @@ AUM commands return one of three codes:
 
 ## License
 
-[0BSD](../LICENSE) - same as AUM
+[FSL-1.1-MIT](../LICENSE.md), same as AUM
 
 ## Status (review 2026-12-29)
 - Runs on the Rust `aum` binary; 25/25 tests (`AUM_BIN=... npx vitest run`).

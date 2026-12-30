@@ -72,4 +72,4 @@ aum_status** reads Git status in the directory where you opened the desk.
 
 ## License
 
-[0BSD](../LICENSE)
+[FSL-1.1-MIT](../LICENSE.md)

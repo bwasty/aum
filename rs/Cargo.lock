@@ -10,7 +10,7 @@ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
 name = "aum"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "aum-aul",
  "crossterm",
@@ -22,14 +22,14 @@ dependencies = [
 
 [[package]]
 name = "aum-am"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "aum-aul",
 ]
 
 [[package]]
 name = "aum-aul"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "libc",
  "serde",
@@ -38,7 +38,7 @@ dependencies = [
 
 [[package]]
 name = "aumsh"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "aum-aul",
 ]

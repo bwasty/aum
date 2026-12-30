@@ -115,12 +115,12 @@ cargo install aum aumsh aum-am
 
 ```sh
 cargo install --locked --git https://github.com/bwasty/aum.git aum aumsh aum-am                # latest main
-cargo install --locked --git https://github.com/bwasty/aum.git --tag v1.5.0 aum aumsh aum-am   # a tagged release
+cargo install --locked --git https://github.com/bwasty/aum.git --tag v1.5.1 aum aumsh aum-am   # a tagged release
 ```
 
 Maintainers: the crates embed copies of `aum/aum-data/`, `app/` and the aumsh help; after editing those, run `python3 -I ci/sync_rust_assets.py --write` (CI checks it). Publish with `cd rs && cargo publish --workspace`.
 
-Update later with `aum upgrade` (latest main), `aum upgrade --tag v1.5.0`, or `aum upgrade --path ~/code/bwasty/aum` from a local checkout.
+Update later with `aum upgrade` (latest main), `aum upgrade --tag v1.5.1`, or `aum upgrade --path ~/code/bwasty/aum` from a local checkout.
 
 If you also linked the Python launcher (`~/.local/bin/aum` from the skill install), remove or rename it: it comes first on PATH and shadows the Rust `aum`.
 

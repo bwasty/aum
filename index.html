@@ -224,7 +224,7 @@ OK · forest · 1 word · 4 branches · 0 void</pre></article>
   <div class="layer"><pre>mkdir -p ~/.claude/skills
 curl -fsSL -o /tmp/aum-skill.zip https://github.com/bwasty/aum/releases/latest/download/aum-skill.zip
 unzip -q /tmp/aum-skill.zip -d ~/.claude/skills
-ln -s ~/.claude/skills/aum/aum ~/.local/bin/aum   # optional: the terminal
+ln -s ~/.claude/skills/aum/aum ~/.local/bin/aum   # optional: the terminal (skip it if you install the Rust build below; it would shadow it)
 
 # optional, native Rust build (harness, aum serve, aumsh, am):
 cargo install --locked --git https://github.com/bwasty/aum.git --tag v1.5.0 aum aumsh aum-am</pre>

@@ -172,8 +172,7 @@ and `q` then Enter to quit. Resize the tasks pane by dragging its border, with `
 conversation pane while keeping the agent session and transcript.
 
 Session transcripts land in
-`${XDG_STATE_HOME:-~/.local/state}/aum/sessions/`. Use `aum --repl` to launch the
-line editor. `aumsh` remains the shell.
+`${XDG_STATE_HOME:-~/.local/state}/aum/sessions/`. `aumsh` remains the shell.
 
 ## Try it
 

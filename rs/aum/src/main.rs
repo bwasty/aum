@@ -9,7 +9,6 @@ fn main() {
         [flag] if flag == "ui" || flag == "desktop" => launch_ui(),
         [flag, rest @ ..] if flag == "serve" => serve::run(rest),
         [flag, rest @ ..] if flag == "upgrade" => upgrade(rest),
-        [flag] if flag == "--repl" => aul::core::repl(false),
         [] if io::stdin().is_terminal() && io::stdout().is_terminal() => launch(None),
         [flag, name] if flag == "--agent" => launch(Some(name)),
         _ => aul::core::run(&args),

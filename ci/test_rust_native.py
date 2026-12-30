@@ -286,7 +286,6 @@ def main():
         assert "alpha · #1 TOP PRIO a test" in run(env, "--ws", "test", "TOP").stdout
         assert "OK · TOP · ~/alpha" in run(env, "--ws", "test", "--project", "alpha", "TOP").stdout
         assert "outside the project" in run(env, "--ws", "test", "--project", "alpha", "cat", "../chat").stdout
-        check_pty(env, "aum", b"summ\t\r", b"OK \xc2\xb7 aum", b"summary", "--repl")
         check_pty(env, "am", b"\\vers\t\r", b"OK \xc2\xb7 version", b"\\version")
         check_pty(env, "aumsh", b"git st\r", b"git status --short --branch", b"git st")
         top = home / "top"

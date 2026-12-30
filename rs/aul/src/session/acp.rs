@@ -141,7 +141,7 @@ impl Session {
         let id = message["id"].as_str().unwrap_or_default();
         if let Some(error) = message.get("error") {
             let description = error["message"].as_str().unwrap_or("ACP protocol error");
-            self.add("grok", description);
+            self.add(self.agent.name(), description);
             if id == "auth" || error["code"] == -32000 {
                 self.add("aum", "Check your Grok Build sign-in with grok login.");
             }
@@ -156,10 +156,8 @@ impl Session {
         let result = &message["result"];
         match id {
             "init" if result["protocolVersion"] != 1 => {
-                self.add(
-                    "grok",
-                    "Unsupported ACP protocol version. AUM supports ACP v1.",
-                );
+                let name = self.agent.name();
+                self.add(name, "Unsupported ACP protocol version. AUM supports ACP v1.");
                 self.acp_setup_failed()?;
             }
             "init" => {
@@ -187,7 +185,7 @@ impl Session {
                 if self.thread.is_some() {
                     self.start_turn()?;
                 } else {
-                    self.add("grok", "Grok did not return an ACP session ID.");
+                    self.add(self.agent.name(), "The agent did not return an ACP session ID.");
                     self.acp_setup_failed()?;
                 }
             }
@@ -195,8 +193,8 @@ impl Session {
                 match result["stopReason"].as_str() {
                     Some("end_turn") => {}
                     Some("cancelled") => self.add("aum", "Interrupted."),
-                    Some(reason) => self.add("grok", &format!("Turn stopped: {reason}")),
-                    None => self.add("grok", "Grok did not return an ACP stop reason."),
+                    Some(reason) => self.add(self.agent.name(), &format!("Turn stopped: {reason}")),
+                    None => self.add(self.agent.name(), "The agent did not return an ACP stop reason."),
                 }
                 self.finish_turn();
             }
@@ -225,7 +223,7 @@ impl Session {
                 if let Some(entry) = self.entries.get_mut(index) {
                     entry.text.push_str(text);
                 } else {
-                    self.add("grok", text);
+                    self.add(self.agent.name(), text);
                 }
             }
             Some("tool_call" | "tool_call_update") => {
@@ -263,7 +261,7 @@ impl Session {
             }
             Some("notice") => {
                 if let Some(text) = update["message"].as_str() {
-                    self.add("grok", text);
+                    self.add(self.agent.name(), text);
                 }
             }
             _ => {}

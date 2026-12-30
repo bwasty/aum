@@ -2,7 +2,7 @@
 
 An [MCP (Model Context Protocol)](https://modelcontextprotocol.io/) server that exposes [AUM](https://bwasty.github.io/aum/) as tools for AI agents.
 
-AUM is a terse 1-3 word command language for talking to coding agents. This MCP server wraps the canonical AUM runtime, the Rust `aum` binary (`cargo install --git https://github.com/bwasty/aum.git aum`), and exposes it through the MCP protocol. No Python fallback.
+AUM is a terse 1-3 word command language for talking to coding agents. This MCP server wraps the canonical AUM runtime, the Rust `aum` binary (`cargo install aum`), and exposes it through the MCP protocol. No Python fallback.
 
 ## Features
 

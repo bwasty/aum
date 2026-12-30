@@ -1,6 +1,6 @@
 # AUM skill
 
-AUM (ASCII Ursprache) is a terse command language for talking to coding agents: short, case-exact words
+AUM is a terse command language for talking to coding agents: short, case-exact words
 (`def`, `MORE`, `summary`, `q`), dot marks for approval (`.` `..` `...`), and a fixed order for reading a word.
 1–3 words run as intent (DWIM); anything public or irreversible still needs a confirmation in words.
 

@@ -9,7 +9,7 @@
       ],
       "exit": 0,
       "stdout": [
-        "OK · version · aum skill 1.5.0"
+        "OK · version · aum skill 1.5.1"
       ]
     },
     {
@@ -19,7 +19,7 @@
       ],
       "exit": 0,
       "stdout": [
-        "OK · VERSION · aum skill 1.5.0"
+        "OK · VERSION · aum skill 1.5.1"
       ]
     },
     {
@@ -780,7 +780,7 @@
       ],
       "exit": 0,
       "stdout": [
-        "OK · version · aum skill 1.5.0"
+        "OK · version · aum skill 1.5.1"
       ]
     },
     {

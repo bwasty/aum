@@ -2,7 +2,11 @@
 
 Each entry: what changed, and how to try it. Newest first.
 
-## Unreleased (main after v1.5.0)
+## 1.5.1 (2026-12-30)
+
+Everything below up to v1.5.0 ships as 1.5.1 on crates.io and as the `v1.5.1` tag. Why a patch number: crates.io 1.5.0 (30.12. 17:00) was built from main after the v1.5.0 tag, so the two 1.5.0s differed; 1.5.1 also carries #65 (`--help`, claw folder). Licence from 1.5.1: FSL-1.1-MIT (crates.io 1.5.0 already was).
+
+- **Version 1.5.1** (#66): one number again for tag, skill zip and crates. Try: `cargo install aum aumsh aum-am`, then `aum --version`.
 
 Update first: `aum upgrade` (or, once, `cargo install --locked --force --git https://github.com/bwasty/aum.git aum aumsh aum-am`).
 

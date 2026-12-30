@@ -201,7 +201,7 @@ The existing `ci/test_*.py` files keep testing the Python internals and these fl
   `CHATSH_HISTORY`, `CHATSH_PAGE`, `COLUMNS`, `LINES`, `AUM_HISTFILE`, `AM_HISTFILE`, `AUM_AGENT`,
   `AUM_AGENT_YES`, `AUM_AGENT_TIMEOUT`, `AUM_WS`, `AUM_PROJECT`, `NO_COLOR`, `TERM`.
 - **Version**: `aum version` prints `OK · version · ` followed by the contents of `aum/VERSION`
-  (`aum skill 1.5.0`). A port should print the same text for the same release.
+  (`aum skill 1.5.1`). A port should print the same text for the same release.
 
 ## Changing behaviour
 

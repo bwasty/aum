@@ -15,4 +15,4 @@ name = "am"
 path = "src/main.rs"
 
 [dependencies]
-aum-aul = { path = "../aul", version = "1.5.0" }
+aum-aul = { path = "../aul", version = "1.5.1" }

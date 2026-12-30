@@ -88,7 +88,7 @@ agent  Public: please confirm in words.</pre>
     <article class="layer"><span class="tag rel">released</span><h3>aum, the CLI</h3>
       <p><code>aum.py</code>: the deterministic core. Resolves a word through core words, your words, the public words and grammar, man pages and loanwords, then proposals. Same answer every time; no model involved.</p>
       <pre>aum s · aum def LGTM · aum summary · aum n
-aum --repl   (a REPL with history)</pre>
+aum   (no words: a REPL with history in the skill; the harness in the Rust build)</pre>
       <p>The Rust build (<code>cargo install</code>, in dev) passes the same shared fixtures as <code>aum.py</code>.</p></article>
     <article class="layer"><span class="tag dev">dev</span><h3>aum, the harness</h3>
       <p>Run <code>aum</code> with no words in a project folder and it becomes a small coding harness in the terminal, like <code>codex</code> or <code>claude</code>. It drives <b>Codex</b>, <b>Grok Build</b> or your own <b>OpenClaw</b> agent (<code>aum --agent grok</code>, <code>--agent claw</code>) over stdio and ACP, streams the reply, shows each tool call for approval inline, and keeps every session as a file. Everything you type goes to the agent; a line starting with <code>;</code> runs AUM locally, with no model. The tasks pane resizes with the mouse or <code>C-x {</code> <code>}</code>.</p>

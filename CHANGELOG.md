@@ -6,6 +6,7 @@ Each entry: what changed, and how to try it. Newest first.
 
 Update first: `aum upgrade` (or, once, `cargo install --locked --force --git https://github.com/bwasty/aum.git aum aumsh aum-am`).
 
+- **Only `;` runs locally in the harness** (#56): everything you type goes to the agent (including `.`, `confirm`, `push it`); `;s`, `;n`, `;def x` run in aum without a model; `clear`, `q`, `;split` stay. Try: answer an agent question with `confirm`.
 - **`.` answers the agent** (#55): in the harness, `.` `..` `...` `::` as the whole message now go to the agent once a conversation is running (they approve its last proposal), instead of aum's "nothing to approve". Try: let the agent suggest something, then type `.`.
 - **Claw and Grok start fixes** (#54): `AUM_CLAW_CWD` (Docker Gateway: `export AUM_CLAW_CWD=/home/node/.openclaw/workspace`), `AUM_GROK_BIN` / `AUM_CLAW_BIN` for CLIs outside PATH; ACP errors now show their details. Try: set AUM_CLAW_CWD, then `aum --agent claw`.
 - **Alethe light** (#53): `aum --agent claw` talks to your OpenClaw Gateway (Alethe, same workspace and memory) through `openclaw acp`, a fresh session per run; `AUM_CLAW_SESSION=agent:main:main aum --agent claw` joins the main chat instead. Also in the `aum ui` picker. Try: `aum --agent claw` in a folder.

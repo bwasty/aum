@@ -16,6 +16,18 @@ configured policy. For a tool permission request,
 press **Approve** (`.`) to allow it once or **Decline** (Esc). **Interrupt**
 stops the current turn.
 
+The composer accepts these marks as typed input or from its modifier bar.
+Use **Hide modifiers** to tuck the bar away. The choice persists across launches.
+
+- Send `.` by itself to approve a pending tool request once.
+- Start with `;` to run a local AUM command.
+- End an agent or shell request with `?` to preview it locally.
+- Start with `!` to request the agent's shell tool, or end with `!` to give
+  the agent an explicit go-ahead. Shift-click the button to add the prefix
+  to an existing draft.
+- In agent mode, `:` is double approval, `::` is fourth-level approval,
+  and `:::` is sign-off.
+
 Use **Board** to view the project's tasks, or **Tools** to open Trace, Evals,
 and MCP.
 

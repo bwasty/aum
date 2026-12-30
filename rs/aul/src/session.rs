@@ -407,16 +407,29 @@ impl Session {
         Ok(())
     }
 
+    pub fn record_desktop_output(&mut self, line: &str, output: &str) -> io::Result<()> {
+        self.transcript
+            .record("aum", json!({"command": line, "output": output}))?;
+        self.add("you", line);
+        self.add("aum", output);
+        Ok(())
+    }
+
     /// Send explicit prompt input without interpreting it as an AUM command or approval.
     pub fn submit_prompt(&mut self, line: String) -> io::Result<()> {
+        self.submit_prompt_as(line, None)
+    }
+
+    pub fn submit_prompt_as(&mut self, line: String, display: Option<String>) -> io::Result<()> {
         if line.trim().is_empty() {
             return Ok(());
         }
         if self.active || !self.approvals.is_empty() {
             return Err(io::Error::other("A turn is already running"));
         }
-        self.transcript.record("prompt", json!(line))?;
-        self.add("you", &line);
+        let visible = display.as_deref().unwrap_or(&line);
+        self.transcript.record("prompt", json!(visible))?;
+        self.add("you", visible);
         self.pending = Some(line);
         self.active = true;
         let result = self.start_prompt();

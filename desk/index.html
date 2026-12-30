@@ -55,9 +55,36 @@
           </div>
           <p id="harness-error" role="alert" hidden></p>
           <form id="harness-form">
-            <input id="harness-prompt" type="text" aria-label="Message" placeholder="Message or ; AUM command" autocomplete="off" disabled />
-            <button id="harness-send" type="submit" disabled>Send</button>
-            <button id="harness-interrupt" type="button" hidden>Interrupt</button>
+            <div class="composer-input">
+              <input id="harness-prompt" type="text" aria-label="Message" placeholder="Message or ; AUM command" autocomplete="off" disabled />
+              <button id="harness-send" type="submit" disabled>Send</button>
+              <button id="harness-interrupt" type="button" hidden>Interrupt</button>
+            </div>
+            <div class="composer-modifiers">
+              <div id="modifier-bar" role="group" aria-label="Input modifiers">
+                <span class="modifier">
+                  <button type="button" data-mark="." aria-label="Insert approval dot" aria-describedby="modifier-dot-tip">.</button>
+                  <span id="modifier-dot-tip" role="tooltip">Insert a dot. Send it by itself to approve the pending request once.</span>
+                </span>
+                <span class="modifier">
+                  <button type="button" data-mark=";" aria-label="Insert local AUM prefix" aria-describedby="modifier-aum-tip">;</button>
+                  <span id="modifier-aum-tip" role="tooltip">Start the line with ; to run AUM locally.</span>
+                </span>
+                <span class="modifier">
+                  <button type="button" data-mark="?" aria-label="Insert dry-run suffix" aria-describedby="modifier-dry-run-tip">?</button>
+                  <span id="modifier-dry-run-tip" role="tooltip">End the line with ? to preview what would be sent without running it.</span>
+                </span>
+                <span class="modifier">
+                  <button type="button" data-mark="!" aria-label="Insert shell or go-ahead mark" aria-describedby="modifier-bang-tip">!</button>
+                  <span id="modifier-bang-tip" role="tooltip">Start with ! for the agent’s shell. End with ! to proceed. Shift-click inserts the prefix.</span>
+                </span>
+                <span class="modifier">
+                  <button type="button" data-mark=":" aria-label="Insert colon approval mark" aria-describedby="modifier-colon-tip">:</button>
+                  <span id="modifier-colon-tip" role="tooltip">Agent mode: : double approval, :: fourth-level approval, ::: sign-off. Undefined in local AUM mode.</span>
+                </span>
+              </div>
+              <button type="button" id="toggle-modifiers" aria-controls="modifier-bar" aria-expanded="true">Hide modifiers</button>
+            </div>
           </form>
         </section>
 

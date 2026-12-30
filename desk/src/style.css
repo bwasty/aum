@@ -131,8 +131,29 @@ main { grid-area: 2 / 2; min-width: 0; min-height: 0; }
   overflow: auto;
 }
 #harness-approval-details { max-height: 100px; overflow: auto; margin: 6px 0 10px; }
-.harness-actions, #harness-form { display: flex; align-items: center; gap: 8px; }
+.harness-actions, .composer-input, .composer-modifiers { display: flex; align-items: center; gap: 8px; }
 #harness-form { padding: 12px 20px; border-top: 1px solid var(--border); }
+.composer-modifiers { margin-top: 7px; justify-content: space-between; }
+#modifier-bar { display: flex; gap: 5px; }
+.modifier { position: relative; }
+.modifier button { min-width: 29px; padding: 2px 6px; font-family: var(--mono); }
+#toggle-modifiers { margin-left: auto; font-size: 12px; color: var(--text-dim); padding: 2px 7px; }
+.modifier [role="tooltip"] {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(100% + 6px);
+  left: 0;
+  width: max-content;
+  max-width: min(230px, 42vw);
+  padding: 7px 9px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 12px;
+  opacity: 0;
+  pointer-events: none;
+}
+.modifier:hover [role="tooltip"], .modifier:focus-within [role="tooltip"] { opacity: 1; }
 #harness-prompt { flex: 1; min-width: 0; background: var(--bg-secondary); padding: 8px 10px; }
 #harness-send, .harness-actions [data-answer="."] {
   color: #12241d;

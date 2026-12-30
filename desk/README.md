@@ -1,6 +1,6 @@
-# AUM desk
+# AUM Desktop
 
-AUM desk opens a conversation with Codex, Grok Build, or Claw (Alethe) in the project where
+AUM Desktop opens a conversation with Codex, Grok Build, or Claw (Alethe) in the project where
 you run `aum ui`. Send a message to the selected agent, or start a line with
 `;` to run a dense AUM command locally. Try `;s` for Git status.
 
@@ -21,7 +21,7 @@ and MCP.
 
 ## Run on macOS
 
-Build with Node.js, Rust, and Xcode Command Line Tools.
+Build AUM Desktop with Node.js, Rust, and Xcode Command Line Tools.
 
 ```sh
 cd desk
@@ -30,9 +30,9 @@ npm run build
 cargo build --locked --release --features tauri/custom-protocol --manifest-path src-tauri/Cargo.toml
 ```
 
-Install the resulting `src-tauri/target/release/aum-desk` binary beside the Rust
-`aum` binary or on `PATH`. Then run `aum ui` in the project folder. On
-Linux, `aum ui` reports that it was built without the desktop UI.
+Install the resulting `src-tauri/target/release/aum-desktop` binary beside the Rust
+`aum` binary or on `PATH`. Then run `aum ui` or `aum desktop` in the project
+folder. On Linux, both commands report that the build has no desktop UI.
 
 Run `npm run tauri dev` for frontend development with a Vite dev server.
 Run `npm test` for frontend tests and

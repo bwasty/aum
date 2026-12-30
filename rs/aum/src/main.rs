@@ -6,7 +6,7 @@ use std::io::{self, IsTerminal};
 fn main() {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let code = match args.as_slice() {
-        [flag] if flag == "ui" => launch_ui(),
+        [flag] if flag == "ui" || flag == "desktop" => launch_ui(),
         [flag, rest @ ..] if flag == "serve" => serve::run(rest),
         [flag, rest @ ..] if flag == "upgrade" => upgrade(rest),
         [flag] if flag == "--repl" => aul::core::repl(false),
@@ -31,23 +31,29 @@ fn launch(agent: Option<&str>) -> i32 {
 fn launch_ui() -> i32 {
     use std::{
         env,
+        io::ErrorKind,
+        path::PathBuf,
         process::{Command, Stdio},
     };
 
     ensure_host();
-    let sibling = env::current_exe()
-        .ok()
-        .map(|exe| exe.with_file_name("aum-desk"));
-    let binary = sibling
-        .filter(|path| path.is_file())
-        .unwrap_or_else(|| "aum-desk".into());
-    match Command::new(binary).stdin(Stdio::null()).spawn() {
-        Ok(_) => 0,
-        Err(error) => {
-            eprintln!("aum: could not start aum-desk ({error}); install it next to aum or on PATH");
-            2
+    let current_exe = env::current_exe().ok();
+    // Keep the old binary name available for one release.
+    for name in ["aum-desktop", "aum-desk"] {
+        let sibling = current_exe.as_ref().map(|exe| exe.with_file_name(name));
+        for binary in sibling.into_iter().chain([PathBuf::from(name)]) {
+            match Command::new(&binary).stdin(Stdio::null()).spawn() {
+                Ok(_) => return 0,
+                Err(error) if error.kind() == ErrorKind::NotFound => continue,
+                Err(error) => {
+                    eprintln!("aum: could not start {} ({error})", binary.display());
+                    return 2;
+                }
+            }
         }
     }
+    eprintln!("aum: install aum-desktop next to aum or on PATH");
+    2
 }
 
 /// The window also hosts the phone app: start `aum serve` in the background unless one already answers.

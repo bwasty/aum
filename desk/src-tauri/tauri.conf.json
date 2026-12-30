@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "aum-desk",
+  "productName": "AUM Desktop",
   "version": "0.1.0",
   "identifier": "io.github.bwasty.aum.desk",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "AUM desk",
+        "title": "AUM Desktop",
         "width": 1080,
         "minWidth": 620,
         "height": 740,

@@ -1,7 +1,7 @@
 [package]
-name = "aum-desk"
+name = "aum-desktop"
 version = "0.1.0"
-description = "AUM desk - a Tauri desktop app for the AUM command language"
+description = "AUM Desktop - a Tauri desktop app for the AUM command language"
 authors = ["AUM contributors"]
 license = "0BSD"
 repository = "https://github.com/bwasty/aum"

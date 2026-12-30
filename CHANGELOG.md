@@ -1,0 +1,20 @@
+# Changelog
+
+Each entry: what changed, and how to try it. Newest first.
+
+## Unreleased (main after v1.5.0)
+
+Update first: `aum upgrade` (or, once, `cargo install --locked --force --git https://github.com/bwasty/aum.git aum aumsh aum-am`).
+
+- **`aum upgrade`** (#51): reinstall aum, aumsh, am in one command. Try: `aum upgrade`.
+- **Laptop keys in the terminal harness** (#50): Shift+↑/↓ and the mouse wheel scroll, Ctrl-O shows/hides tool output; the footer says so. Try: `aum` in a folder, ask something that runs a command, press Ctrl-O.
+- **Resizable tasks pane** (#49): drag the border, `C-x {` / `C-x }`, or `;split 40`; remembered. Try: drag the line between Conversation and Tasks.
+- **crates.io ready** (#48): nothing visible; `cargo publish --workspace` will work (not published yet).
+- **Evals measure something** (#47): strict scoring, cases checked against `aum`, a result table in `evals/results/`. Try: read the table there.
+- **Grok** (#46): `aum --agent grok` in the terminal, and Codex/Grok in `aum ui`. Try: `aum --agent grok` in a folder (Grok Build must be signed in).
+- **TypeScript in CI** (#45): MCP, evals and desk are checked on every PR. Nothing to try.
+- **Install docs** (#44): `cargo install --git … --tag v1.5.0` on the landing page, in the README and in the release notes.
+
+## v1.5.0 (2026-12-29)
+
+Skill release: `aum tasks` board, LS/RG/SHOW in the current folder, EXIT parity. See the GitHub release notes.

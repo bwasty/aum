@@ -74,6 +74,8 @@ pub struct Entry {
 enum Agent {
     Codex,
     Grok,
+    /// Alethe light: the OpenClaw Gateway through `openclaw acp` (ACP bridge).
+    Claw,
 }
 
 impl Agent {
@@ -81,7 +83,13 @@ impl Agent {
         match self {
             Self::Codex => "codex",
             Self::Grok => "grok",
+            Self::Claw => "claw",
         }
+    }
+
+    /// Codex speaks its app-server protocol; Grok Build and OpenClaw speak ACP.
+    fn is_acp(self) -> bool {
+        matches!(self, Self::Grok | Self::Claw)
     }
 
     fn spawn(self) -> io::Result<StdioBackend> {
@@ -100,6 +108,22 @@ impl Agent {
                     error
                 }
             }),
+            // A fresh Gateway session per run by default (Alethe: same agent, workspace and memory, not
+            // the main chat). AUM_CLAW_SESSION=agent:main:main attaches to an existing session key.
+            Self::Claw => {
+                let mut command = Command::new("openclaw");
+                command.arg("acp");
+                if let Some(key) = std::env::var("AUM_CLAW_SESSION").ok().filter(|v| !v.is_empty()) {
+                    command.args(["--session", &key]);
+                }
+                StdioBackend::spawn(&mut command, "OpenClaw").map_err(|error| {
+                    if error.kind() == io::ErrorKind::NotFound {
+                        io::Error::new(error.kind(), "OpenClaw CLI (openclaw) was not found on PATH")
+                    } else {
+                        error
+                    }
+                })
+            }
         }
     }
 }
@@ -140,9 +164,10 @@ impl Session {
         let agent = match agent {
             "codex" => Agent::Codex,
             "grok" => Agent::Grok,
+            "claw" | "alethe" => Agent::Claw,
             name => {
                 return Err(io::Error::other(format!(
-                    "unknown harness backend {name:?}; use codex or grok"
+                    "unknown harness backend {name:?}; use codex, grok or claw"
                 )))
             }
         };
@@ -246,7 +271,7 @@ impl Session {
     pub fn approval(&self) -> Option<(&Value, String)> {
         let approval = self.approvals.front()?;
         let params = &approval["params"];
-        if self.agent == Agent::Grok {
+        if self.agent.is_acp() {
             return Some((&approval["id"], acp::permission_details(params)));
         }
         let mut details = params.to_string();
@@ -291,7 +316,7 @@ impl Session {
         }
         if !self.approvals.is_empty() {
             if let Err(error) = self.approve(&line) {
-                if self.agent == Agent::Grok && error.kind() == io::ErrorKind::InvalidInput {
+                if self.agent.is_acp() && error.kind() == io::ErrorKind::InvalidInput {
                     self.add("aum", &error.to_string());
                 } else {
                     return Err(error);
@@ -344,7 +369,7 @@ impl Session {
             return self.start_turn();
         }
         self.backend = Some(Box::new(self.agent.spawn()?));
-        if self.agent == Agent::Grok {
+        if self.agent.is_acp() {
             return self.acp_initialize();
         }
         self.send(request(
@@ -371,7 +396,7 @@ impl Session {
     }
 
     fn start_turn(&mut self) -> io::Result<()> {
-        if self.agent == Agent::Grok {
+        if self.agent.is_acp() {
             return self.acp_start_turn();
         }
         if let Some(prompt) = self.pending.take() {
@@ -393,7 +418,7 @@ impl Session {
     }
 
     pub fn interrupt(&mut self) -> io::Result<()> {
-        if self.agent == Agent::Grok && self.active && self.pending.is_none() {
+        if self.agent.is_acp() && self.active && self.pending.is_none() {
             self.acp_interrupt()?;
         } else if self.turn.is_some() {
             let params = json!({"threadId": self.thread, "turnId": self.turn});
@@ -422,7 +447,7 @@ impl Session {
                 return Ok(());
             }
         };
-        if self.agent == Agent::Grok {
+        if self.agent.is_acp() {
             return self.acp_approve(allow);
         }
         let params = &approval["params"];
@@ -481,7 +506,7 @@ impl Session {
             }
             Event::Message(message) => {
                 self.transcript.record("backend_event", message.clone())?;
-                if self.agent == Agent::Grok {
+                if self.agent.is_acp() {
                     self.acp_message(message)
                 } else {
                     self.message(message)

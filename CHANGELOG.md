@@ -6,6 +6,7 @@ Each entry: what changed, and how to try it. Newest first.
 
 Update first: `aum upgrade` (or, once, `cargo install --locked --force --git https://github.com/bwasty/aum.git aum aumsh aum-am`).
 
+- **Alethe light** (#53): `aum --agent claw` talks to your OpenClaw Gateway (Alethe, same workspace and memory) through `openclaw acp`, a fresh session per run; `AUM_CLAW_SESSION=agent:main:main aum --agent claw` joins the main chat instead. Also in the `aum ui` picker. Try: `aum --agent claw` in a folder.
 - **`aum upgrade`** (#51): reinstall aum, aumsh, am in one command. Try: `aum upgrade`.
 - **Laptop keys in the terminal harness** (#50): Shift+↑/↓ and the mouse wheel scroll, Ctrl-O shows/hides tool output; the footer says so. Try: `aum` in a folder, ask something that runs a command, press Ctrl-O.
 - **Resizable tasks pane** (#49): drag the border, `C-x {` / `C-x }`, or `;split 40`; remembered. Try: drag the line between Conversation and Tasks.

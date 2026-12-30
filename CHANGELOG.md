@@ -6,6 +6,7 @@ Each entry: what changed, and how to try it. Newest first.
 
 Update first: `aum upgrade` (or, once, `cargo install --locked --force --git https://github.com/bwasty/aum.git aum aumsh aum-am`).
 
+- **One-conversation desktop** (#58): `aum ui` has one input (sentences to the agent, `;` lines local), a Sessions sidebar (past conversations, read-only), Auto/Ask approval mode per agent, Approve (`.`) / Decline (Esc), Trace/Evals/MCP under Tools, Board on the right. Try: rebuild the desktop, run `aum ui`, open a past session from the sidebar.
 - **AUM Desktop**: the macOS window and binary are now named AUM Desktop and `aum-desktop`. Try: rebuild from [desk/](desk/README.md), then run `aum desktop` or `aum ui`. The old `aum-desk` binary still works for this release.
 - **Only `;` runs locally in the harness** (#56): everything you type goes to the agent (including `.`, `confirm`, `push it`); `;s`, `;n`, `;def x` run in aum without a model; `clear`, `q`, `;split` stay. Try: answer an agent question with `confirm`.
 - **`.` answers the agent** (#55): in the harness, `.` `..` `...` `::` as the whole message now go to the agent once a conversation is running (they approve its last proposal), instead of aum's "nothing to approve". Try: let the agent suggest something, then type `.`.

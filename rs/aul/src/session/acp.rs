@@ -1,6 +1,9 @@
 //! ACP v1 handling shared by the terminal and Workbench.
 use super::{io, json, ApprovalMode, Entry, Session, Value};
 
+/// OpenClaw's workspace inside its Docker image; the fallback when the Gateway can't see the local folder.
+const CLAW_DOCKER_CWD: &str = "/home/node/.openclaw/workspace";
+
 fn request(id: &str, method: &str, params: Value) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})
 }
@@ -161,6 +164,17 @@ impl Session {
                 description = format!("{description}: {details}");
             }
             if description.contains("cwd is unavailable") {
+                // OpenClaw checks the folder on the Gateway host. In the usual Docker setup that host
+                // can't see this machine's paths: retry once with the container's workspace.
+                let unset = std::env::var("AUM_CLAW_CWD").map_or(true, |v| v.is_empty());
+                if id == "thread" && self.agent == super::Agent::Claw && unset {
+                    std::env::set_var("AUM_CLAW_CWD", CLAW_DOCKER_CWD);
+                    self.add(
+                        "aum",
+                        &format!("The Gateway can't see this folder; using its workspace {CLAW_DOCKER_CWD} (AUM_CLAW_CWD chooses another)."),
+                    );
+                    return self.acp_new_session();
+                }
                 description.push_str(
                     "\nThe Gateway cannot see this folder (e.g. it runs in Docker). Set AUM_CLAW_CWD to a path on the Gateway host, e.g. /home/node/.openclaw/workspace.",
                 );
